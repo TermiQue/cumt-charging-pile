@@ -11,9 +11,34 @@ const LAZY_BATCH_MAX = 14;
 const HEARTBEAT_INTERVAL_MS = 20000;
 const TOP_NAV_HEIGHT_PX = 48;
 
-const FLOATING_BTN_POS_STYLE: React.CSSProperties = {
+const FLOATING_BOTTOM_STYLE: React.CSSProperties = {
   bottom: 'max(20px, env(safe-area-inset-bottom))',
 };
+
+const FLOATING_ABOVE_REFRESH_STYLE: React.CSSProperties = {
+  bottom: 'calc(max(20px, env(safe-area-inset-bottom)) + 46px)',
+};
+
+/**
+ * 精确求解与 CSS `cubic-bezier(0.32, 0.72, 0, 1)` 完全一致的缓动曲线，
+ * 确保上一个详情收起、当前简略条收起与当前充电桩滑至顶部三者逐帧同步不打架。
+ */
+function solveAppleBezier(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  let lo = 0;
+  let hi = 1;
+  let u = t;
+  for (let i = 0; i < 12; i++) {
+    u = (lo + hi) * 0.5;
+    const inv = 1 - u;
+    const x = 0.96 * u * inv * inv + u * u * u;
+    if (x < t) lo = u;
+    else hi = u;
+  }
+  const inv = 1 - u;
+  return 2.16 * u * inv * inv + 3 * u * u * inv + u * u * u;
+}
 
 export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<'home' | 'map'>('home');
@@ -24,7 +49,6 @@ export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [renderedCount, setRenderedCount] = useState(INITIAL_RENDER_SLICE);
   const [statuses, setStatuses] = useState<Record<string, PileLiveStatus>>({});
-  // 同时仅允许展开一个充电桩的详细信息
   const [expandedSuid, setExpandedSuid] = useState<string | null>(null);
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -50,10 +74,11 @@ export const App: React.FC = () => {
   }, []);
 
   /**
-   * 展开某一充电桩详情时，平滑将该充电桩滑动至页面顶部（紧贴 48px 顶栏下方），
-   * 同时动态补偿上方正在折叠收起的旧详情高度，避免任何滚过头或欠滚问题。
+   * 在视口坐标系（getBoundingClientRect().top）中锁定目标充电桩轨迹：
+   * 从点击瞬间的屏幕位置 initialViewportTop 沿同一 300ms 贝塞尔曲线单调滑向 48px，
+   * 无论上方旧详情正在收起多少像素，均在同一帧内抵消布局位移，彻底消除两个动画打架。
    */
-  const smoothScrollRowToTop = useCallback((suid: string) => {
+  const smoothScrollRowToTop = useCallback((rowEl: HTMLElement, initialViewportTop: number) => {
     scrollAnimCleanupRef.current?.();
 
     let rafId = 0;
@@ -79,51 +104,33 @@ export const App: React.FC = () => {
       cleanupListeners();
     };
 
-    // 等待一帧让 React 标记上方被互斥关闭的旧详情节点 data-detail-closing="true"
-    rafId = window.requestAnimationFrame(() => {
+    const startTime = performance.now();
+    const durationMs = 300;
+    const settleUntilMs = 340;
+
+    const step = (now: number) => {
       if (cancelled) return;
-      const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
-      if (!rowEl) {
-        cleanupListeners();
-        return;
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      const ease = solveAppleBezier(progress);
+
+      const desiredViewportTop =
+        initialViewportTop + (TOP_NAV_HEIGHT_PX - initialViewportTop) * ease;
+      const currentViewportTop = rowEl.getBoundingClientRect().top;
+      const delta = currentViewportTop - desiredViewportTop;
+
+      if (Math.abs(delta) > 0.2) {
+        window.scrollTo(0, Math.max(0, window.scrollY + delta));
       }
 
-      const startY = window.scrollY;
-      const startTime = performance.now();
-      const durationMs = 340;
+      if (elapsed < settleUntilMs) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        cleanupListeners();
+      }
+    };
 
-      const step = (now: number) => {
-        if (cancelled) return;
-        const elapsed = now - startTime;
-        const t = Math.min(1, elapsed / durationMs);
-        const ease = 1 - Math.pow(1 - t, 3);
-
-        const rowRect = rowEl.getBoundingClientRect();
-        let closingHeightAbove = 0;
-        const closingNodes = document.querySelectorAll<HTMLElement>('[data-detail-closing="true"]');
-        closingNodes.forEach((node) => {
-          const rect = node.getBoundingClientRect();
-          if (rect.top < rowRect.top) {
-            closingHeightAbove += rect.height;
-          }
-        });
-
-        const liveTargetY = Math.max(
-          0,
-          window.scrollY + rowRect.top - closingHeightAbove - TOP_NAV_HEIGHT_PX
-        );
-        const nextY = startY + (liveTargetY - startY) * ease;
-        window.scrollTo(0, nextY);
-
-        if (t < 1) {
-          rafId = window.requestAnimationFrame(step);
-        } else {
-          cleanupListeners();
-        }
-      };
-
-      rafId = window.requestAnimationFrame(step);
-    });
+    rafId = window.requestAnimationFrame(step);
   }, []);
 
   // 合并执行懒加载状态请求（仅请求进入视口或预加载缓冲窗口且尚未加载的充电桩）
@@ -296,10 +303,13 @@ export const App: React.FC = () => {
 
   const handleToggleExpand = useCallback(
     (suid: string) => {
+      const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
+      const initialTop = rowEl ? rowEl.getBoundingClientRect().top : null;
+
       setExpandedSuid((prev) => {
         const willOpen = prev !== suid;
-        if (willOpen) {
-          smoothScrollRowToTop(suid);
+        if (willOpen && rowEl && initialTop !== null) {
+          smoothScrollRowToTop(rowEl, initialTop);
         } else {
           scrollAnimCleanupRef.current?.();
         }
@@ -314,7 +324,14 @@ export const App: React.FC = () => {
     [scheduleLazyFlush, smoothScrollRowToTop]
   );
 
-  // 左下角校区切换（图标按钮，点击后松手立即恢复 80% 半透明）
+  // 右下角（刷新上方）：返回顶部按钮
+  const handleScrollToTop = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.blur();
+    scrollAnimCleanupRef.current?.();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // 左下角校区切换（图标按钮，点击松手立即恢复 80% 半透明）
   const handleSwitchCampus = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     const nextCampus: CampusCode = campus === 'nh' ? 'wc' : 'nh';
@@ -328,7 +345,7 @@ export const App: React.FC = () => {
     void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false });
   };
 
-  // 右下角手动刷新：不改变列表排序与滚动相对位置，先将状态清屏消失再重新加载显现，提供鲜明刷新反馈
+  // 右下角手动刷新：不改变列表排序与滚动相对位置，先将状态清屏消失再重新加载显现
   const handleManualRefresh = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     if (isRefreshing || isInitialLoading) return;
@@ -351,7 +368,6 @@ export const App: React.FC = () => {
         targets = visiblePilesSlice.slice(0, LAZY_BATCH_MAX).map((p) => p.suid);
       }
 
-      // 清空已加载状态与标记：所有色条与端口数据短暂消失为骨架态，随后重新点亮
       queriedSuidsRef.current.clear();
       inflightSuidsRef.current.clear();
       setStatuses({});
@@ -406,7 +422,7 @@ export const App: React.FC = () => {
         {activePage === 'map' ? (
           <MapPagePlaceholder onBackHome={() => setActivePage('home')} />
         ) : (
-          <main className="max-w-[640px] mx-auto px-4 pb-[30dvh] bg-white">
+          <main className="max-w-[640px] mx-auto px-4 pb-[52dvh] bg-white">
             {/* 正文顶部：左侧搜索框 + 右侧纵向三态图例（可用 / 将满 / 占用） */}
             <div className="py-2.5 flex items-center justify-between gap-3 bg-white">
               <div className="flex-1 min-w-0">
@@ -524,7 +540,7 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* 左下角：南湖/文昌切换图标按钮 & 右下角：刷新按钮（均保持 80% 半透明，点击松手自动恢复半透明） */}
+      {/* 左下角：切换图标按钮；右下角：上方返回顶部按钮 + 下方刷新按钮（均保持 80% 半透明毛玻璃态） */}
       {activePage === 'home' && !menuExpanded && (
         <>
           <button
@@ -532,7 +548,7 @@ export const App: React.FC = () => {
             onClick={handleSwitchCampus}
             aria-label={campus === 'nh' ? '切换至文昌校区' : '切换至南湖校区'}
             title={campus === 'nh' ? '当前南湖校区，点击切换至文昌校区' : '当前文昌校区，点击切换至南湖校区'}
-            style={FLOATING_BTN_POS_STYLE}
+            style={FLOATING_BOTTOM_STYLE}
             className="floating-glass-btn fixed left-4 z-30 w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm select-none focus:outline-none"
           >
             <svg
@@ -557,11 +573,35 @@ export const App: React.FC = () => {
 
           <button
             type="button"
+            onClick={handleScrollToTop}
+            aria-label="返回顶部"
+            title="返回页面顶部"
+            style={FLOATING_ABOVE_REFRESH_STYLE}
+            className="floating-glass-btn fixed right-4 z-30 w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm select-none focus:outline-none"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="5" y1="4" x2="19" y2="4" />
+              <polyline points="6 14 12 8 18 14" />
+              <line x1="12" y1="8" x2="12" y2="20" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
             onClick={(e) => void handleManualRefresh(e)}
             aria-busy={isRefreshing}
             aria-label="刷新充电桩实时状态"
             title="刷新实时充电状态"
-            style={FLOATING_BTN_POS_STYLE}
+            style={FLOATING_BOTTOM_STYLE}
             className="floating-glass-btn fixed right-4 z-30 w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm select-none focus:outline-none"
           >
             <svg

@@ -31,20 +31,27 @@ export const TopNav: React.FC<TopNavProps> = ({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // 菜单展开时锁定底层页面滚动，关闭时恢复
+  // 菜单展开时通过拦截触摸/滚轮事件锁定底层滚动（避免设置 body overflow:hidden 导致 iOS Safari 弹出黑色底栏）
   useEffect(() => {
-    if (menuExpanded) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
+    if (!menuExpanded) {
       setNotice(null);
+      return;
     }
+
+    const preventBgScroll = (e: Event) => {
+      e.preventDefault();
+    };
+
+    window.addEventListener('wheel', preventBgScroll, { passive: false });
+    window.addEventListener('touchmove', preventBgScroll, { passive: false });
+
     return () => {
-      document.body.style.overflow = '';
+      window.removeEventListener('wheel', preventBgScroll);
+      window.removeEventListener('touchmove', preventBgScroll);
     };
   }, [menuExpanded]);
 
-  // 顶部实色 #161617；下滑后附加 80% 透明度；点击展开后若原本透明则平滑渐实并向下铺满全屏
+  // 顶部实色 #161617；下滑后附加 80% 透明度；点击展开后平滑渐实并延伸覆盖完整大视口（100lvh + 安全区）以消除 Safari 底栏断层
   const bgStyle: React.CSSProperties = {
     backgroundColor: menuExpanded
       ? 'rgba(22, 22, 23, 1)'
@@ -53,7 +60,7 @@ export const TopNav: React.FC<TopNavProps> = ({
       : 'rgba(22, 22, 23, 1)',
     backdropFilter: !menuExpanded && scrolled ? 'saturate(180%) blur(14px)' : 'none',
     WebkitBackdropFilter: !menuExpanded && scrolled ? 'saturate(180%) blur(14px)' : 'none',
-    height: menuExpanded ? '100dvh' : '48px',
+    height: menuExpanded ? 'calc(100lvh + env(safe-area-inset-bottom, 0px))' : '48px',
     transition:
       'height 420ms cubic-bezier(0.32, 0.72, 0, 1), background-color 320ms ease, backdrop-filter 320ms ease',
   };

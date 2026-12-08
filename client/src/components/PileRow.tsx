@@ -56,7 +56,7 @@ export const PileRow: React.FC<PileRowProps> = ({
   const [selectedPort, setSelectedPort] = useState<number | null>(null);
   const [showPinPrompt, setShowPinPrompt] = useState(false);
 
-  // 详情展开/退出的平滑挂载与过渡状态
+  // 详情展开/退出的平滑挂载与过渡状态（与简略信息条共享同一 300ms 曲线）
   const [renderDetail, setRenderDetail] = useState(expanded);
   const [detailVisible, setDetailVisible] = useState(expanded);
 
@@ -95,7 +95,7 @@ export const PileRow: React.FC<PileRowProps> = ({
       setShowPinPrompt(false);
       exitTimer = window.setTimeout(() => {
         setRenderDetail(false);
-      }, 280);
+      }, 300);
     }
 
     return () => {
@@ -158,6 +158,7 @@ export const PileRow: React.FC<PileRowProps> = ({
   );
 
   const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (expanded) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointerStateRef.current = {
       active: true,
@@ -235,8 +236,8 @@ export const PileRow: React.FC<PileRowProps> = ({
 
   return (
     <div ref={rowRef} className="w-full bg-white" data-suid={pile.suid}>
-      <div className="py-3.5 bg-white">
-        {/* 第一行：左起【充电桩名】，中间【01 状态[ 2.0 W]】（位于桩名与距离之间），右侧【距离 + 三个点】 */}
+      <div className="py-3 bg-white">
+        {/* 第一行：左起【充电桩名】，中间【01 状态[ 2.0 W]】（展开详情时随简略信息一并隐去，关闭再现），右侧【距离 + 三个点】 */}
         <div className="flex items-center justify-between gap-2 min-h-[28px]">
           <div className="flex items-baseline gap-2.5 min-w-0">
             <h2 className="text-[15.5px] font-medium text-[#161617] truncate min-w-0">{pile.name}</h2>
@@ -246,7 +247,9 @@ export const PileRow: React.FC<PileRowProps> = ({
                 type="button"
                 onClick={() => setSelectedPort(null)}
                 title="点击收起选中端口"
-                className="shrink-0 inline-flex items-baseline text-[12px] tabular-nums leading-none select-none focus:outline-none"
+                className={`shrink-0 inline-flex items-baseline text-[12px] tabular-nums leading-none select-none focus:outline-none transition-opacity duration-200 ${
+                  expanded ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}
               >
                 <span className="text-[#161617] font-medium">
                   {String(selectedPort).padStart(2, '0')}
@@ -293,54 +296,67 @@ export const PileRow: React.FC<PileRowProps> = ({
           </div>
         </div>
 
-        {/* 第二行：1 ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ 12 竖向色条（支持点击与横向滑动选口，无下方弹出位移） */}
-        <div className="mt-2 flex items-center justify-between select-none">
-          <span className="text-[12px] text-[#8E8E93] w-4 text-left leading-none">1</span>
+        {/* 第二行（简略信息）：展开详细信息后平滑折叠消失，关闭详细信息后重新出现 */}
+        <div
+          aria-hidden={expanded}
+          className={`grid transition-[grid-template-rows,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+            expanded ? 'pointer-events-none' : ''
+          }`}
+          style={{
+            gridTemplateRows: expanded ? '0fr' : '1fr',
+            opacity: expanded ? 0 : 1,
+          }}
+        >
+          <div className="overflow-hidden">
+            <div className="pt-2 flex items-center justify-between select-none">
+              <span className="text-[12px] text-[#8E8E93] w-4 text-left leading-none">1</span>
 
-          <div
-            ref={barsTrackRef}
-            style={{ touchAction: 'pan-y' }}
-            onPointerDown={handleTrackPointerDown}
-            onPointerMove={handleTrackPointerMove}
-            onPointerUp={finishTrackPointer}
-            onPointerCancel={finishTrackPointer}
-            className="flex-1 flex items-center justify-between px-2"
-          >
-            {ports.map((p, idx) => {
-              const portNum = p?.port ?? idx + 1;
-              const isSelected = selectedPort === portNum;
-              const barColor = p ? BAR_COLOR_CLASS[p.barState] : 'bg-[#E5E5EA] animate-pulse';
+              <div
+                ref={barsTrackRef}
+                style={{ touchAction: 'pan-y' }}
+                onPointerDown={handleTrackPointerDown}
+                onPointerMove={handleTrackPointerMove}
+                onPointerUp={finishTrackPointer}
+                onPointerCancel={finishTrackPointer}
+                className="flex-1 flex items-center justify-between px-2"
+              >
+                {ports.map((p, idx) => {
+                  const portNum = p?.port ?? idx + 1;
+                  const isSelected = selectedPort === portNum;
+                  const barColor = p ? BAR_COLOR_CLASS[p.barState] : 'bg-[#E5E5EA] animate-pulse';
 
-              return (
-                <button
-                  key={portNum}
-                  type="button"
-                  aria-label={`${portNum}号充电口`}
-                  onClick={() => {
-                    if (Date.now() < suppressClickUntilRef.current) return;
-                    setSelectedPort(isSelected ? null : portNum);
-                  }}
-                  className="flex-1 py-1.5 flex flex-col items-center justify-center cursor-pointer focus:outline-none"
-                >
-                  <span
-                    className={`block w-[4px] sm:w-[4.5px] h-[20px] rounded-full transition-all duration-150 ${barColor} ${
-                      isSelected ? 'scale-y-125 ring-2 ring-black/15' : 'hover:scale-y-110'
-                    }`}
-                  />
-                </button>
-              );
-            })}
+                  return (
+                    <button
+                      key={portNum}
+                      type="button"
+                      tabIndex={expanded ? -1 : 0}
+                      aria-label={`${portNum}号充电口`}
+                      onClick={() => {
+                        if (expanded || Date.now() < suppressClickUntilRef.current) return;
+                        setSelectedPort(isSelected ? null : portNum);
+                      }}
+                      className="flex-1 py-1.5 flex flex-col items-center justify-center cursor-pointer focus:outline-none"
+                    >
+                      <span
+                        className={`block w-[4px] sm:w-[4.5px] h-[20px] rounded-full transition-all duration-150 ${barColor} ${
+                          isSelected ? 'scale-y-125 ring-2 ring-black/15' : 'hover:scale-y-110'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className="text-[12px] text-[#8E8E93] w-5 text-right leading-none">{portCount}</span>
+            </div>
           </div>
-
-          <span className="text-[12px] text-[#8E8E93] w-5 text-right leading-none">{portCount}</span>
         </div>
       </div>
 
-      {/* 点击右侧竖向三点进入与退出详细界面（带平滑高度与透明度进出过渡动画） */}
+      {/* 点击右侧竖向三点进入与退出详细界面（与简略信息隐藏/重现同步 300ms 过渡） */}
       {renderDetail && (
         <div
-          data-detail-closing={renderDetail && !expanded ? 'true' : 'false'}
-          className="grid transition-[grid-template-rows,opacity] duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] bg-white"
+          className="grid transition-[grid-template-rows,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] bg-white"
           style={{
             gridTemplateRows: detailVisible ? '1fr' : '0fr',
             opacity: detailVisible ? 1 : 0,
@@ -348,49 +364,55 @@ export const PileRow: React.FC<PileRowProps> = ({
         >
           <div className="overflow-hidden">
             <div
-              className={`pb-4 pt-0.5 space-y-3 bg-white transition-transform duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                detailVisible ? 'translate-y-0' : '-translate-y-1.5'
+              className={`pb-4 pt-0.5 space-y-3 bg-white transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                detailVisible ? 'translate-y-0' : '-translate-y-1'
               }`}
             >
               <SplitMiniMap pile={pile} />
 
-              {/* 四列表格展示：端口、状态、功率、时长（h / m 单位；刷新清屏时保持等高骨架行防跳动） */}
+              {/* 四列表格展示：采用均衡列宽消除功率与时长之间的过大间距 */}
               <div className="overflow-x-auto bg-white">
-                <table className="w-full text-left border-collapse text-[12.5px] tabular-nums">
+                <table className="w-full table-fixed text-left border-collapse text-[12.5px] tabular-nums">
+                  <colgroup>
+                    <col className="w-[21%]" />
+                    <col className="w-[25%]" />
+                    <col className="w-[28%]" />
+                    <col className="w-[26%]" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b border-black/[0.07] text-[11.5px] text-[#8E8E93] font-normal">
-                      <th className="py-1.5 px-2 font-normal">端口</th>
-                      <th className="py-1.5 px-2 font-normal">状态</th>
-                      <th className="py-1.5 px-2 font-normal">功率</th>
-                      <th className="py-1.5 px-2 font-normal text-right">时长</th>
+                      <th className="py-1.5 pl-2.5 pr-1 font-normal">端口</th>
+                      <th className="py-1.5 px-1.5 font-normal">状态</th>
+                      <th className="py-1.5 px-1.5 font-normal">功率</th>
+                      <th className="py-1.5 pl-1.5 pr-2 font-normal">时长</th>
                     </tr>
                   </thead>
                   <tbody>
                     {status?.ports?.length
                       ? status.ports.map((p) => (
                           <tr key={p.port} className="border-b border-black/[0.04] last:border-b-0">
-                            <td className="py-1.5 px-2 text-[#161617] font-medium">{p.port}</td>
-                            <td className={`py-1.5 px-2 font-medium ${TEXT_COLOR_CLASS[p.barState]}`}>
+                            <td className="py-1.5 pl-2.5 pr-1 text-[#161617] font-medium">{p.port}</td>
+                            <td className={`py-1.5 px-1.5 font-medium ${TEXT_COLOR_CLASS[p.barState]}`}>
                               {p.statusText}
                             </td>
-                            <td className="py-1.5 px-2 text-[#3A3A3C]">
+                            <td className="py-1.5 px-1.5 text-[#3A3A3C]">
                               {p.powerW !== null && p.barState !== 'available'
                                 ? `${p.powerW.toFixed(1)} W`
                                 : '—'}
                             </td>
-                            <td className="py-1.5 px-2 text-[#6E6E73] text-right">
+                            <td className="py-1.5 pl-1.5 pr-2 text-[#6E6E73]">
                               {formatDurationCell(p.durationMinutes)}
                             </td>
                           </tr>
                         ))
                       : Array.from({ length: portCount }, (_, i) => (
                           <tr key={i + 1} className="border-b border-black/[0.04] last:border-b-0 animate-pulse">
-                            <td className="py-1.5 px-2 text-[#8E8E93] font-medium">{i + 1}</td>
-                            <td className="py-1.5 px-2">
+                            <td className="py-1.5 pl-2.5 pr-1 text-[#8E8E93] font-medium">{i + 1}</td>
+                            <td className="py-1.5 px-1.5">
                               <span className="inline-block w-7 h-3 rounded bg-[#E5E5EA] align-middle" />
                             </td>
-                            <td className="py-1.5 px-2 text-[#8E8E93]">—</td>
-                            <td className="py-1.5 px-2 text-[#8E8E93] text-right">—</td>
+                            <td className="py-1.5 px-1.5 text-[#8E8E93]">—</td>
+                            <td className="py-1.5 pl-1.5 pr-2 text-[#8E8E93]">—</td>
                           </tr>
                         ))}
                   </tbody>
