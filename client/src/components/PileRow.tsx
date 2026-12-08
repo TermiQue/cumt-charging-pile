@@ -1,0 +1,267 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ChargingPileItem, PileLiveStatus, PortBarState, PortLiveDetail } from '../types';
+import { SplitMiniMap } from './SplitMiniMap';
+
+interface PileRowProps {
+  pile: ChargingPileItem;
+  status: PileLiveStatus | undefined;
+  expanded: boolean;
+  onToggleExpand: (suid: string) => void;
+  onObserveChange: (suid: string, isNear: boolean, isStrictlyVisible: boolean) => void;
+  onRequireAuthForPin: () => void;
+}
+
+const BAR_COLOR_CLASS: Record<PortBarState, string> = {
+  available: 'bg-[#428675]',
+  unavailable: 'bg-[#AB372F]',
+  almost_full: 'bg-[#007AFF]',
+};
+
+const TEXT_COLOR_CLASS: Record<PortBarState, string> = {
+  available: 'text-[#428675]',
+  unavailable: 'text-[#AB372F]',
+  almost_full: 'text-[#007AFF]',
+};
+
+function formatDistanceTag(meters: number | null): string | null {
+  if (meters === null) return null;
+  if (meters < 1000) return `${meters}m`;
+  return `${(meters / 1000).toFixed(1)}km`;
+}
+
+function formatDurationCell(minutes: number | null): string {
+  if (minutes === null || !Number.isFinite(minutes)) return '—';
+  const m = Math.max(0, Math.round(minutes));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return h > 0 ? `${h}小时${rem}分` : `${rem}分钟`;
+}
+
+export const PileRow: React.FC<PileRowProps> = ({
+  pile,
+  status,
+  expanded,
+  onToggleExpand,
+  onObserveChange,
+  onRequireAuthForPin,
+}) => {
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const [selectedPort, setSelectedPort] = useState<number | null>(null);
+  const [showPinPrompt, setShowPinPrompt] = useState(false);
+
+  // 双 IntersectionObserver：一个带预加载缓冲（触发懒加载），一个精确视口（维护可见列表心跳刷新）
+  useEffect(() => {
+    const node = rowRef.current;
+    if (!node) return;
+
+    let near = false;
+    let visible = false;
+
+    const preloadObserver = new IntersectionObserver(
+      (entries) => {
+        near = Boolean(entries[0]?.isIntersecting);
+        onObserveChange(pile.suid, near, visible);
+      },
+      { rootMargin: '300px 0px' }
+    );
+
+    const visibleObserver = new IntersectionObserver(
+      (entries) => {
+        visible = Boolean(entries[0]?.isIntersecting);
+        onObserveChange(pile.suid, near || visible, visible);
+      },
+      { rootMargin: '0px' }
+    );
+
+    preloadObserver.observe(node);
+    visibleObserver.observe(node);
+
+    return () => {
+      preloadObserver.disconnect();
+      visibleObserver.disconnect();
+      onObserveChange(pile.suid, false, false);
+    };
+  }, [pile.suid, onObserveChange]);
+
+  const portCount = status?.portCount || pile.portCount || 12;
+  const ports: Array<PortLiveDetail | null> = status?.ports?.length
+    ? status.ports
+    : Array.from({ length: portCount }, () => null);
+
+  const selectedPortDetail =
+    selectedPort !== null && status?.ports
+      ? status.ports.find((p) => p.port === selectedPort) || null
+      : null;
+
+  const distTag = formatDistanceTag(pile.distanceMeters);
+
+  return (
+    <div ref={rowRef} className="w-full bg-white" data-suid={pile.suid}>
+      <div className="py-3.5">
+        {/* 第一行：左居中名字，右居中竖向灰色三个点 */}
+        <div className="flex items-center justify-between min-h-[28px]">
+          <div className="flex items-baseline gap-2 min-w-0 pr-2">
+            <h2 className="text-[15.5px] font-medium text-[#161617] truncate">{pile.name}</h2>
+            {distTag && <span className="text-[12px] text-[#8E8E93] shrink-0">{distTag}</span>}
+          </div>
+
+          <button
+            type="button"
+            aria-label={`${pile.name} 详细信息`}
+            aria-expanded={expanded}
+            onClick={() => onToggleExpand(pile.suid)}
+            className="w-8 h-8 -mr-1.5 flex items-center justify-center text-[#8E8E93] hover:text-[#161617] active:text-[#161617] transition-colors shrink-0"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+              <circle cx="8" cy="3" r="1.35" />
+              <circle cx="8" cy="8" r="1.35" />
+              <circle cx="8" cy="13" r="1.35" />
+            </svg>
+          </button>
+        </div>
+
+        {/* 第二行：1 ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ 12 竖向色条 */}
+        <div className="mt-2 flex items-center justify-between select-none">
+          <span className="text-[12px] text-[#8E8E93] w-4 text-left leading-none">1</span>
+
+          <div className="flex-1 flex items-center justify-between px-2">
+            {ports.map((p, idx) => {
+              const portNum = p?.port ?? idx + 1;
+              const isSelected = selectedPort === portNum;
+              const barColor = p ? BAR_COLOR_CLASS[p.barState] : 'bg-[#E5E5EA] animate-pulse';
+
+              return (
+                <button
+                  key={portNum}
+                  type="button"
+                  aria-label={`${portNum}号充电口`}
+                  onClick={() => setSelectedPort(isSelected ? null : portNum)}
+                  className="flex-1 py-1.5 flex flex-col items-center justify-center cursor-pointer focus:outline-none"
+                >
+                  <span
+                    className={`block w-[4px] sm:w-[4.5px] h-[20px] rounded-full transition-transform duration-150 ${barColor} ${
+                      isSelected ? 'scale-y-125 ring-2 ring-black/15' : 'hover:scale-y-110'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="text-[12px] text-[#8E8E93] w-5 text-right leading-none">{portCount}</span>
+        </div>
+
+        {/* 点击竖向色条时显示具体充电桩插口号 */}
+        {selectedPort !== null && (
+          <div className="mt-1.5 flex items-center justify-between text-[12px] px-0.5 text-[#6E6E73]">
+            <span>
+              已选 <strong className="text-[#161617] font-semibold">{selectedPort} 号充电口</strong>
+              {selectedPortDetail && (
+                <span className={`ml-2 font-medium ${TEXT_COLOR_CLASS[selectedPortDetail.barState]}`}>
+                  {selectedPortDetail.statusText}
+                  {selectedPortDetail.powerW !== null && selectedPortDetail.barState !== 'available'
+                    ? ` · ${selectedPortDetail.powerW}W`
+                    : ''}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedPort(null)}
+              className="text-[11px] text-[#8E8E93] hover:text-[#161617]"
+            >
+              收起
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 点击右侧竖向三点展开的平铺详细信息：分割小地图 + 端口表格 + 置顶与上下移动按钮 */}
+      {expanded && (
+        <div className="pb-4 space-y-3">
+          <SplitMiniMap pile={pile} />
+
+          {/* 四列表格展示：端口、状态、功率、时长 */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[12.5px]">
+              <thead>
+                <tr className="border-b border-black/[0.07] text-[11.5px] text-[#8E8E93] font-normal">
+                  <th className="py-1.5 px-2 font-normal">端口</th>
+                  <th className="py-1.5 px-2 font-normal">状态</th>
+                  <th className="py-1.5 px-2 font-normal">功率</th>
+                  <th className="py-1.5 px-2 font-normal text-right">时长</th>
+                </tr>
+              </thead>
+              <tbody>
+                {status?.ports?.length ? (
+                  status.ports.map((p) => (
+                    <tr key={p.port} className="border-b border-black/[0.04] last:border-b-0">
+                      <td className="py-1.5 px-2 text-[#161617] font-medium">{p.port}</td>
+                      <td className={`py-1.5 px-2 font-medium ${TEXT_COLOR_CLASS[p.barState]}`}>
+                        {p.statusText}
+                      </td>
+                      <td className="py-1.5 px-2 text-[#3A3A3C]">
+                        {p.powerW !== null && p.barState !== 'available' ? `${p.powerW} W` : '—'}
+                      </td>
+                      <td className="py-1.5 px-2 text-[#6E6E73] text-right">
+                        {formatDurationCell(p.durationMinutes)}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={4} className="py-4 text-center text-xs text-[#8E8E93]">
+                      正在加载端口实时数据...
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 置顶操作栏（支持置顶及上下顺序调整，未登录时引导至登录菜单） */}
+          <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPinPrompt(true)}
+                className="px-3 py-1.5 rounded-md border border-black/10 text-[#161617] hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors"
+              >
+                置顶充电桩
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPinPrompt(true)}
+                className="px-2.5 py-1.5 rounded-md border border-black/10 text-[#8E8E93] hover:text-[#161617] transition-colors"
+                title="置顶顺序上移"
+              >
+                ↑ 上移
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPinPrompt(true)}
+                className="px-2.5 py-1.5 rounded-md border border-black/10 text-[#8E8E93] hover:text-[#161617] transition-colors"
+                title="置顶顺序下移"
+              >
+                ↓ 下移
+              </button>
+            </div>
+
+            {showPinPrompt && (
+              <div className="flex items-center gap-2 text-[12px] text-[#6E6E73]">
+                <span>置顶功能需登录后使用</span>
+                <button
+                  type="button"
+                  onClick={onRequireAuthForPin}
+                  className="text-[#007AFF] font-medium hover:underline"
+                >
+                  前往登录
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

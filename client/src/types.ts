@@ -1,0 +1,49 @@
+export type CampusCode = 'nh' | 'wc';
+
+export type PortBarState = 'available' | 'unavailable' | 'almost_full';
+
+export type PortStatusLabel = '可用' | '将满' | '充电中' | '故障' | '离线';
+
+export interface ChargingPileItem {
+  suid: string;
+  deviceId: number;
+  campusCode: CampusCode;
+  campusName: string;
+  regionName: string;
+  name: string;
+  backendName: string;
+  portCount: number;
+  longitude: number;
+  latitude: number;
+  mapX: number;
+  mapY: number;
+  distanceMeters: number | null;
+}
+
+export interface PortLiveDetail {
+  port: number;
+  barState: PortBarState;
+  statusText: PortStatusLabel;
+  powerW: number | null;
+  durationMinutes: number | null;
+  lastReportedAt: number | null;
+}
+
+export interface PileLiveStatus {
+  suid: string;
+  online: boolean;
+  portCount: number;
+  availableCount: number;
+  almostFullCount: number;
+  unavailableCount: number;
+  ports: PortLiveDetail[];
+  updatedAt: number;
+}
+
+export interface PilesListResponse {
+  campus: CampusCode;
+  recommendedCampus: CampusCode;
+  sortBy: 'distance' | 'alphabetical';
+  count: number;
+  piles: ChargingPileItem[];
+}

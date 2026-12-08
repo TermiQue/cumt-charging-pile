@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #ffffff;
+    color: #161617;
+    -webkit-tap-highlight-color: transparent;
+    font-variant-numeric: tabular-nums;
+  }
+
+  body {
+    background-color: #ffffff;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+}
+
+/* 充电桩间分割线：左右靠近屏幕边缘平滑渐消 */
+.pile-divider {
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(22, 22, 23, 0) 0%,
+    rgba(22, 22, 23, 0.09) 14%,
+    rgba(22, 22, 23, 0.09) 86%,
+    rgba(22, 22, 23, 0) 100%
+  );
+}
+
+/* 顶部进入与刷新细进度动画 */
+@keyframes entrySlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.entry-loader-bar {
+  animation: entrySlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
