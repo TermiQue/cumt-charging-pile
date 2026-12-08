@@ -1,0 +1,1293 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2860 1680" width="2860" height="1680" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Heiti SC, sans-serif">
+
+<defs>
+  <clipPath id="mapClip">
+    <rect x="32" y="96" width="1690" height="1540" rx="14"/>
+  </clipPath>
+  <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+    <feDropShadow dx="0" dy="2" stdDeviation="2.8" flood-color="#0f172a" flood-opacity="0.15"/>
+  </filter>
+  <filter id="pinShadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="1.2" stdDeviation="1.5" flood-color="#0f172a" flood-opacity="0.28"/>
+  </filter>
+</defs>
+
+<rect x="0" y="0" width="2860" height="1680" fill="#f8fafc"/>
+<rect x="32" y="18" width="2796" height="60" rx="12" fill="#0f172a"/>
+<text x="56" y="56" font-size="26" font-weight="700" fill="#ffffff">中国矿业大学（南湖校区）电动自行车充电桩全量分布图</text>
+<text x="2804" y="55" font-size="15.5" font-weight="500" fill="#cbd5e1" text-anchor="end">在用核验：51 台（共 612 端口 · 8 大分区 · 18 处站点） | 底图：OpenStreetMap 实测矢量数据</text>
+<g clip-path="url(#mapClip)">
+<rect x="32" y="96" width="1690" height="1540" fill="#eef2ec"/>
+<rect x="890.1" y="1087.5" width="900" height="860" fill="#e4eee2" opacity="0.7"/>
+<path d="M 606.9 230.1 L 536.8 314.2 L 483.0 366.0 L 424.7 445.8 L 360.7 505.2 L 156.8 861.9 L 99.2 974.4 L 123.1 990.5 L 223.5 1049.2 L 74.6 1345.1 L 85.9 1377.8 L 98.7 1384.5 L 758.9 1729.3 L 1030.4 1385.1 L 1246.3 1114.1 L 1327.3 1014.3 L 1621.7 645.2 L 1725.0 531.5 L 1813.7 424.6 L 1814.7 386.2 L 1803.8 334.8 L 1399.5 227.6 L 1243.3 188.4 L 773.2 52.3 L 606.9 230.1 Z" fill="#fcfbf7" stroke="#86a397" stroke-width="2.5" stroke-dasharray="8 4"/>
+<line x1="235.9" y1="96" x2="235.9" y2="1636" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="239.9" y="114" font-size="11" fill="#94a3b8">117.132°E</text>
+<line x1="584.8" y1="96" x2="584.8" y2="1636" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="588.8" y="114" font-size="11" fill="#94a3b8">117.136°E</text>
+<line x1="933.7" y1="96" x2="933.7" y2="1636" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="937.7" y="114" font-size="11" fill="#94a3b8">117.140°E</text>
+<line x1="1282.6" y1="96" x2="1282.6" y2="1636" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="1286.6" y="114" font-size="11" fill="#94a3b8">117.144°E</text>
+<line x1="1631.5" y1="96" x2="1631.5" y2="1636" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="1635.5" y="114" font-size="11" fill="#94a3b8">117.148°E</text>
+<line x1="32" y1="1403.9" x2="1722" y2="1403.9" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="40" y="1399.9" font-size="11" fill="#94a3b8">34.210°N</text>
+<line x1="32" y1="982.0" x2="1722" y2="982.0" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="40" y="978.0" font-size="11" fill="#94a3b8">34.214°N</text>
+<line x1="32" y1="560.1" x2="1722" y2="560.1" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="40" y="556.1" font-size="11" fill="#94a3b8">34.218°N</text>
+<line x1="32" y1="138.2" x2="1722" y2="138.2" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="4 6" opacity="0.55"/>
+<text x="40" y="134.2" font-size="11" fill="#94a3b8">34.222°N</text>
+<path d="M 807.1 348.0 L 922.5 436.6 L 867.7 502.0 L 755.1 411.5 L 807.1 348.0 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 441.5 467.5 L 535.9 543.3 L 435.7 668.2 L 341.2 592.4 L 441.5 467.5 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 869.0 220.6 L 854.6 249.9 L 849.3 282.2 L 853.6 314.6 L 867.0 344.3 L 911.7 376.4 L 931.1 376.4 L 949.6 370.6 L 965.6 359.7 L 977.7 344.5 L 984.8 326.5 L 983.5 234.5 L 978.0 218.9 L 968.3 205.7 L 955.0 195.8 L 939.5 190.2 L 923.0 189.4 L 914.2 191.7 L 907.1 193.5 L 889.2 195.1 L 869.0 220.6 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 897.9 231.6 L 962.4 232.5 L 961.0 329.4 L 896.6 328.5 L 897.9 231.6 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 270.2 1456.4 L 301.7 1397.5 L 350.7 1423.7 L 319.2 1482.6 L 270.2 1456.4 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 708.9 174.9 L 662.6 234.8 L 723.3 281.8 L 769.2 222.4 L 708.9 174.9 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 757.8 147.9 L 726.8 185.9 L 785.3 237.5 L 818.3 195.4 L 757.8 147.9 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 438.2 1633.3 L 391.3 1723.9 L 445.6 1752.0 L 492.6 1661.5 L 438.2 1633.3 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 435.0 1586.1 L 356.0 1744.1 L 443.4 1791.4 L 525.2 1633.4 L 435.0 1586.1 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 970.2 1654.3 L 926.4 1741.8 L 984.4 1770.9 L 1028.3 1683.4 L 970.2 1654.3 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 576.3 365.2 L 515.6 443.5 L 564.2 481.2 L 625.0 403.0 L 576.3 365.2 Z" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1"/>
+<path d="M 1920.1 -71.8 L 1909.8 -73.6 L 1895.7 -77.1 L 1890.7 -79.6 L 1888.8 -82.9 L 1887.3 -86.8 L 1887.6 -88.8 L 1887.6 -91.5 L 1888.6 -94.1 L 1889.5 -98.1 L 1890.3 -99.2 L 1890.7 -100.1 L 1892.2 -108.4 L 1892.9 -109.2 L 1894.2 -109.9 L 1896.9 -118.4 L 1894.9 -120.9 L 1898.1 -119.5 L 1905.9 -133.9 L 1909.7 -136.2 L 1912.8 -136.2 L 1915.8 -143.3 L 1913.0 -145.5 L 1917.2 -145.2 L 1920.0 -150.1 L 1918.9 -153.3 L 1922.1 -150.6 L 1925.8 -155.1 L 1927.3 -157.2 L 1931.6 -155.9 L 1933.2 -152.7 L 1936.7 -151.9 L 1939.9 -153.3 L 1942.8 -150.9 L 1945.7 -149.0 L 1948.6 -149.6 L 1950.2 -148.0 L 1952.9 -147.7 L 1956.0 -147.4 L 1958.1 -144.8 L 1961.3 -144.0 L 1965.0 -145.1 L 1966.6 -142.4 L 1970.1 -141.3 L 1972.7 -142.7 L 1975.7 -140.8 L 1978.3 -140.5 L 1978.6 -142.9 L 1981.5 -143.2 L 1983.1 -139.7 L 1987.1 -137.4 L 1992.1 -136.8 L 1994.5 -136.3 L 1996.6 -133.9 L 1999.0 -131.5 L 1999.2 -129.4 L 2002.4 -128.9 L 1999.0 -127.3 L 1996.9 -123.6 L 1998.7 -120.7 L 1994.7 -120.7 L 1992.4 -114.6 L 1990.8 -107.7 L 1993.7 -106.1 L 1987.6 -104.5 L 1984.9 -92.6 L 1982.3 -87.0 L 1984.1 -85.9 L 1979.9 -82.7 L 1974.1 -70.8 L 1969.8 -68.4 L 1964.0 -69.2 L 1957.9 -70.0 L 1949.9 -71.1 L 1943.8 -70.0 L 1938.8 -70.6 L 1931.4 -69.7 L 1926.7 -70.9 L 1920.1 -71.8 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 949.3 839.1 L 962.6 831.9 L 965.0 829.3 L 968.5 819.0 L 988.1 795.4 L 988.1 788.1 L 986.5 784.6 L 953.7 762.4 L 948.8 756.8 L 937.8 751.9 L 940.4 725.0 L 937.8 695.5 L 928.7 679.8 L 918.4 672.3 L 914.9 672.1 L 902.3 661.8 L 890.6 646.1 L 877.0 637.2 L 868.1 628.8 L 866.0 625.5 L 869.3 593.7 L 892.7 562.9 L 906.9 541.1 L 917.2 538.3 L 924.5 530.1 L 941.1 505.3 L 961.4 484.5 L 978.3 458.0 L 990.7 441.7 L 1001.0 429.3 L 1021.6 409.9 L 1032.3 384.6 L 1039.4 375.7 L 1052.2 366.8 L 1054.6 364.0 L 1068.6 335.9 L 1088.5 309.7 L 1097.8 313.7 L 1093.2 324.5 L 1084.0 336.9 L 1077.0 342.5 L 1067.2 355.1 L 1055.7 375.5 L 1039.6 396.1 L 1023.0 424.4 L 1005.2 439.3 L 998.6 448.7 L 989.0 455.0 L 965.0 492.0 L 937.6 527.8 L 917.9 548.3 L 911.1 552.6 L 893.8 578.3 L 883.8 598.9 L 883.3 610.3 L 894.1 625.3 L 903.0 632.6 L 909.7 636.3 L 914.7 641.5 L 943.9 660.2 L 946.5 663.2 L 957.7 668.8 L 992.8 719.6 L 1000.7 728.5 L 1012.9 738.3 L 1023.2 742.8 L 1032.1 749.6 L 1035.1 755.9 L 1041.0 778.6 L 1054.1 800.8 L 1054.8 804.3 L 1053.4 811.5 L 1049.6 818.1 L 1032.1 837.7 L 1028.6 834.9 L 1000.7 867.2 L 1005.4 870.7 L 996.3 881.0 L 982.3 866.5 L 965.9 859.3 L 959.8 854.4 L 949.3 839.1 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 777.5 800.6 L 788.5 800.6 L 788.0 803.1 L 810.7 803.1 L 810.0 808.0 L 872.5 808.0 L 874.6 813.0 L 879.1 813.0 L 897.3 803.8 L 903.6 798.7 L 909.9 811.6 L 923.3 824.9 L 941.5 837.1 L 946.9 842.2 L 957.0 860.2 L 948.1 866.8 L 945.5 876.8 L 942.2 878.7 L 916.0 878.2 L 910.4 873.1 L 905.0 863.0 L 894.5 860.9 L 878.1 840.6 L 868.3 834.3 L 857.5 830.5 L 813.6 830.0 L 810.3 827.7 L 792.0 821.1 L 789.2 818.8 L 785.5 812.3 L 779.4 808.0 L 777.5 800.6 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 1894.2 -60.4 L 1902.0 -57.5 L 1907.8 -56.7 L 1912.4 -54.3 L 1913.0 -51.4 L 1911.9 -48.9 L 1911.3 -48.1 L 1909.1 -44.1 L 1911.4 -42.7 L 1906.4 -33.6 L 1904.2 -35.5 L 1900.3 -30.3 L 1896.2 -23.2 L 1894.6 -17.6 L 1896.9 -15.7 L 1893.4 -13.2 L 1893.4 -8.7 L 1891.4 -7.1 L 1874.3 -12.4 L 1874.6 -14.9 L 1873.1 -16.8 L 1870.8 -18.3 L 1868.2 -19.5 L 1866.0 -27.4 L 1868.9 -30.6 L 1868.1 -33.6 L 1871.4 -39.4 L 1871.4 -41.4 L 1873.0 -45.3 L 1874.5 -48.3 L 1877.5 -51.7 L 1878.4 -53.9 L 1879.4 -56.3 L 1880.7 -58.9 L 1881.8 -61.2 L 1882.8 -62.5 L 1884.1 -64.1 L 1886.7 -63.5 L 1888.3 -63.3 L 1891.3 -61.7 L 1894.2 -60.4 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 1540.0 210.4 L 1548.9 212.4 L 1550.4 180.3 L 1553.9 137.5 L 1553.7 108.1 L 1552.1 58.4 L 1548.7 26.2 L 1547.7 -13.2 L 1552.1 -35.4 L 1562.8 -67.0 L 1569.1 -87.5 L 1572.4 -95.7 L 1571.4 -99.3 L 1574.2 -104.2 L 1577.1 -108.9 L 1581.2 -136.6 L 1584.0 -166.1 L 1587.0 -190.0 L 1583.6 -196.1 L 1581.6 -193.7 L 1574.4 -188.0 L 1575.1 -181.4 L 1564.6 -165.7 L 1558.3 -148.8 L 1559.7 -123.5 L 1557.7 -114.1 L 1553.0 -111.9 L 1557.4 -108.5 L 1559.2 -106.8 L 1558.5 -99.6 L 1556.9 -96.2 L 1552.2 -95.0 L 1556.6 -89.5 L 1558.0 -86.0 L 1560.1 -79.5 L 1558.3 -73.1 L 1552.3 -64.8 L 1542.4 -33.5 L 1538.5 -15.5 L 1538.0 12.4 L 1542.5 63.2 L 1544.0 106.2 L 1543.4 156.4 L 1542.0 195.8 L 1540.0 210.4 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 1097.8 313.7 L 1097.1 308.6 L 1102.3 302.7 L 1117.1 273.1 L 1127.2 255.2 L 1133.5 251.8 L 1142.8 250.7 L 1149.3 250.0 L 1163.7 253.4 L 1186.7 264.5 L 1226.9 280.9 L 1248.3 280.2 L 1264.9 281.9 L 1288.0 287.6 L 1339.8 305.7 L 1367.4 314.4 L 1386.7 318.9 L 1415.4 320.0 L 1430.9 325.5 L 1438.2 328.4 L 1445.0 336.8 L 1466.2 361.2 L 1482.5 380.9 L 1497.6 405.8 L 1498.2 416.2 L 1499.0 420.4 L 1509.4 419.4 L 1510.9 413.2 L 1512.1 405.1 L 1508.4 395.0 L 1503.9 390.8 L 1501.6 380.0 L 1500.8 367.6 L 1502.2 355.2 L 1503.9 351.0 L 1507.6 342.6 L 1513.0 339.4 L 1519.4 332.3 L 1526.3 331.9 L 1529.8 330.3 L 1532.9 326.8 L 1529.3 324.1 L 1534.1 318.1 L 1539.0 308.1 L 1540.7 300.0 L 1548.1 265.1 L 1540.4 263.3 L 1531.9 304.2 L 1526.2 311.7 L 1514.6 311.0 L 1506.4 317.5 L 1488.8 318.6 L 1481.4 315.9 L 1457.7 303.0 L 1429.4 290.9 L 1397.3 286.9 L 1353.3 285.8 L 1325.5 281.3 L 1263.0 272.9 L 1247.3 274.5 L 1229.4 272.0 L 1207.4 259.2 L 1179.6 239.1 L 1159.0 230.4 L 1140.9 225.9 L 1123.1 237.7 L 1111.4 255.7 L 1088.5 309.7 L 1097.8 313.7 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 957.0 860.2 L 965.9 859.3 L 959.8 854.4 L 949.3 839.1 L 962.6 831.9 L 965.0 829.3 L 968.5 819.0 L 988.1 795.4 L 988.1 788.1 L 986.5 784.6 L 953.7 762.4 L 948.8 756.8 L 937.8 751.9 L 933.4 759.3 L 925.9 772.4 L 910.2 792.3 L 898.3 799.1 L 889.6 800.5 L 880.7 805.4 L 872.5 808.0 L 874.6 813.0 L 879.1 813.0 L 897.3 803.8 L 903.6 798.7 L 909.9 811.6 L 923.3 824.9 L 941.5 837.1 L 946.9 842.2 L 957.0 860.2 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 616.8 821.5 L 622.7 824.3 L 644.4 826.8 L 644.1 816.1 L 645.8 811.8 L 615.8 808.9 L 619.4 817.2 L 616.8 821.5 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 645.8 811.8 L 671.5 803.9 L 695.4 791.5 L 705.9 789.9 L 738.9 799.2 L 753.4 800.4 L 761.8 809.5 L 763.0 816.5 L 767.2 821.9 L 777.5 825.4 L 778.6 828.5 L 777.5 831.7 L 773.7 832.2 L 720.9 830.8 L 717.1 830.1 L 711.7 824.9 L 703.8 824.9 L 677.1 819.6 L 647.4 828.0 L 644.4 826.8 L 644.1 816.1 L 645.8 811.8 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 641.6 1507.7 L 648.5 1498.5 L 665.4 1483.2 L 669.4 1474.0 L 679.3 1409.1 L 679.3 1375.0 L 682.9 1348.2 L 699.1 1294.3 L 709.1 1228.8 L 711.1 1199.3 L 704.8 1190.1 L 682.3 1173.5 L 650.2 1168.6 L 624.7 1148.1 L 613.1 1144.8 L 589.0 1155.7 L 573.1 1158.3 L 564.2 1152.4 L 559.5 1142.8 L 554.9 1113.7 L 554.9 1092.8 L 562.8 1079.2 L 560.2 1054.1 L 564.8 1044.5 L 567.8 1029.9 L 565.8 1019.4 L 557.5 1004.8 L 566.8 918.4 L 565.5 886.3 L 577.7 869.8 L 580.0 849.0 L 577.4 837.7 L 579.0 827.5 L 591.0 815.9 L 615.8 808.9 L 619.4 817.2 L 616.8 821.5 L 596.6 826.5 L 591.0 835.7 L 589.6 860.9 L 577.7 896.6 L 581.0 933.3 L 575.4 985.3 L 584.3 1003.1 L 584.3 1033.9 L 581.0 1049.1 L 582.3 1065.7 L 585.7 1070.3 L 620.4 1082.2 L 625.4 1090.5 L 625.7 1106.4 L 631.0 1115.6 L 644.9 1119.9 L 657.1 1142.4 L 681.6 1147.7 L 690.2 1154.3 L 694.2 1163.3 L 717.3 1175.9 L 721.0 1180.5 L 722.3 1190.8 L 721.0 1231.1 L 714.7 1271.5 L 714.7 1297.0 L 720.7 1316.5 L 696.8 1347.6 L 689.2 1387.6 L 689.5 1397.9 L 695.5 1412.1 L 695.5 1437.3 L 664.1 1497.5 L 654.2 1510.7 L 641.6 1507.7 Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.2"/>
+<path d="M 1905.9 328.6 L 1879.7 348.1 L 1726.3 539.8 L 1648.7 643.5 L 1331.6 1050.7 L 1316.6 1069.5 L 1301.0 1089.0 L 1234.8 1171.9 L 1117.0 1319.7 L 899.8 1591.9 L 774.2 1749.3 L 667.4 1883.2 L 562.3 2005.8 L 556.8 2012.1 L 454.4 2130.9 L 432.4 2158.8 L 377.5 2228.5 L 342.2 2275.1 L 316.4 2309.2 L 311.3 2316.6 L 287.8 2351.2 L 278.4 2366.2 L 256.1 2402.1 L 255.5 2403.1 L 247.9 2416.6 L 239.7 2431.1 L 230.0 2448.4 L 199.4 2509.5 L 118.6 2680.3 L 117.9 2681.8 L -36.6 3017.4 L -42.0 3029.3 L -115.2 3191.2 L -178.9 3322.0 L -190.6 3346.0 L -202.3 3368.4 L -221.3 3405.0 L -343.5 3635.6 L -393.4 3730.5 L -394.7 3732.9 L -450.2 3838.5 L -459.7 3856.5 L -550.3 4027.3 L -606.9 4151.1 L -649.4 4231.1 L -665.4 4252.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M -615.6 4273.9 L -606.0 4247.8 L -512.0 4047.9 L -406.6 3863.7 L -349.5 3756.6 L -296.3 3658.2 L -243.3 3558.9 L -175.2 3427.3 L -75.9 3209.6 L 2.8 3034.5 L 157.9 2698.7 L 238.5 2528.6 L 268.5 2468.6 L 293.5 2424.3 L 324.2 2375.0 L 351.6 2334.7 L 488.0 2158.4 L 593.1 2036.3 L 598.4 2029.6 L 700.9 1910.9 L 814.3 1768.7 L 933.7 1619.0 L 973.4 1569.3 L 1026.9 1502.2 L 1084.0 1430.7 L 1150.9 1346.8 L 1270.5 1198.4 L 1335.3 1115.1 L 1350.2 1095.7 L 1365.5 1077.7 L 1388.7 1048.7 L 1687.7 673.2 L 1781.8 588.0 L 1971.6 341.9" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 487.4 738.5 L 456.1 779.2 L 414.9 832.9 L 393.6 860.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 405.1 871.1 L 427.9 842.6 L 446.9 818.8 L 470.1 789.7 L 502.2 749.6" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1041.5 893.0 L 1018.4 875.5 L 1037.8 850.0 L 1060.9 867.6 L 1070.0 855.6 L 1120.2 893.8 L 1082.2 943.6 L 1032.1 905.4 L 1041.5 893.0" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1447.2 568.7 L 1335.3 568.3 L 1317.8 554.5 L 1230.4 485.2 L 1193.1 456.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1215.8 685.2 L 1183.3 659.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1096.6 657.2 L 1167.9 714.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1187.6 688.1 L 1163.4 669.7 L 1115.1 633.4" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1022.1 435.7 L 1030.8 442.4" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 984.8 406.7 L 1022.1 435.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 976.9 400.6 L 984.8 406.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 809.9 614.0 L 870.6 658.8 L 892.2 667.2 L 909.7 679.1 L 920.6 692.2 L 927.8 707.6 L 930.9 724.3 L 930.4 742.8 L 924.8 760.4 L 914.6 775.8 L 897.5 790.7 L 876.7 799.7 L 844.8 801.6" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 916.3 657.3 L 909.7 651.9" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 909.7 679.1 L 916.3 657.3 L 944.8 643.3" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 892.2 667.2 L 909.7 651.9 L 924.0 626.1" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 674.5 594.6 L 579.4 522.1" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 722.1 729.5 L 682.8 697.6 L 628.2 653.3" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 332.0 841.0 L 247.5 776.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 271.2 968.6 L 268.6 966.4 L 231.4 954.5 L 168.9 907.2 L 197.7 860.9 L 209.6 842.7 L 247.5 776.2 L 291.7 720.3 L 376.2 783.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1227.3 316.3 L 1169.7 387.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1289.5 483.4 L 1254.0 455.0 L 1217.3 425.6 L 1169.7 387.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1044.5 724.1 L 1096.6 657.2 L 1115.1 633.4 L 1230.4 485.2 L 1254.0 455.0" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1006.4 694.7 L 1064.3 621.0 L 1124.1 544.6 L 1145.1 517.8 L 1193.1 456.5 L 1217.3 425.6" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 309.0 871.1 L 303.1 897.5 L 309.2 921.9 L 322.7 941.1 L 356.3 956.5 L 373.7 960.2 L 391.5 953.7 L 409.8 931.7 L 418.7 908.8 L 416.3 884.4 L 405.1 871.1 L 393.6 860.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 636.6 757.7 L 637.5 808.8" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 520.5 1060.8 L 559.2 1060.3" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 472.9 1224.7 L 505.6 1225.2 L 521.3 1217.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 268.2 1028.6 L 356.7 1029.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 391.0 1029.8 L 520.5 1030.6" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 612.2 694.6 L 599.1 684.3 L 628.2 653.3" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 576.4 743.9 L 594.6 767.6" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 612.2 694.6 L 635.4 704.9 L 663.4 701.6 L 682.8 697.6" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 530.5 629.1 L 508.0 611.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 904.1 1202.5 L 907.9 1216.9 L 906.8 1238.9 L 901.5 1253.1 L 914.4 1271.1 L 939.4 1276.1 L 974.7 1299.8 L 981.8 1311.4 L 1006.4 1330.5 L 1009.9 1340.9 L 1001.9 1350.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 897.3 502.5 L 919.2 520.9" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 889.3 512.6 L 911.8 530.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1051.9 989.2 L 1095.7 934.1 L 1111.3 914.4 L 1156.5 857.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1111.3 914.4 L 1145.5 941.4" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1095.7 934.1 L 1131.6 960.1" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 466.1 1224.5 L 472.9 1224.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 417.2 1223.7 L 466.1 1224.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 637.7 834.0 L 638.4 857.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 637.5 808.8 L 637.7 834.0" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 940.0 536.7 L 950.3 545.1" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 919.2 520.9 L 940.0 536.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 932.3 546.8 L 942.3 555.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 911.8 530.2 L 932.3 546.8" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 1183.3 659.2 L 1175.7 653.3 L 1168.8 662.8 L 1163.4 669.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 755.8 1216.2 L 755.3 1234.2 L 735.5 1250.3 L 726.7 1268.6 L 730.2 1279.2 L 740.8 1303.2 L 740.8 1353.5 L 746.9 1368.4 L 765.2 1389.4 L 766.8 1400.8 L 764.1 1414.5 L 750.4 1435.9 L 731.7 1466.7 L 721.0 1494.2 L 698.5 1522.0 L 687.5 1542.2 L 677.6 1577.7 L 700.4 1619.2 L 698.9 1642.5 L 694.0 1677.9" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 698.9 1642.5 L 725.6 1625.3 L 758.8 1586.4 L 767.1 1566.2 L 841.5 1479.3 L 857.5 1456.8 L 764.1 1414.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 520.5 978.1 L 546.7 977.9" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 520.5 920.1 L 547.3 920.1" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 577.4 1060.3 L 602.6 1060.1 L 611.4 1060.0" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 568.9 1060.4 L 577.4 1060.3" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 559.2 1060.3 L 568.9 1060.4" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 547.3 920.1 L 564.6 910.5 L 571.0 910.8 L 584.3 911.3 L 611.5 924.6" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 768.9 666.0 L 807.7 694.0" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 872.6 383.6 L 804.9 467.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 431.8 937.3 L 409.8 931.7" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 393.6 860.5 L 345.9 822.9" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 525.8 867.6 L 497.6 864.1" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 497.6 864.1 L 494.0 854.6 L 446.9 818.8" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 470.1 789.7 L 456.1 779.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 427.9 842.6 L 414.9 832.9" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 602.6 1060.1 L 604.4 1067.6 L 620.7 1075.8 L 630.4 1084.1 L 635.6 1105.1 L 644.3 1111.7 L 660.0 1119.5" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 686.2 1122.5 L 696.5 1123.0" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 268.2 1028.6 L 233.9 1024.8 L 191.3 1015.6 L 161.2 995.6 L 135.5 969.9 L 140.7 954.7 L 148.3 937.0 L 168.9 907.2" fill="none" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M -188.5 -661.2 L -115.9 -719.9 L -78.2 -748.0 L -8.3 -792.5 L 32.9 -814.0 L 76.1 -835.5 L 122.1 -857.3 L 206.4 -908.8 L 213.2 -913.1 L 366.2 -1008.9 L 513.2 -1101.4 L 592.7 -1153.3 L 645.5 -1194.2 L 681.2 -1235.9 L 709.8 -1275.7 L 734.8 -1310.5 L 760.0 -1341.2 L 790.7 -1368.1 L 827.4 -1385.2 L 875.0 -1400.9 L 933.8 -1412.9 L 993.3 -1423.3 L 1049.8 -1431.7 L 1106.9 -1440.5 L 1129.9 -1437.9 L 1152.9 -1429.8 L 1176.2 -1406.5 L 1207.9 -1353.6 L 1260.0 -1255.2 L 1272.5 -1213.2 L 1277.9 -1174.8 L 1278.1 -1130.2 L 1269.2 -1081.5 L 1259.9 -1048.7 L 1232.3 -984.1 L 1223.0 -953.7 L 1216.2 -922.4 L 1209.6 -873.6 L 1209.1 -834.6 L 1211.9 -795.5 L 1224.7 -740.8 L 1233.2 -700.5 L 1239.1 -651.8 L 1241.6 -561.6 L 1243.3 -460.7 L 1235.7 -430.5 L 1215.3 -407.9 L 1088.0 -338.5 L 1030.4 -297.0 L 979.2 -254.0 L 930.6 -206.1 L 897.9 -166.0 L 860.6 -112.5 L 827.0 -55.4 L 801.5 -2.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1449.6 560.9 L 1447.2 568.7 L 1433.7 611.2 L 1413.0 646.6 L 1410.6 650.6 L 1389.7 679.0 L 1357.5 724.3 L 1338.0 747.2 L 1324.5 762.9 L 1306.3 784.4 L 1279.5 816.1 L 1242.6 846.6 L 1233.2 854.2 L 1211.7 871.5 L 1194.2 887.2 L 1173.8 905.5 L 1148.0 938.2 L 1145.5 941.4 L 1140.8 947.3 L 1131.6 960.1 L 1112.2 981.7 L 1096.1 1009.4 L 1091.0 1020.6 L 1074.5 1056.6 L 1060.7 1082.8 L 1011.7 1140.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1449.6 560.9 L 1462.4 480.0 L 1461.3 411.9 L 1423.8 360.7 L 1336.6 339.7 L 1289.4 328.4 L 1271.0 323.8 L 1257.9 321.0 L 1227.3 316.3 L 1167.2 307.0" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1085.7 287.7 L 1061.4 284.0 L 976.9 400.6 L 945.8 440.5 L 897.3 502.5 L 889.3 512.6 L 883.5 520.1 L 879.7 525.3 L 809.9 614.0 L 803.3 622.3 L 768.9 666.0 L 741.6 704.5 L 727.8 724.1 L 722.1 729.5 L 704.5 746.4 L 682.9 753.9 L 646.1 756.9 L 636.6 757.7 L 594.6 767.6 L 578.6 777.5 L 564.9 793.7 L 541.7 822.0 L 528.6 847.3 L 525.8 867.6 L 520.5 905.1 L 520.5 920.1 L 520.5 935.9 L 520.5 945.6 L 520.5 978.1 L 520.5 1024.1 L 520.5 1030.6 L 520.5 1060.8 L 520.5 1117.9 L 520.5 1161.0 L 521.3 1217.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 729.1 1216.5 L 755.8 1216.2 L 805.3 1215.5 L 808.9 1215.5 L 827.1 1215.2 L 843.5 1215.0 L 904.1 1202.5 L 943.5 1186.2 L 1011.7 1140.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 521.3 1217.2 L 519.4 1332.7 L 519.1 1353.4" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 519.1 1353.4 L 505.1 1379.7 L 469.5 1450.4 L 460.7 1455.7 L 426.8 1440.5 L 415.5 1433.8 L 398.1 1423.3 L 350.3 1394.9 L 335.3 1381.2 L 321.2 1364.5 L 310.6 1345.2 L 303.0 1322.0 L 301.8 1301.5 L 301.5 1277.7 L 300.7 1216.8 L 300.8 1195.9 L 300.9 1178.4 L 295.1 1148.9 L 280.9 1118.0 L 269.6 1088.9 L 268.0 1033.3 L 268.2 1028.6 L 271.2 968.6 L 272.0 951.0 L 290.7 894.9 L 309.0 871.1 L 332.0 841.0 L 345.9 822.9 L 376.2 783.2 L 386.0 770.5 L 414.0 730.8 L 438.3 699.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 438.3 699.6 L 470.6 658.9 L 508.0 611.7 L 555.9 550.9 L 579.4 522.1 L 633.0 456.3 L 658.3 437.4 L 687.1 429.3 L 722.5 426.0 L 726.9 427.1 L 747.5 432.0 L 778.7 446.7 L 804.9 467.7 L 819.8 480.1 L 824.3 483.4 L 879.7 525.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 564.9 793.7 L 539.6 778.0 L 502.2 749.6 L 494.4 743.8 L 487.4 738.5 L 476.8 730.4 L 438.3 699.6 L 416.1 683.4 L 341.6 624.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1306.6 249.8 L 1318.3 197.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1300.0 193.0 L 1287.9 245.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1131.6 960.1 L 1241.5 1043.7 L 1256.2 1054.9 L 1301.0 1089.0 L 1319.2 1102.8 L 1326.6 1108.5 L 1335.3 1115.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1350.2 1095.7 L 1341.9 1089.3 L 1334.6 1083.5 L 1316.6 1069.5 L 1273.8 1036.1 L 1257.6 1023.6 L 1148.0 938.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2591.5 -785.0 L 2557.5 -730.1 L 2518.9 -637.6 L 2502.1 -580.0 L 2491.1 -542.4 L 2489.5 -536.7 L 2482.6 -517.9 L 2471.7 -495.3 L 2452.2 -469.9 L 2423.1 -438.9 L 2402.5 -422.9 L 2382.2 -408.9 L 2374.2 -400.7 L 2365.8 -387.0 L 2362.0 -373.6 L 2362.1 -316.1 L 2354.8 -296.2 L 2311.6 -223.3 L 2301.8 -191.9 L 2252.1 -110.1 L 2238.7 -97.0 L 2220.3 -88.2 L 2197.5 -87.7 L 2093.7 -123.5 L 1969.0 -157.3 L 1931.5 -169.9 L 1902.6 -229.4 L 1879.8 -243.6 L 1808.1 -259.5 L 1790.0 -252.9 L 1781.2 -249.8 L 1772.7 -238.3 L 1755.6 -209.0 L 1744.6 -201.7 L 1733.2 -195.2 L 1708.7 -192.3 L 1656.6 -201.7 L 1605.3 -200.1 L 1589.2 -203.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1241.5 1043.7 L 1257.6 1023.6 L 1304.0 965.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1413.0 646.6 L 1337.6 647.4 L 1217.5 648.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1116.7 779.7 L 1101.4 799.7 L 1100.1 804.4 L 1100.3 809.2 L 1102.2 813.7 L 1105.4 817.3 L 1156.5 857.5 L 1194.2 887.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1252.5 602.2 L 1217.5 648.6 L 1187.6 688.1 L 1167.9 714.2 L 1116.7 779.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1336.6 339.7 L 1339.4 417.7 L 1289.5 483.4 L 1278.6 495.3 L 1351.1 546.8 L 1433.5 541.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 945.8 440.5 L 872.6 383.6 L 797.2 325.0 L 735.6 401.3 L 729.4 409.0 L 726.9 427.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 777.7 603.0 L 744.0 647.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 803.3 622.3 L 777.7 603.0 L 810.9 558.9 L 782.7 537.7 L 741.0 506.2 L 674.5 594.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 824.3 483.4 L 782.7 537.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 768.9 666.0 L 744.0 647.2 L 674.5 594.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 280.9 1118.0 L 356.8 1118.0 L 393.5 1118.0 L 400.8 1118.0 L 418.1 1118.0 L 520.5 1117.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1116.7 779.7 L 1044.5 724.1 L 1006.4 694.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1388.7 1048.7 L 1672.9 1282.0 L 1727.2 1284.5 L 1796.4 1163.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 520.5 935.9 L 431.8 937.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 704.0 1216.1 L 729.1 1216.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 521.3 1217.2 L 704.0 1216.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1590.5 -153.6 L 1555.6 -157.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1880.7 -72.4 L 1819.1 -95.3 L 1761.6 -125.9 L 1722.0 -142.8 L 1656.1 -151.5 L 1590.5 -153.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1976.3 -54.1 L 1880.7 -72.4" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1098.5 1915.0 L 1228.6 1737.2 L 1243.2 1706.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1098.5 1915.0 L 814.3 1768.7 L 804.0 1763.6 L 792.7 1758.2 L 774.2 1749.3 L 523.0 1618.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 825.0 979.2 L 825.2 959.8 L 826.0 939.1 L 826.3 852.9 L 826.5 839.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 611.4 857.8 L 611.5 924.6 L 611.6 978.4 L 611.4 1060.0 L 696.9 1062.3 L 695.5 1024.0 L 718.9 1023.8 L 767.6 1023.5 L 806.4 1023.3 L 814.6 1023.2 L 825.1 1022.5 L 825.0 979.2 L 767.8 978.8 L 767.6 1023.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 611.4 857.8 L 638.4 857.2 L 718.5 855.3 L 826.3 852.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 718.5 855.3 L 718.6 917.6 L 718.7 978.7 L 718.9 1023.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 718.6 917.6 L 767.0 917.2 L 784.1 917.0" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 767.0 917.2 L 767.8 978.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 806.6 1150.1 L 828.2 1150.0 L 925.2 1149.7 L 928.3 1022.5 L 825.1 1022.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.0 939.1 L 992.4 941.6 L 1051.9 989.2 L 1091.0 1020.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 992.4 941.6 L 988.4 900.2 L 1067.1 805.8 L 1071.2 801.2 L 1076.5 798.8 L 1083.1 800.4 L 1102.2 813.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1187.6 688.1 L 1198.3 702.9 L 1196.7 752.2 L 1200.1 756.9 L 1232.9 758.0 L 1293.2 760.0 L 1298.5 768.9 L 1306.3 784.4" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1232.9 758.0 L 1233.2 854.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1070.8 390.3 L 1037.5 433.7 L 1030.8 442.4 L 1016.1 461.1 L 954.4 539.9 L 950.3 545.1 L 943.9 553.2 L 942.3 555.2 L 905.3 599.8 L 903.1 607.2 L 902.9 611.2 L 904.1 614.3 L 906.8 617.0 L 924.0 626.1 L 944.8 643.3 L 1006.4 694.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1037.5 433.7 L 1145.1 517.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1016.1 461.1 L 1124.1 544.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1061.4 284.0 L 1034.9 277.3 L 985.9 229.7 L 968.2 200.7 L 949.7 190.2 L 929.2 185.4 L 914.2 191.7 L 887.9 190.5 L 752.9 143.2 L 744.3 142.4 L 733.3 149.1 L 713.4 163.6 L 666.9 212.3 L 665.3 222.2 L 653.8 238.1 L 656.7 254.2 L 610.0 307.9 L 735.6 401.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 341.6 624.1 L 327.5 600.6 L 333.2 583.4 L 396.3 505.7 L 437.2 463.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 674.5 594.6 L 628.2 653.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 393.5 1118.0 L 391.0 1029.8 L 389.2 967.4 L 409.3 954.4 L 429.0 952.2 L 431.8 937.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 356.3 956.5 L 356.7 1029.5 L 356.8 1118.0" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 415.5 1433.8 L 416.4 1331.0 L 416.8 1279.4 L 417.2 1223.7 L 417.4 1200.7 L 418.1 1118.0" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 400.8 1118.0 L 400.1 1200.2 L 399.4 1279.4 L 398.9 1330.8 L 398.1 1423.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 398.9 1330.8 L 416.4 1331.0 L 519.4 1332.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 416.8 1279.4 L 399.4 1279.4 L 301.5 1277.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 300.8 1195.9 L 400.1 1200.2 L 417.4 1200.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 469.5 1450.4 L 406.8 1558.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.5 800.3 L 789.6 793.5 L 786.5 741.9 L 741.6 704.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 494.4 743.8 L 508.3 730.2 L 544.4 758.0 L 552.4 758.6 L 561.5 756.9 L 576.4 743.9 L 612.2 694.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 599.1 684.3 L 530.5 629.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 696.9 1062.3 L 696.5 1123.0 L 696.3 1145.8 L 714.4 1151.6 L 806.6 1150.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 827.0 -55.4 L 675.7 -128.8 L 685.9 -152.5 L 692.1 -178.4 L 698.4 -232.6 L 754.2 -249.3 L 805.3 -269.1 L 887.0 -329.9 L 962.8 -400.3 L 1009.0 -441.1 L 1059.0 -456.7 L 1086.4 -458.3 L 1132.1 -452.9 L 1162.7 -442.7 L 1193.3 -425.3 L 1215.3 -407.9 L 1244.2 -337.6 L 1277.5 -284.2 L 1309.1 -249.0 L 1349.4 -220.9 L 1390.2 -201.0 L 1433.2 -187.5 L 1492.0 -172.3 L 1555.6 -157.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 825.1 1022.5 L 828.2 1150.0 L 828.3 1153.9 L 827.1 1215.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 584.0 977.9 L 611.6 978.4 L 718.7 978.7 L 767.8 978.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.2 806.2 L 826.5 800.3 L 844.8 801.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.5 839.2 L 826.2 806.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1115.8 294.5 L 1085.7 287.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1167.2 307.0 L 1115.8 294.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1272.0 316.3 L 1271.0 323.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1287.9 245.3 L 1272.0 316.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1291.2 320.3 L 1306.6 249.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1289.4 328.4 L 1291.2 320.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1025.7 89.7 L 937.0 49.9 L 801.5 -2.7 L 734.0 -29.7 L 666.0 -58.1 L 561.4 -96.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 557.4 977.9 L 584.0 977.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 546.7 977.9 L 557.4 977.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1064.3 621.0 L 954.4 539.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1317.8 554.5 L 1269.8 616.9 L 1252.5 602.2" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1338.0 747.2 L 1337.6 647.4" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 741.0 506.2 L 658.3 437.4" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 808.9 1215.5 L 806.6 1150.1 L 806.4 1023.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 515.1 1614.8 L 406.8 1558.6 L 57.2 1377.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 523.0 1618.9 L 515.1 1614.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1243.2 1706.9 L 973.4 1569.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1014.0 1500.4 L 1026.9 1502.2 L 1077.1 1506.0 L 1101.9 1476.9 L 1084.0 1430.7 L 1077.7 1420.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 303.7 1654.3 L 350.4 1560.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 68.8 1346.8 L -11.8 1314.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M -82.0 1001.0 L -64.7 1015.5 L -22.6 1031.8 L -7.6 1036.5 L 13.5 1043.1 L 45.5 1057.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 83.9 1315.4 L 33.8 1293.2 L 22.1 1279.4 L 13.2 1258.1 L 13.7 1250.4 L 37.1 1194.0 L 34.8 1191.2 L 27.3 1184.6 L 28.7 1178.3 L 41.8 1161.0 L 54.4 1134.5 L 65.9 1106.9 L 71.7 1092.4 L 73.8 1090.6 L 80.8 1074.0" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 37.1 1194.0 L 124.9 1233.7" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 41.8 1161.0 L 137.6 1208.4" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 181.8 1120.3 L 80.8 1074.0 L 45.5 1057.8" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 172.6 1138.6 L 73.8 1090.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 164.9 1154.0 L 65.9 1106.9" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 151.3 1181.1 L 54.4 1134.5" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 217.0 1050.1 L 181.8 1120.3 L 172.6 1138.6 L 164.9 1154.0 L 151.3 1181.1 L 137.6 1208.4 L 124.9 1233.7 L 83.9 1315.4 L 70.5 1342.1 L 68.8 1346.8 L 57.2 1377.1 L 40.1 1421.8 L 33.6 1438.8 L 1.8 1521.5 L -10.4 1553.1 L -34.7 1618.6 L -38.4 1633.3 L -42.7 1650.0 L -49.2 1689.8 L -63.7 1779.6 L -104.0 2001.9 L -101.2 2023.4 L -92.7 2035.0" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 170.4 1703.6 L 255.8 1747.8 L 257.6 1759.8 L 314.8 1798.1" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 255.8 1747.8 L 293.4 1673.4" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 293.4 1673.4 L 303.7 1654.3" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 152.4 1694.2 L 170.4 1703.6" fill="none" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 557.7 -84.5 L 764.9 4.1 L 853.6 42.1" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M -634.4 4266.1 L -582.0 4157.9 L -521.9 4042.6 L -421.7 3853.5 L -366.2 3747.9 L -315.0 3650.6 L -192.8 3420.0 L -161.9 3360.5 L -86.1 3204.9 L -12.8 3042.7 L -7.2 3030.6 L 147.7 2693.9 L 228.4 2523.6 L 258.5 2463.3 L 283.8 2418.5 L 314.7 2368.8 L 342.4 2328.1 L 479.3 2151.3 L 583.1 2029.9 L 588.7 2023.4 L 692.2 1903.7 L 804.0 1763.6 L 924.9 1612.0 L 1014.0 1500.4 L 1077.7 1420.5 L 1142.1 1339.7 L 1260.0 1192.0 L 1326.6 1108.5 L 1341.9 1089.3 L 1356.7 1070.7 L 1659.3 686.4 L 1676.7 666.6 L 1719.5 617.8 L 1765.4 565.5 L 1913.7 381.0 L 1946.4 335.7" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1950.3 286.8 L 1921.7 331.3 L 1903.1 351.8 L 1879.6 374.4 L 1851.0 401.6 L 1812.9 442.5 L 1731.7 542.4 L 1654.9 652.1 L 1644.5 691.2 L 1348.6 1065.9 L 1334.6 1083.5 L 1319.2 1102.8 L 1251.9 1187.2 L 1134.0 1334.9 L 916.8 1607.2 L 792.7 1758.2 L 698.9 1872.2 L 581.5 2018.3 L 576.3 2024.6 L 471.2 2146.4 L 454.0 2168.6 L 364.4 2284.4 L 334.1 2323.5 L 330.1 2329.5 L 306.3 2364.5 L 301.9 2371.4 L 276.9 2411.6 L 275.2 2414.4 L 269.3 2424.8 L 261.2 2439.2 L 251.4 2456.7 L 249.8 2459.5 L 219.5 2520.0 L 138.8 2690.4 L -15.9 3026.7 L -21.7 3039.2 L -95.0 3201.3 L -154.5 3323.6 L -170.7 3356.8 L -188.6 3391.2 L -201.6 3416.2 L -323.8 3646.8 L -375.0 3744.1 L -430.5 3849.7 L -439.3 3866.3 L -530.7 4038.7 L -590.2 4153.6 L -647.7 4259.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2663.3 -546.7 L 2647.8 -530.0 L 2438.6 -310.1 L 2419.1 -286.6 L 2268.1 -91.4 L 2214.7 -25.9 L 2169.1 28.4 L 2119.6 79.9 L 1991.5 237.0 L 1950.3 286.8" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1431.0 202.3 L 1357.6 184.6 L 1268.2 163.5 L 1178.5 138.1 L 1067.3 104.7 L 1025.7 89.7 L 947.4 63.6 L 876.0 38.7 L 792.5 4.2 L 735.2 -19.5 L 722.1 -24.9 L 561.4 -96.8" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1946.4 335.7 L 1971.6 341.9 L 2006.2 345.1 L 2092.0 348.1 L 2141.4 348.9 L 2359.9 352.5 L 2436.2 350.6 L 2552.4 355.6 L 2635.5 361.1 L 2707.7 375.0 L 2770.8 398.2 L 3087.6 532.8 L 3097.4 537.2 L 3205.3 586.9 L 3308.3 635.4 L 3590.9 745.7 L 3614.2 753.0 L 3716.4 792.8 L 3795.3 815.8 L 3865.9 831.0 L 3926.0 839.4 L 3980.9 845.8 L 4030.6 846.3 L 4207.6 848.2 L 4488.3 846.4 L 4762.5 845.6 L 5113.2 841.3 L 5156.5 841.2 L 5172.0 841.1 L 5344.8 837.0 L 5604.3 833.0 L 5895.2 831.9 L 5921.6 831.8 L 5990.9 840.5 L 6151.1 842.6" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 581.5 2018.3 L 562.3 2005.8 L 265.3 1812.9 L 100.4 1725.3 L 47.0 1720.0" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 47.0 1720.0 L 98.3 1736.7 L 273.9 1830.8 L 556.8 2012.1 L 576.3 2024.6" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2116.2 318.4 L 2030.4 317.0 L 1967.9 315.8 L 1924.6 310.5 L 1879.7 303.6 L 1787.4 282.8 L 1669.2 255.8" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1663.9 266.5 L 1814.4 301.4 L 1878.9 314.3 L 1922.1 321.2 L 1963.9 325.7 L 2030.4 327.5 L 2117.6 328.5" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1057.5 113.3 L 1191.5 165.0 L 1300.0 193.0 L 1318.3 197.5 L 1516.2 244.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1516.2 244.3 L 1572.9 257.9" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1572.6 247.0 L 1663.9 266.5" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1516.7 234.5 L 1572.6 247.0" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1669.2 255.8 L 1574.2 234.7" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1574.2 234.7 L 1516.9 222.2" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1574.1 225.6 L 1519.3 215.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2125.3 307.6 L 2046.3 305.1 L 2019.2 304.5 L 1998.8 302.1 L 1983.1 296.9 L 1958.2 283.6 L 1933.0 268.1 L 1914.9 257.3 L 1900.0 251.5 L 1884.1 249.0 L 1868.1 251.1 L 1852.8 257.8 L 1842.2 264.7 L 1829.3 277.4 L 1819.6 293.7 L 1814.4 308.7 L 1812.2 326.7 L 1814.6 347.0 L 1822.5 372.8 L 1828.9 392.5 L 1830.0 406.4 L 1828.9 418.2 L 1825.5 439.9 L 1818.1 455.8 L 1804.6 473.9 L 1723.2 574.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1782.7 556.8 L 1934.3 365.9 L 1952.0 349.7 L 1961.9 343.6 L 1978.2 337.9 L 1997.6 336.1 L 2102.3 338.9" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2127.2 86.5 L 2023.6 220.9 L 2010.6 234.6 L 1995.4 245.5 L 1983.0 251.0 L 1968.3 253.9 L 1952.8 255.6 L 1932.3 252.7 L 1908.6 249.1 L 1884.1 249.0" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1723.2 574.3 L 1677.1 635.1 L 1660.9 665.5 L 1644.5 691.2" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1719.5 617.8 L 1771.5 571.4 L 1782.7 556.8" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1829.1 468.2 L 1865.0 423.6 L 1881.3 392.7 L 1890.8 355.7 L 1888.7 331.2 L 1874.6 308.7 L 1852.9 289.5" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1676.7 666.6 L 1747.3 570.8 L 1829.1 468.2" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1852.9 289.5 L 1820.1 273.3 L 1661.5 244.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1580.7 260.4 L 1678.1 281.2 L 1800.5 307.7" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1822.4 465.1 L 1677.6 643.6 L 1660.9 665.5" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1800.5 307.7 L 1836.0 318.5 L 1854.3 334.6 L 1862.5 359.3 L 1863.0 376.4 L 1859.7 407.4 L 1842.1 441.8 L 1822.4 465.1" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 120.8 -310.1 L 153.4 -283.2 L 183.4 -262.0 L 244.2 -227.5 L 291.7 -205.0 L 557.7 -84.5" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 507.4 -120.6 L 296.0 -213.5 L 243.1 -238.2" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1519.3 215.3 L 1431.0 202.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 561.4 -96.8 L 507.4 -120.6" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1516.9 222.2 L 1431.0 202.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1057.5 113.3 L 1172.9 150.4 L 1301.0 185.0 L 1352.0 196.4 L 1516.7 234.5" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 853.6 42.1 L 955.7 79.6 L 1057.5 113.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1950.3 286.8 L 1909.1 281.7 L 1760.3 254.4 L 1661.5 244.3 L 1574.1 225.6" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1572.9 257.9 L 1580.7 260.4 L 1679.3 292.6 L 1794.3 319.1 L 1885.6 325.2 L 1905.9 328.6 L 1921.7 331.3" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1978.1 289.7 L 1950.3 286.8" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1946.4 335.7 L 1978.1 289.7" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1921.7 331.3 L 1946.4 335.7" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 47.0 1720.0 L -49.2 1689.8" fill="none" stroke="#d6cfc2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M -188.5 -661.2 L -115.9 -719.9 L -78.2 -748.0 L -8.3 -792.5 L 32.9 -814.0 L 76.1 -835.5 L 122.1 -857.3 L 206.4 -908.8 L 213.2 -913.1 L 366.2 -1008.9 L 513.2 -1101.4 L 592.7 -1153.3 L 645.5 -1194.2 L 681.2 -1235.9 L 709.8 -1275.7 L 734.8 -1310.5 L 760.0 -1341.2 L 790.7 -1368.1 L 827.4 -1385.2 L 875.0 -1400.9 L 933.8 -1412.9 L 993.3 -1423.3 L 1049.8 -1431.7 L 1106.9 -1440.5 L 1129.9 -1437.9 L 1152.9 -1429.8 L 1176.2 -1406.5 L 1207.9 -1353.6 L 1260.0 -1255.2 L 1272.5 -1213.2 L 1277.9 -1174.8 L 1278.1 -1130.2 L 1269.2 -1081.5 L 1259.9 -1048.7 L 1232.3 -984.1 L 1223.0 -953.7 L 1216.2 -922.4 L 1209.6 -873.6 L 1209.1 -834.6 L 1211.9 -795.5 L 1224.7 -740.8 L 1233.2 -700.5 L 1239.1 -651.8 L 1241.6 -561.6 L 1243.3 -460.7 L 1235.7 -430.5 L 1215.3 -407.9 L 1088.0 -338.5 L 1030.4 -297.0 L 979.2 -254.0 L 930.6 -206.1 L 897.9 -166.0 L 860.6 -112.5 L 827.0 -55.4 L 801.5 -2.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1449.6 560.9 L 1447.2 568.7 L 1433.7 611.2 L 1413.0 646.6 L 1410.6 650.6 L 1389.7 679.0 L 1357.5 724.3 L 1338.0 747.2 L 1324.5 762.9 L 1306.3 784.4 L 1279.5 816.1 L 1242.6 846.6 L 1233.2 854.2 L 1211.7 871.5 L 1194.2 887.2 L 1173.8 905.5 L 1148.0 938.2 L 1145.5 941.4 L 1140.8 947.3 L 1131.6 960.1 L 1112.2 981.7 L 1096.1 1009.4 L 1091.0 1020.6 L 1074.5 1056.6 L 1060.7 1082.8 L 1011.7 1140.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1449.6 560.9 L 1462.4 480.0 L 1461.3 411.9 L 1423.8 360.7 L 1336.6 339.7 L 1289.4 328.4 L 1271.0 323.8 L 1257.9 321.0 L 1227.3 316.3 L 1167.2 307.0" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1085.7 287.7 L 1061.4 284.0 L 976.9 400.6 L 945.8 440.5 L 897.3 502.5 L 889.3 512.6 L 883.5 520.1 L 879.7 525.3 L 809.9 614.0 L 803.3 622.3 L 768.9 666.0 L 741.6 704.5 L 727.8 724.1 L 722.1 729.5 L 704.5 746.4 L 682.9 753.9 L 646.1 756.9 L 636.6 757.7 L 594.6 767.6 L 578.6 777.5 L 564.9 793.7 L 541.7 822.0 L 528.6 847.3 L 525.8 867.6 L 520.5 905.1 L 520.5 920.1 L 520.5 935.9 L 520.5 945.6 L 520.5 978.1 L 520.5 1024.1 L 520.5 1030.6 L 520.5 1060.8 L 520.5 1117.9 L 520.5 1161.0 L 521.3 1217.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 729.1 1216.5 L 755.8 1216.2 L 805.3 1215.5 L 808.9 1215.5 L 827.1 1215.2 L 843.5 1215.0 L 904.1 1202.5 L 943.5 1186.2 L 1011.7 1140.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 521.3 1217.2 L 519.4 1332.7 L 519.1 1353.4" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 519.1 1353.4 L 505.1 1379.7 L 469.5 1450.4 L 460.7 1455.7 L 426.8 1440.5 L 415.5 1433.8 L 398.1 1423.3 L 350.3 1394.9 L 335.3 1381.2 L 321.2 1364.5 L 310.6 1345.2 L 303.0 1322.0 L 301.8 1301.5 L 301.5 1277.7 L 300.7 1216.8 L 300.8 1195.9 L 300.9 1178.4 L 295.1 1148.9 L 280.9 1118.0 L 269.6 1088.9 L 268.0 1033.3 L 268.2 1028.6 L 271.2 968.6 L 272.0 951.0 L 290.7 894.9 L 309.0 871.1 L 332.0 841.0 L 345.9 822.9 L 376.2 783.2 L 386.0 770.5 L 414.0 730.8 L 438.3 699.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 438.3 699.6 L 470.6 658.9 L 508.0 611.7 L 555.9 550.9 L 579.4 522.1 L 633.0 456.3 L 658.3 437.4 L 687.1 429.3 L 722.5 426.0 L 726.9 427.1 L 747.5 432.0 L 778.7 446.7 L 804.9 467.7 L 819.8 480.1 L 824.3 483.4 L 879.7 525.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 564.9 793.7 L 539.6 778.0 L 502.2 749.6 L 494.4 743.8 L 487.4 738.5 L 476.8 730.4 L 438.3 699.6 L 416.1 683.4 L 341.6 624.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1306.6 249.8 L 1318.3 197.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1300.0 193.0 L 1287.9 245.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1131.6 960.1 L 1241.5 1043.7 L 1256.2 1054.9 L 1301.0 1089.0 L 1319.2 1102.8 L 1326.6 1108.5 L 1335.3 1115.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1350.2 1095.7 L 1341.9 1089.3 L 1334.6 1083.5 L 1316.6 1069.5 L 1273.8 1036.1 L 1257.6 1023.6 L 1148.0 938.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2591.5 -785.0 L 2557.5 -730.1 L 2518.9 -637.6 L 2502.1 -580.0 L 2491.1 -542.4 L 2489.5 -536.7 L 2482.6 -517.9 L 2471.7 -495.3 L 2452.2 -469.9 L 2423.1 -438.9 L 2402.5 -422.9 L 2382.2 -408.9 L 2374.2 -400.7 L 2365.8 -387.0 L 2362.0 -373.6 L 2362.1 -316.1 L 2354.8 -296.2 L 2311.6 -223.3 L 2301.8 -191.9 L 2252.1 -110.1 L 2238.7 -97.0 L 2220.3 -88.2 L 2197.5 -87.7 L 2093.7 -123.5 L 1969.0 -157.3 L 1931.5 -169.9 L 1902.6 -229.4 L 1879.8 -243.6 L 1808.1 -259.5 L 1790.0 -252.9 L 1781.2 -249.8 L 1772.7 -238.3 L 1755.6 -209.0 L 1744.6 -201.7 L 1733.2 -195.2 L 1708.7 -192.3 L 1656.6 -201.7 L 1605.3 -200.1 L 1589.2 -203.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1241.5 1043.7 L 1257.6 1023.6 L 1304.0 965.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1413.0 646.6 L 1337.6 647.4 L 1217.5 648.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1116.7 779.7 L 1101.4 799.7 L 1100.1 804.4 L 1100.3 809.2 L 1102.2 813.7 L 1105.4 817.3 L 1156.5 857.5 L 1194.2 887.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1252.5 602.2 L 1217.5 648.6 L 1187.6 688.1 L 1167.9 714.2 L 1116.7 779.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1336.6 339.7 L 1339.4 417.7 L 1289.5 483.4 L 1278.6 495.3 L 1351.1 546.8 L 1433.5 541.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 945.8 440.5 L 872.6 383.6 L 797.2 325.0 L 735.6 401.3 L 729.4 409.0 L 726.9 427.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 777.7 603.0 L 744.0 647.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 803.3 622.3 L 777.7 603.0 L 810.9 558.9 L 782.7 537.7 L 741.0 506.2 L 674.5 594.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 824.3 483.4 L 782.7 537.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 768.9 666.0 L 744.0 647.2 L 674.5 594.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 280.9 1118.0 L 356.8 1118.0 L 393.5 1118.0 L 400.8 1118.0 L 418.1 1118.0 L 520.5 1117.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1116.7 779.7 L 1044.5 724.1 L 1006.4 694.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1388.7 1048.7 L 1672.9 1282.0 L 1727.2 1284.5 L 1796.4 1163.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 520.5 935.9 L 431.8 937.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 704.0 1216.1 L 729.1 1216.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 521.3 1217.2 L 704.0 1216.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1590.5 -153.6 L 1555.6 -157.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1880.7 -72.4 L 1819.1 -95.3 L 1761.6 -125.9 L 1722.0 -142.8 L 1656.1 -151.5 L 1590.5 -153.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1976.3 -54.1 L 1880.7 -72.4" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1098.5 1915.0 L 1228.6 1737.2 L 1243.2 1706.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1098.5 1915.0 L 814.3 1768.7 L 804.0 1763.6 L 792.7 1758.2 L 774.2 1749.3 L 523.0 1618.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 825.0 979.2 L 825.2 959.8 L 826.0 939.1 L 826.3 852.9 L 826.5 839.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 611.4 857.8 L 611.5 924.6 L 611.6 978.4 L 611.4 1060.0 L 696.9 1062.3 L 695.5 1024.0 L 718.9 1023.8 L 767.6 1023.5 L 806.4 1023.3 L 814.6 1023.2 L 825.1 1022.5 L 825.0 979.2 L 767.8 978.8 L 767.6 1023.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 611.4 857.8 L 638.4 857.2 L 718.5 855.3 L 826.3 852.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 718.5 855.3 L 718.6 917.6 L 718.7 978.7 L 718.9 1023.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 718.6 917.6 L 767.0 917.2 L 784.1 917.0" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 767.0 917.2 L 767.8 978.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 806.6 1150.1 L 828.2 1150.0 L 925.2 1149.7 L 928.3 1022.5 L 825.1 1022.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.0 939.1 L 992.4 941.6 L 1051.9 989.2 L 1091.0 1020.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 992.4 941.6 L 988.4 900.2 L 1067.1 805.8 L 1071.2 801.2 L 1076.5 798.8 L 1083.1 800.4 L 1102.2 813.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1187.6 688.1 L 1198.3 702.9 L 1196.7 752.2 L 1200.1 756.9 L 1232.9 758.0 L 1293.2 760.0 L 1298.5 768.9 L 1306.3 784.4" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1232.9 758.0 L 1233.2 854.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1070.8 390.3 L 1037.5 433.7 L 1030.8 442.4 L 1016.1 461.1 L 954.4 539.9 L 950.3 545.1 L 943.9 553.2 L 942.3 555.2 L 905.3 599.8 L 903.1 607.2 L 902.9 611.2 L 904.1 614.3 L 906.8 617.0 L 924.0 626.1 L 944.8 643.3 L 1006.4 694.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1037.5 433.7 L 1145.1 517.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1016.1 461.1 L 1124.1 544.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1061.4 284.0 L 1034.9 277.3 L 985.9 229.7 L 968.2 200.7 L 949.7 190.2 L 929.2 185.4 L 914.2 191.7 L 887.9 190.5 L 752.9 143.2 L 744.3 142.4 L 733.3 149.1 L 713.4 163.6 L 666.9 212.3 L 665.3 222.2 L 653.8 238.1 L 656.7 254.2 L 610.0 307.9 L 735.6 401.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 341.6 624.1 L 327.5 600.6 L 333.2 583.4 L 396.3 505.7 L 437.2 463.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 674.5 594.6 L 628.2 653.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 393.5 1118.0 L 391.0 1029.8 L 389.2 967.4 L 409.3 954.4 L 429.0 952.2 L 431.8 937.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 356.3 956.5 L 356.7 1029.5 L 356.8 1118.0" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 415.5 1433.8 L 416.4 1331.0 L 416.8 1279.4 L 417.2 1223.7 L 417.4 1200.7 L 418.1 1118.0" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 400.8 1118.0 L 400.1 1200.2 L 399.4 1279.4 L 398.9 1330.8 L 398.1 1423.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 398.9 1330.8 L 416.4 1331.0 L 519.4 1332.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 416.8 1279.4 L 399.4 1279.4 L 301.5 1277.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 300.8 1195.9 L 400.1 1200.2 L 417.4 1200.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 469.5 1450.4 L 406.8 1558.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.5 800.3 L 789.6 793.5 L 786.5 741.9 L 741.6 704.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 494.4 743.8 L 508.3 730.2 L 544.4 758.0 L 552.4 758.6 L 561.5 756.9 L 576.4 743.9 L 612.2 694.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 599.1 684.3 L 530.5 629.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 696.9 1062.3 L 696.5 1123.0 L 696.3 1145.8 L 714.4 1151.6 L 806.6 1150.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 827.0 -55.4 L 675.7 -128.8 L 685.9 -152.5 L 692.1 -178.4 L 698.4 -232.6 L 754.2 -249.3 L 805.3 -269.1 L 887.0 -329.9 L 962.8 -400.3 L 1009.0 -441.1 L 1059.0 -456.7 L 1086.4 -458.3 L 1132.1 -452.9 L 1162.7 -442.7 L 1193.3 -425.3 L 1215.3 -407.9 L 1244.2 -337.6 L 1277.5 -284.2 L 1309.1 -249.0 L 1349.4 -220.9 L 1390.2 -201.0 L 1433.2 -187.5 L 1492.0 -172.3 L 1555.6 -157.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 825.1 1022.5 L 828.2 1150.0 L 828.3 1153.9 L 827.1 1215.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 584.0 977.9 L 611.6 978.4 L 718.7 978.7 L 767.8 978.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.2 806.2 L 826.5 800.3 L 844.8 801.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 826.5 839.2 L 826.2 806.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1115.8 294.5 L 1085.7 287.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1167.2 307.0 L 1115.8 294.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1272.0 316.3 L 1271.0 323.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1287.9 245.3 L 1272.0 316.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1291.2 320.3 L 1306.6 249.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1289.4 328.4 L 1291.2 320.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1025.7 89.7 L 937.0 49.9 L 801.5 -2.7 L 734.0 -29.7 L 666.0 -58.1 L 561.4 -96.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 557.4 977.9 L 584.0 977.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 546.7 977.9 L 557.4 977.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1064.3 621.0 L 954.4 539.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1317.8 554.5 L 1269.8 616.9 L 1252.5 602.2" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1338.0 747.2 L 1337.6 647.4" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 741.0 506.2 L 658.3 437.4" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 808.9 1215.5 L 806.6 1150.1 L 806.4 1023.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 515.1 1614.8 L 406.8 1558.6 L 57.2 1377.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 523.0 1618.9 L 515.1 1614.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1243.2 1706.9 L 973.4 1569.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1014.0 1500.4 L 1026.9 1502.2 L 1077.1 1506.0 L 1101.9 1476.9 L 1084.0 1430.7 L 1077.7 1420.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 303.7 1654.3 L 350.4 1560.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 68.8 1346.8 L -11.8 1314.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M -82.0 1001.0 L -64.7 1015.5 L -22.6 1031.8 L -7.6 1036.5 L 13.5 1043.1 L 45.5 1057.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 83.9 1315.4 L 33.8 1293.2 L 22.1 1279.4 L 13.2 1258.1 L 13.7 1250.4 L 37.1 1194.0 L 34.8 1191.2 L 27.3 1184.6 L 28.7 1178.3 L 41.8 1161.0 L 54.4 1134.5 L 65.9 1106.9 L 71.7 1092.4 L 73.8 1090.6 L 80.8 1074.0" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 37.1 1194.0 L 124.9 1233.7" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 41.8 1161.0 L 137.6 1208.4" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 181.8 1120.3 L 80.8 1074.0 L 45.5 1057.8" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 172.6 1138.6 L 73.8 1090.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 164.9 1154.0 L 65.9 1106.9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 151.3 1181.1 L 54.4 1134.5" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 217.0 1050.1 L 181.8 1120.3 L 172.6 1138.6 L 164.9 1154.0 L 151.3 1181.1 L 137.6 1208.4 L 124.9 1233.7 L 83.9 1315.4 L 70.5 1342.1 L 68.8 1346.8 L 57.2 1377.1 L 40.1 1421.8 L 33.6 1438.8 L 1.8 1521.5 L -10.4 1553.1 L -34.7 1618.6 L -38.4 1633.3 L -42.7 1650.0 L -49.2 1689.8 L -63.7 1779.6 L -104.0 2001.9 L -101.2 2023.4 L -92.7 2035.0" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 170.4 1703.6 L 255.8 1747.8 L 257.6 1759.8 L 314.8 1798.1" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 255.8 1747.8 L 293.4 1673.4" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 293.4 1673.4 L 303.7 1654.3" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 152.4 1694.2 L 170.4 1703.6" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 557.7 -84.5 L 764.9 4.1 L 853.6 42.1" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M -634.4 4266.1 L -582.0 4157.9 L -521.9 4042.6 L -421.7 3853.5 L -366.2 3747.9 L -315.0 3650.6 L -192.8 3420.0 L -161.9 3360.5 L -86.1 3204.9 L -12.8 3042.7 L -7.2 3030.6 L 147.7 2693.9 L 228.4 2523.6 L 258.5 2463.3 L 283.8 2418.5 L 314.7 2368.8 L 342.4 2328.1 L 479.3 2151.3 L 583.1 2029.9 L 588.7 2023.4 L 692.2 1903.7 L 804.0 1763.6 L 924.9 1612.0 L 1014.0 1500.4 L 1077.7 1420.5 L 1142.1 1339.7 L 1260.0 1192.0 L 1326.6 1108.5 L 1341.9 1089.3 L 1356.7 1070.7 L 1659.3 686.4 L 1676.7 666.6 L 1719.5 617.8 L 1765.4 565.5 L 1913.7 381.0 L 1946.4 335.7" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1950.3 286.8 L 1921.7 331.3 L 1903.1 351.8 L 1879.6 374.4 L 1851.0 401.6 L 1812.9 442.5 L 1731.7 542.4 L 1654.9 652.1 L 1644.5 691.2 L 1348.6 1065.9 L 1334.6 1083.5 L 1319.2 1102.8 L 1251.9 1187.2 L 1134.0 1334.9 L 916.8 1607.2 L 792.7 1758.2 L 698.9 1872.2 L 581.5 2018.3 L 576.3 2024.6 L 471.2 2146.4 L 454.0 2168.6 L 364.4 2284.4 L 334.1 2323.5 L 330.1 2329.5 L 306.3 2364.5 L 301.9 2371.4 L 276.9 2411.6 L 275.2 2414.4 L 269.3 2424.8 L 261.2 2439.2 L 251.4 2456.7 L 249.8 2459.5 L 219.5 2520.0 L 138.8 2690.4 L -15.9 3026.7 L -21.7 3039.2 L -95.0 3201.3 L -154.5 3323.6 L -170.7 3356.8 L -188.6 3391.2 L -201.6 3416.2 L -323.8 3646.8 L -375.0 3744.1 L -430.5 3849.7 L -439.3 3866.3 L -530.7 4038.7 L -590.2 4153.6 L -647.7 4259.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2663.3 -546.7 L 2647.8 -530.0 L 2438.6 -310.1 L 2419.1 -286.6 L 2268.1 -91.4 L 2214.7 -25.9 L 2169.1 28.4 L 2119.6 79.9 L 1991.5 237.0 L 1950.3 286.8" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1431.0 202.3 L 1357.6 184.6 L 1268.2 163.5 L 1178.5 138.1 L 1067.3 104.7 L 1025.7 89.7 L 947.4 63.6 L 876.0 38.7 L 792.5 4.2 L 735.2 -19.5 L 722.1 -24.9 L 561.4 -96.8" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1946.4 335.7 L 1971.6 341.9 L 2006.2 345.1 L 2092.0 348.1 L 2141.4 348.9 L 2359.9 352.5 L 2436.2 350.6 L 2552.4 355.6 L 2635.5 361.1 L 2707.7 375.0 L 2770.8 398.2 L 3087.6 532.8 L 3097.4 537.2 L 3205.3 586.9 L 3308.3 635.4 L 3590.9 745.7 L 3614.2 753.0 L 3716.4 792.8 L 3795.3 815.8 L 3865.9 831.0 L 3926.0 839.4 L 3980.9 845.8 L 4030.6 846.3 L 4207.6 848.2 L 4488.3 846.4 L 4762.5 845.6 L 5113.2 841.3 L 5156.5 841.2 L 5172.0 841.1 L 5344.8 837.0 L 5604.3 833.0 L 5895.2 831.9 L 5921.6 831.8 L 5990.9 840.5 L 6151.1 842.6" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 581.5 2018.3 L 562.3 2005.8 L 265.3 1812.9 L 100.4 1725.3 L 47.0 1720.0" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 47.0 1720.0 L 98.3 1736.7 L 273.9 1830.8 L 556.8 2012.1 L 576.3 2024.6" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2116.2 318.4 L 2030.4 317.0 L 1967.9 315.8 L 1924.6 310.5 L 1879.7 303.6 L 1787.4 282.8 L 1669.2 255.8" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1663.9 266.5 L 1814.4 301.4 L 1878.9 314.3 L 1922.1 321.2 L 1963.9 325.7 L 2030.4 327.5 L 2117.6 328.5" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1057.5 113.3 L 1191.5 165.0 L 1300.0 193.0 L 1318.3 197.5 L 1516.2 244.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1516.2 244.3 L 1572.9 257.9" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1572.6 247.0 L 1663.9 266.5" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1516.7 234.5 L 1572.6 247.0" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1669.2 255.8 L 1574.2 234.7" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1574.2 234.7 L 1516.9 222.2" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1574.1 225.6 L 1519.3 215.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2125.3 307.6 L 2046.3 305.1 L 2019.2 304.5 L 1998.8 302.1 L 1983.1 296.9 L 1958.2 283.6 L 1933.0 268.1 L 1914.9 257.3 L 1900.0 251.5 L 1884.1 249.0 L 1868.1 251.1 L 1852.8 257.8 L 1842.2 264.7 L 1829.3 277.4 L 1819.6 293.7 L 1814.4 308.7 L 1812.2 326.7 L 1814.6 347.0 L 1822.5 372.8 L 1828.9 392.5 L 1830.0 406.4 L 1828.9 418.2 L 1825.5 439.9 L 1818.1 455.8 L 1804.6 473.9 L 1723.2 574.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1782.7 556.8 L 1934.3 365.9 L 1952.0 349.7 L 1961.9 343.6 L 1978.2 337.9 L 1997.6 336.1 L 2102.3 338.9" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 2127.2 86.5 L 2023.6 220.9 L 2010.6 234.6 L 1995.4 245.5 L 1983.0 251.0 L 1968.3 253.9 L 1952.8 255.6 L 1932.3 252.7 L 1908.6 249.1 L 1884.1 249.0" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1723.2 574.3 L 1677.1 635.1 L 1660.9 665.5 L 1644.5 691.2" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1719.5 617.8 L 1771.5 571.4 L 1782.7 556.8" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1829.1 468.2 L 1865.0 423.6 L 1881.3 392.7 L 1890.8 355.7 L 1888.7 331.2 L 1874.6 308.7 L 1852.9 289.5" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1676.7 666.6 L 1747.3 570.8 L 1829.1 468.2" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1852.9 289.5 L 1820.1 273.3 L 1661.5 244.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1580.7 260.4 L 1678.1 281.2 L 1800.5 307.7" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1822.4 465.1 L 1677.6 643.6 L 1660.9 665.5" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1800.5 307.7 L 1836.0 318.5 L 1854.3 334.6 L 1862.5 359.3 L 1863.0 376.4 L 1859.7 407.4 L 1842.1 441.8 L 1822.4 465.1" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 120.8 -310.1 L 153.4 -283.2 L 183.4 -262.0 L 244.2 -227.5 L 291.7 -205.0 L 557.7 -84.5" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 507.4 -120.6 L 296.0 -213.5 L 243.1 -238.2" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1519.3 215.3 L 1431.0 202.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 561.4 -96.8 L 507.4 -120.6" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1516.9 222.2 L 1431.0 202.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1057.5 113.3 L 1172.9 150.4 L 1301.0 185.0 L 1352.0 196.4 L 1516.7 234.5" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 853.6 42.1 L 955.7 79.6 L 1057.5 113.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1950.3 286.8 L 1909.1 281.7 L 1760.3 254.4 L 1661.5 244.3 L 1574.1 225.6" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1572.9 257.9 L 1580.7 260.4 L 1679.3 292.6 L 1794.3 319.1 L 1885.6 325.2 L 1905.9 328.6 L 1921.7 331.3" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1978.1 289.7 L 1950.3 286.8" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1946.4 335.7 L 1978.1 289.7" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1921.7 331.3 L 1946.4 335.7" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 47.0 1720.0 L -49.2 1689.8" fill="none" stroke="#fef9c3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 731.7 463.8 L 784.5 504.3 L 774.9 516.8 L 722.1 476.3 L 731.7 463.8 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 513.4 649.2 L 560.8 686.3 L 566.8 678.6 L 595.2 700.9 L 569.6 733.5 L 550.6 718.6 L 534.9 738.6 L 507.4 717.0 L 478.2 694.0 L 513.4 649.2 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 352.0 841.8 L 393.7 875.5 L 403.9 892.8 L 404.4 911.5 L 398.3 928.3 L 382.4 941.9 L 365.1 947.0 L 352.0 943.3 L 336.6 936.3 L 325.8 923.2 L 321.1 909.1 L 322.5 891.8 L 326.7 879.7 L 352.0 841.8 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 426.2 1342.6 L 483.2 1341.6 L 483.2 1389.1 L 426.7 1389.7 L 426.6 1380.2 L 475.8 1379.7 L 475.5 1352.3 L 426.3 1352.8 L 426.2 1342.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 428.5 1269.9 L 485.2 1270.1 L 484.9 1316.4 L 428.2 1316.1 L 428.3 1304.2 L 476.7 1304.4 L 476.9 1279.6 L 428.4 1279.4 L 428.5 1269.9 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 436.3 1143.5 L 467.3 1143.9 L 466.4 1132.4 L 483.7 1134.2 L 497.4 1144.3 L 502.3 1160.3 L 502.3 1178.9 L 499.2 1192.2 L 492.5 1199.2 L 481.5 1205.0 L 473.5 1205.0 L 472.9 1224.7 L 472.2 1246.6 L 465.5 1246.2 L 466.1 1224.5 L 466.4 1213.4 L 432.3 1213.4 L 431.0 1146.6 L 436.3 1143.5 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 619.5 996.3 L 690.2 997.0 L 689.5 1022.4 L 688.7 1048.8 L 618.7 1046.6 L 619.1 1022.3 L 619.5 996.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 712.8 1038.1 L 713.0 1038.1 L 792.6 1038.9 L 792.4 1056.0 L 792.2 1076.7 L 792.0 1097.1 L 791.8 1119.8 L 791.5 1141.3 L 722.5 1140.6 L 722.6 1129.7 L 704.8 1129.6 L 704.9 1119.0 L 778.2 1119.8 L 778.4 1095.8 L 737.7 1095.3 L 737.8 1091.3 L 723.0 1091.1 L 723.2 1075.9 L 781.0 1076.5 L 781.2 1055.3 L 712.7 1054.6 L 712.8 1038.1 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 840.8 1032.6 L 918.1 1033.4 L 918.0 1046.7 L 904.2 1046.6 L 904.1 1053.1 L 862.0 1052.7 L 861.8 1075.4 L 917.7 1076.0 L 917.4 1098.7 L 863.4 1098.1 L 863.2 1118.0 L 917.2 1118.6 L 917.0 1138.4 L 839.7 1137.6 L 839.9 1119.7 L 852.2 1119.8 L 852.5 1096.4 L 840.1 1096.3 L 840.4 1074.8 L 850.9 1074.9 L 851.1 1052.7 L 840.6 1052.6 L 840.8 1032.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 674.4 1106.2 L 677.6 1105.4 L 680.9 1105.7 L 684.0 1107.1 L 686.4 1109.4 L 687.9 1112.3 L 688.5 1115.6 L 686.2 1122.5 L 682.4 1128.8 L 677.2 1133.9 L 674.5 1135.7 L 671.4 1136.6 L 668.1 1136.7 L 665.0 1135.9 L 662.3 1134.9 L 660.1 1133.1 L 658.6 1130.6 L 658.1 1127.8 L 658.5 1125.0 L 660.0 1119.5 L 662.7 1114.5 L 666.6 1110.3 L 674.4 1106.2 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 853.3 1164.0 L 887.3 1164.4 L 887.1 1181.9 L 853.1 1181.5 L 853.3 1164.0 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1301.3 500.6 L 1311.9 488.2 L 1320.2 494.3 L 1322.3 492.5 L 1326.3 494.1 L 1324.1 497.3 L 1338.1 508.3 L 1334.9 513.6 L 1355.3 529.3 L 1357.3 529.3 L 1357.1 523.0 L 1365.2 523.0 L 1414.1 520.6 L 1413.5 499.2 L 1367.3 500.2 L 1366.9 484.1 L 1407.8 482.9 L 1407.8 479.4 L 1417.6 479.6 L 1417.6 484.3 L 1428.8 483.9 L 1430.6 537.1 L 1353.6 539.9 L 1301.3 500.6 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 1320.3 626.6 L 1328.0 626.6 L 1328.0 619.6 L 1391.9 619.6 L 1391.9 637.5 L 1318.4 637.5 L 1318.4 633.7 L 1309.7 633.7 L 1309.7 631.5 L 1307.8 631.5 L 1307.8 593.5 L 1302.2 588.0 L 1307.8 582.2 L 1307.8 580.4 L 1318.3 580.4 L 1318.3 577.7 L 1375.8 577.7 L 1375.8 579.8 L 1382.4 579.8 L 1382.4 587.6 L 1391.3 587.6 L 1391.3 598.3 L 1375.8 598.3 L 1375.8 600.2 L 1320.3 600.2 L 1320.3 626.6 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 1300.4 723.9 L 1304.2 723.9 L 1304.2 734.2 L 1215.3 734.2 L 1215.3 723.9 L 1222.8 723.9 L 1222.8 715.2 L 1273.3 715.2 L 1273.3 690.5 L 1215.8 690.5 L 1215.8 685.2 L 1215.8 678.5 L 1221.6 678.5 L 1221.6 672.4 L 1326.7 672.4 L 1326.7 682.7 L 1324.1 682.7 L 1324.1 690.5 L 1292.3 690.5 L 1292.3 715.2 L 1300.4 715.2 L 1300.4 723.9 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 1173.1 829.2 L 1175.0 824.0 L 1178.6 819.7 L 1183.4 816.8 L 1188.9 815.7 L 1194.4 816.6 L 1199.3 819.2 L 1203.1 823.3 L 1205.3 828.5 L 1205.6 834.1 L 1204.0 839.4 L 1200.7 843.9 L 1196.0 847.1 L 1184.4 862.1 L 1115.5 808.5 L 1143.8 772.2 L 1227.5 772.7 L 1227.4 780.9 L 1220.9 780.9 L 1220.9 792.6 L 1168.3 792.3 L 1168.3 787.0 L 1156.7 786.9 L 1142.4 805.3 L 1173.1 829.2 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 1062.0 723.3 L 1102.1 672.8 L 1156.1 715.6 L 1146.5 727.8 L 1108.1 697.3 L 1089.7 720.5 L 1104.5 732.3 L 1106.8 729.4 L 1131.6 739.7 L 1124.6 748.2 L 1128.1 751.0 L 1116.0 766.2 L 1062.0 723.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1131.6 634.4 L 1167.3 587.8 L 1215.6 624.8 L 1199.9 645.2 L 1192.7 639.6 L 1198.3 632.3 L 1172.1 612.2 L 1156.6 632.5 L 1186.3 655.3 L 1183.3 659.2 L 1176.2 668.5 L 1168.8 662.8 L 1131.6 634.4 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 1206.4 400.7 L 1217.4 386.4 L 1215.0 384.8 L 1199.5 372.9 L 1213.7 354.3 L 1238.8 361.3 L 1236.8 371.4 L 1238.1 381.6 L 1242.6 390.8 L 1249.8 398.1 L 1259.0 402.7 L 1269.2 404.1 L 1279.3 402.1 L 1288.3 397.0 L 1295.1 389.3 L 1299.0 379.8 L 1329.5 383.1 L 1330.7 396.5 L 1284.8 456.2 L 1274.5 448.3 L 1272.2 451.3 L 1206.4 400.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1424.6 405.5 L 1425.7 453.2 L 1365.6 454.6 L 1365.4 447.3 L 1353.3 447.3 L 1351.0 449.6 L 1356.6 454.8 L 1332.9 488.4 L 1318.9 478.5 L 1347.4 438.0 L 1409.9 436.6 L 1409.0 406.2 L 1424.6 405.5 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1409.0 406.2 L 1349.6 407.6 L 1349.3 397.5 L 1356.8 397.3 L 1356.7 390.4 L 1355.9 386.6 L 1349.4 384.2 L 1351.4 374.9 L 1420.7 390.2 L 1424.2 390.1 L 1424.2 391.0 L 1428.4 391.9 L 1424.4 400.3 L 1424.6 405.5 L 1409.0 406.2 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 877.1 221.5 L 875.5 343.3 L 867.0 344.3 L 853.6 314.6 L 849.3 282.2 L 854.6 249.9 L 869.0 220.6 L 877.1 221.5 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 780.0 934.5 L 814.7 934.2 L 815.0 967.6 L 801.9 967.7 L 801.9 971.6 L 780.4 971.8 L 780.0 934.5 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1171.7 416.7 L 1173.4 413.0 L 1173.6 408.9 L 1172.2 405.0 L 1169.4 402.0 L 1165.7 400.3 L 1161.6 400.1 L 1157.7 401.5 L 1154.7 404.3 L 1153.0 408.1 L 1152.8 412.2 L 1154.2 416.0 L 1157.0 419.1 L 1160.7 420.8 L 1164.8 420.9 L 1168.7 419.5 L 1171.7 416.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1114.5 452.7 L 1133.0 428.5 L 1142.0 435.5 L 1123.5 459.6 L 1114.5 452.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1074.1 420.6 L 1092.8 397.2 L 1097.6 401.1 L 1078.9 424.5 L 1074.1 420.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1123.5 459.6 L 1126.1 461.8 L 1130.0 485.8 L 1057.9 429.8 L 1068.5 416.2 L 1074.1 420.6 L 1078.9 424.5 L 1114.5 452.7 L 1123.5 459.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1142.0 435.5 L 1133.0 428.5 L 1097.6 401.1 L 1092.8 397.2 L 1074.9 383.4 L 1086.6 368.2 L 1164.4 428.6 L 1152.6 443.7 L 1142.0 435.5 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 353.9 1424.5 L 441.1 1466.9 L 406.9 1532.0 L 321.1 1485.8 L 353.9 1424.5 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 517.1 1400.5 L 519.1 1453.1 L 500.8 1491.8 L 475.1 1478.6 L 447.4 1537.8 L 548.2 1587.5 L 589.8 1504.4 L 575.9 1492.8 L 587.9 1469.2 L 602.4 1471.0 L 600.4 1442.9 L 586.5 1441.1 L 583.0 1428.0 L 557.8 1426.0 L 555.6 1398.5 L 517.1 1400.5 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 659.6 256.3 L 615.6 308.2 L 674.2 352.0 L 715.5 298.8 L 659.6 256.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1109.4 320.3 L 1104.7 343.1 L 1093.8 354.4 L 1108.1 365.3 L 1114.9 354.3 L 1154.9 388.2 L 1164.0 376.5 L 1122.5 345.9 L 1124.4 335.9 L 1177.8 353.2 L 1194.1 340.0 L 1109.4 320.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 629.9 857.7 L 712.6 857.6 L 712.6 872.7 L 638.0 872.8 L 630.0 872.8 L 629.9 857.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 630.0 899.8 L 638.0 899.1 L 690.2 899.0 L 690.2 901.7 L 699.8 901.7 L 699.8 913.6 L 696.0 913.6 L 640.4 913.6 L 630.0 913.5 L 630.0 899.8 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 630.1 937.4 L 640.4 937.1 L 690.2 937.0 L 707.1 938.2 L 713.1 938.2 L 713.2 950.3 L 708.9 950.3 L 708.9 951.9 L 679.0 953.7 L 679.0 950.4 L 630.1 950.5 L 630.1 944.0 L 630.1 937.4 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 729.2 859.6 L 801.8 860.2 L 801.6 875.7 L 758.4 874.6 L 752.8 874.6 L 729.1 874.4 L 729.2 859.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 733.0 893.5 L 752.7 893.6 L 758.3 893.7 L 795.6 894.0 L 801.5 893.8 L 801.4 904.5 L 794.5 904.4 L 794.5 906.5 L 732.9 906.0 L 733.0 893.5 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 619.5 996.3 L 690.2 997.0 L 689.5 1022.4 L 619.1 1022.3 L 619.5 996.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 619.1 1022.3 L 689.5 1022.4 L 688.7 1048.8 L 618.7 1046.6 L 619.1 1022.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 713.0 1038.1 L 712.7 1054.6 L 781.2 1055.3 L 792.4 1056.0 L 792.6 1038.9 L 713.0 1038.1 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 723.2 1075.9 L 781.0 1076.5 L 792.2 1076.7 L 792.0 1097.1 L 778.4 1095.8 L 737.7 1095.3 L 737.8 1091.3 L 723.0 1091.1 L 723.2 1075.9 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 704.9 1119.0 L 778.2 1119.8 L 791.8 1119.8 L 791.5 1141.3 L 722.5 1140.6 L 722.6 1129.7 L 704.8 1129.6 L 704.9 1119.0 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 840.8 1032.6 L 918.1 1033.4 L 840.8 1032.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 840.8 1032.6 L 918.1 1033.4 L 918.0 1046.7 L 904.2 1046.6 L 904.1 1053.1 L 862.0 1052.7 L 851.1 1052.7 L 840.6 1052.6 L 840.8 1032.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 840.4 1074.8 L 850.9 1074.9 L 917.7 1076.0 L 917.4 1098.7 L 863.4 1098.1 L 852.5 1096.4 L 840.1 1096.3 L 840.4 1074.8 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 839.9 1119.7 L 852.2 1119.8 L 863.2 1118.0 L 917.2 1118.6 L 917.0 1138.4 L 839.7 1137.6 L 839.9 1119.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 199.0 947.5 L 193.7 954.3 L 199.1 958.3 L 192.2 968.0 L 186.8 963.9 L 181.2 971.2 L 209.8 993.4 L 221.6 978.8 L 238.9 981.3 L 239.7 966.5 L 217.3 963.3 L 199.0 947.5 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 399.4 1048.3 L 465.7 1048.2 L 465.8 1104.0 L 399.5 1104.0 L 399.4 1048.3 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 287.4 1047.2 L 355.8 1047.1 L 356.0 1105.8 L 287.5 1105.9 L 287.4 1047.2 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 397.9 966.7 L 469.1 966.2 L 469.5 1020.8 L 398.2 1021.3 L 397.9 966.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 288.4 966.3 L 357.9 967.0 L 357.4 1022.1 L 287.8 1021.4 L 288.4 966.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 677.6 615.6 L 723.0 650.3 L 691.6 691.4 L 646.2 656.8 L 677.6 615.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 437.1 727.7 L 471.5 754.7 L 462.0 766.9 L 457.7 763.6 L 446.6 777.7 L 450.9 781.0 L 441.6 792.9 L 407.1 765.9 L 411.5 760.3 L 409.8 759.1 L 427.5 736.5 L 429.2 737.8 L 437.1 727.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 393.8 781.9 L 429.1 809.3 L 421.4 819.1 L 415.4 814.5 L 410.2 821.2 L 412.5 822.9 L 404.6 833.1 L 408.3 836.0 L 399.5 847.4 L 364.2 820.0 L 393.8 781.9 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 492.1 769.6 L 533.1 800.3 L 501.4 842.6 L 460.4 811.9 L 492.1 769.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 451.3 829.7 L 491.1 860.7 L 461.6 898.6 L 421.8 867.6 L 451.3 829.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1216.6 926.4 L 1255.8 877.0 L 1319.6 927.7 L 1280.4 977.1 L 1216.6 926.4 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 1199.6 551.6 L 1236.8 503.1 L 1302.8 553.7 L 1265.7 602.2 L 1199.6 551.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 1606.3 613.2 L 1612.3 617.9 L 1602.9 629.9 L 1596.9 625.2 L 1571.8 657.2 L 1576.3 660.7 L 1566.7 672.9 L 1562.8 669.9 L 1546.1 691.1 L 1550.1 694.2 L 1540.5 706.5 L 1536.0 702.9 L 1527.8 713.3 L 1502.9 693.8 L 1511.1 683.4 L 1479.8 659.0 L 1476.9 662.6 L 1468.2 655.8 L 1506.9 606.4 L 1546.9 637.7 L 1572.0 605.7 L 1540.1 580.7 L 1519.1 607.6 L 1508.3 599.2 L 1514.5 591.4 L 1513.9 585.9 L 1515.2 580.6 L 1518.1 575.9 L 1520.9 578.6 L 1527.2 570.6 L 1506.9 554.7 L 1516.3 542.7 L 1581.4 593.7 L 1590.5 582.0 L 1615.4 601.5 L 1606.3 613.2 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 629.9 857.7 L 712.6 857.6 L 712.6 872.7 L 638.0 872.8 L 638.0 899.1 L 690.2 899.0 L 690.2 901.7 L 699.8 901.7 L 699.8 913.6 L 696.0 913.6 L 696.1 929.5 L 707.1 929.5 L 707.1 938.2 L 713.1 938.2 L 713.2 950.3 L 708.9 950.3 L 708.9 951.9 L 708.9 953.6 L 679.0 953.7 L 679.0 950.4 L 630.1 950.5 L 630.1 944.0 L 630.1 937.4 L 630.0 913.5 L 630.0 899.8 L 630.0 872.8 L 629.9 857.7 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 752.7 893.6 L 752.8 874.6 L 729.1 874.4 L 729.2 859.6 L 801.8 860.2 L 801.6 875.7 L 801.5 893.8 L 801.4 904.5 L 794.5 904.4 L 794.5 906.5 L 732.9 906.0 L 733.0 893.5 L 752.7 893.6 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 749.3 525.7 L 793.7 560.4 L 740.4 628.4 L 696.1 593.6 L 749.3 525.7 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 608.8 519.8 L 650.1 551.9 L 670.4 525.8 L 693.5 543.9 L 724.0 504.7 L 673.6 465.6 L 650.5 495.3 L 636.4 484.4 L 608.8 519.8 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 585.1 548.9 L 626.0 581.5 L 605.4 607.3 L 628.3 625.6 L 597.5 664.3 L 547.6 624.6 L 571.1 595.1 L 557.1 584.0 L 585.1 548.9 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 294.1 730.3 L 354.0 777.0 L 321.2 819.1 L 261.3 772.4 L 294.1 730.3 Z" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+<path d="M 309.9 1132.3 L 362.2 1132.6 L 362.0 1172.3 L 393.6 1172.5 L 393.5 1186.8 L 316.1 1186.4 L 316.3 1147.5 L 309.8 1147.5 L 309.9 1132.3 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 319.8 1208.0 L 397.7 1209.1 L 397.0 1266.4 L 319.1 1265.4 L 319.8 1208.0 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 327.5 1292.1 L 394.1 1292.8 L 393.1 1388.5 L 369.5 1388.2 L 369.7 1373.2 L 386.3 1373.4 L 386.6 1351.2 L 326.8 1350.6 L 327.5 1292.1 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 984.2 520.2 L 1023.0 470.1 L 1112.2 539.4 L 1073.3 589.4 L 984.2 520.2 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 913.5 608.1 L 952.4 558.1 L 1041.5 627.3 L 1002.6 677.4 L 913.5 608.1 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<path d="M 878.4 672.5 L 859.0 668.9 L 839.5 671.5 L 821.8 680.2 L 807.7 694.0 L 798.6 711.5 L 795.5 730.9 L 798.6 750.4 L 807.7 767.9 L 821.9 781.7 L 822.5 756.5 L 848.3 756.2 L 848.0 761.5 L 859.7 767.2 L 872.7 768.8 L 885.5 766.2 L 896.7 759.6 L 905.3 749.8 L 910.2 737.7 L 911.0 724.7 L 907.6 712.1 L 900.3 701.3 L 882.1 687.4 L 877.4 694.0 L 867.2 686.4 L 878.4 672.5 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<text x="855.2" y="724.7" font-size="15" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">图书馆</text>
+<text x="855.2" y="724.7" font-size="15" font-weight="700" fill="#1e293b" text-anchor="middle">图书馆</text>
+<text x="907.5" y="818.5" font-size="14" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">镜湖</text>
+<text x="907.5" y="818.5" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">镜湖</text>
+<text x="672.0" y="1121.3" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">镜湖讲堂</text>
+<text x="672.0" y="1121.3" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">镜湖讲堂</text>
+<text x="672.0" y="902.9" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">博1</text>
+<text x="672.0" y="902.9" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">博1</text>
+<text x="768.0" y="887.1" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">博2</text>
+<text x="768.0" y="887.1" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">博2</text>
+<text x="649.3" y="1018.9" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">博3</text>
+<text x="649.3" y="1018.9" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">博3</text>
+<text x="750.5" y="1087.5" font-size="13" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">博4</text>
+<text x="750.5" y="1087.5" font-size="13" font-weight="700" fill="#065f46" text-anchor="middle">博4</text>
+<text x="872.6" y="1080.1" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">博5</text>
+<text x="872.6" y="1080.1" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">博5</text>
+<text x="548.2" y="1467.2" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">力行楼</text>
+<text x="548.2" y="1467.2" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">力行楼</text>
+<text x="375.5" y="1479.9" font-size="13.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">兰3（研三楼）</text>
+<text x="375.5" y="1479.9" font-size="13.5" font-weight="700" fill="#991b1b" text-anchor="middle">兰3（研三楼）</text>
+<text x="449.6" y="1363.9" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">兰2</text>
+<text x="449.6" y="1363.9" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">兰2</text>
+<text x="451.3" y="1290.0" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">兰1</text>
+<text x="451.3" y="1290.0" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">兰1</text>
+<text x="360.6" y="1335.4" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">梅3</text>
+<text x="360.6" y="1335.4" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">梅3</text>
+<text x="349.3" y="1233.1" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">梅2</text>
+<text x="349.3" y="1233.1" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">梅2</text>
+<text x="338.8" y="1156.1" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">梅1</text>
+<text x="338.8" y="1156.1" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">梅1</text>
+<text x="470.5" y="1182.4" font-size="13.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">三食堂</text>
+<text x="470.5" y="1182.4" font-size="13.5" font-weight="700" fill="#065f46" text-anchor="middle">三食堂</text>
+<text x="359.8" y="905.0" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">二食堂</text>
+<text x="359.8" y="905.0" font-size="13" font-weight="600" fill="#334155" text-anchor="middle">二食堂</text>
+<text x="539.4" y="696.2" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">一食堂</text>
+<text x="539.4" y="696.2" font-size="13" font-weight="600" fill="#334155" text-anchor="middle">一食堂</text>
+<text x="431.3" y="1079.1" font-size="13" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">竹3</text>
+<text x="431.3" y="1079.1" font-size="13" font-weight="700" fill="#1e40af" text-anchor="middle">竹3</text>
+<text x="321.4" y="1071.7" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">竹4</text>
+<text x="321.4" y="1071.7" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">竹4</text>
+<text x="433.0" y="990.5" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">竹1</text>
+<text x="433.0" y="990.5" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">竹1</text>
+<text x="316.1" y="990.5" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">竹2</text>
+<text x="316.1" y="990.5" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">竹2</text>
+<text x="206.2" y="952.5" font-size="13" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">南湖校医院</text>
+<text x="206.2" y="952.5" font-size="13" font-weight="700" fill="#065f46" text-anchor="middle">南湖校医院</text>
+<text x="303.1" y="767.9" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">杏1</text>
+<text x="303.1" y="767.9" font-size="12.5" font-weight="700" fill="#0369a1" text-anchor="middle">杏1</text>
+<text x="497.6" y="804.8" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">松1</text>
+<text x="497.6" y="804.8" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">松1</text>
+<text x="437.4" y="757.4" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">松2</text>
+<text x="437.4" y="757.4" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">松2</text>
+<text x="456.6" y="861.8" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">松3</text>
+<text x="456.6" y="861.8" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">松3</text>
+<text x="400.8" y="809.0" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">松4</text>
+<text x="400.8" y="809.0" font-size="12.5" font-weight="700" fill="#0369a1" text-anchor="middle">松4</text>
+<text x="748.8" y="485.2" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">桃1</text>
+<text x="748.8" y="485.2" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">桃1</text>
+<text x="746.2" y="579.1" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">桃2</text>
+<text x="746.2" y="579.1" font-size="12.5" font-weight="700" fill="#c2410c" text-anchor="middle">桃2</text>
+<text x="658.1" y="507.4" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">桃3</text>
+<text x="658.1" y="507.4" font-size="12.5" font-weight="700" fill="#c2410c" text-anchor="middle">桃3</text>
+<text x="686.0" y="652.9" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">桃4</text>
+<text x="686.0" y="652.9" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">桃4</text>
+<text x="583.1" y="598.1" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">桃5</text>
+<text x="583.1" y="598.1" font-size="12.5" font-weight="700" fill="#c2410c" text-anchor="middle">桃5</text>
+<text x="556.9" y="431.4" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">第二运动场</text>
+<text x="556.9" y="431.4" font-size="13" font-weight="600" fill="#166534" text-anchor="middle">第二运动场</text>
+<text x="920.6" y="266.9" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">第一运动场</text>
+<text x="920.6" y="266.9" font-size="13" font-weight="600" fill="#166534" text-anchor="middle">第一运动场</text>
+<text x="714.8" y="217.3" font-size="13" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">体育馆</text>
+<text x="714.8" y="217.3" font-size="13" font-weight="600" fill="#334155" text-anchor="middle">体育馆</text>
+<text x="768.8" y="175.1" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">游泳馆</text>
+<text x="768.8" y="175.1" font-size="12" font-weight="600" fill="#334155" text-anchor="middle">游泳馆</text>
+<text x="1259.9" y="920.8" font-size="13.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">行健楼</text>
+<text x="1259.9" y="920.8" font-size="13.5" font-weight="700" fill="#5b21b6" text-anchor="middle">行健楼</text>
+<text x="1179.7" y="815.4" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">信控学院</text>
+<text x="1179.7" y="815.4" font-size="12.5" font-weight="700" fill="#5b21b6" text-anchor="middle">信控学院</text>
+<text x="1106.4" y="724.7" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">管理学院</text>
+<text x="1106.4" y="724.7" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">管理学院</text>
+<text x="1270.4" y="699.3" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">机电学院</text>
+<text x="1270.4" y="699.3" font-size="12.5" font-weight="700" fill="#5b21b6" text-anchor="middle">机电学院</text>
+<text x="1173.6" y="629.7" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">材物学院</text>
+<text x="1173.6" y="629.7" font-size="12.5" font-weight="700" fill="#5b21b6" text-anchor="middle">材物学院</text>
+<text x="1347.1" y="602.3" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">化工学院</text>
+<text x="1347.1" y="602.3" font-size="12.5" font-weight="700" fill="#5b21b6" text-anchor="middle">化工学院</text>
+<text x="1243.3" y="549.6" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">建工学院</text>
+<text x="1243.3" y="549.6" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">建工学院</text>
+<text x="1364.6" y="505.3" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">环测学院</text>
+<text x="1364.6" y="505.3" font-size="12.5" font-weight="700" fill="#5b21b6" text-anchor="middle">环测学院</text>
+<text x="1375.9" y="443.0" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">能源学院</text>
+<text x="1375.9" y="443.0" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">能源学院</text>
+<text x="1389.0" y="394.5" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">资源学院</text>
+<text x="1389.0" y="394.5" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">资源学院</text>
+<text x="1256.4" y="395.6" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">博物馆</text>
+<text x="1256.4" y="395.6" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">博物馆</text>
+<text x="966.0" y="611.8" font-size="12" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">理学院</text>
+<text x="966.0" y="611.8" font-size="12" font-weight="600" fill="#475569" text-anchor="middle">理学院</text>
+<text x="1034.0" y="533.7" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">计算机/安全学院</text>
+<text x="1034.0" y="533.7" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">计算机/安全学院</text>
+<text x="1122.1" y="407.2" font-size="12" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">人文/外文学院</text>
+<text x="1122.1" y="407.2" font-size="12" font-weight="700" fill="#5b21b6" text-anchor="middle">人文/外文学院</text>
+<text x="1546.0" y="628.7" font-size="13.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">矿业科学中心</text>
+<text x="1546.0" y="628.7" font-size="13.5" font-weight="700" fill="#9d174d" text-anchor="middle">矿业科学中心</text>
+<text x="1308.8" y="222.6" font-size="13" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">▲ 北门</text>
+<text x="1308.8" y="222.6" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">▲ 北门</text>
+<text x="1310.5" y="1055.9" font-size="12.5" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">▶ 东门</text>
+<text x="1310.5" y="1055.9" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="middle">▶ 东门</text>
+<text x="1470.1" y="892.4" font-size="12" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">地铁矿大南湖站</text>
+<text x="1470.1" y="892.4" font-size="12" font-weight="700" fill="#0369a1" text-anchor="middle">地铁矿大南湖站</text>
+<text x="420.8" y="1560.1" font-size="13" font-weight="700" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">▼ 南大门</text>
+<text x="420.8" y="1560.1" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">▼ 南大门</text>
+<text x="528.1" y="1003.1" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">学苑南路</text>
+<text x="528.1" y="1003.1" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="middle">学苑南路</text>
+<text x="1034.0" y="855.5" font-size="11.5" font-weight="600" fill="none" text-anchor="middle" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" opacity="0.92">行健西路</text>
+<text x="1034.0" y="855.5" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="middle">行健西路</text>
+<rect x="314.4" y="1382.8" width="130.8" height="149.8" rx="8" fill="#dc2626" fill-opacity="0.06" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="1430.9" y="512.6" width="196.2" height="205.7" rx="8" fill="#be185d" fill-opacity="0.06" stroke="#be185d" stroke-width="2" stroke-dasharray="6 4"/>
+<line x1="379.8" y1="1402.9" x2="591.8" y2="1392.9" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="490.7" y="1372.9" width="202.2" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#dc2626" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="591.8" y="1388.9" font-size="12" font-weight="700" fill="#dc2626" text-anchor="middle">01–07 兰3北及车棚北（7台）</text>
+<text x="591.8" y="1404.9" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">原研三楼 · 详见右侧放大图A</text>
+<line x1="467.9" y1="1253.1" x2="619.9" y2="1265.1" stroke="#059669" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="529.4" y="1245.1" width="181.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#059669" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="619.9" y="1261.1" font-size="12" font-weight="700" fill="#059669" text-anchor="middle">20–21 三食堂南侧（2台）</text>
+<text x="619.9" y="1277.1" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">西 / 东</text>
+<line x1="748.8" y1="1149.7" x2="762.8" y2="1197.7" stroke="#059669" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="681.8" y="1177.7" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#059669" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="762.8" y="1193.7" font-size="12" font-weight="700" fill="#059669" text-anchor="middle">24–25 博4南（2台）</text>
+<text x="762.8" y="1209.7" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">后台名：公教中心（南）</text>
+<line x1="433.0" y1="1042.2" x2="571.0" y2="1058.2" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="490.0" y="1038.2" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#2563eb" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="571.0" y="1054.2" font-size="12" font-weight="700" fill="#2563eb" text-anchor="middle">08–10 竹3北（3台）</text>
+<text x="571.0" y="1070.2" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">西 / 中东 / 东</text>
+<line x1="206.2" y1="1006.3" x2="192.2" y2="1062.3" stroke="#059669" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="107.0" y="1042.3" width="170.4" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#059669" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="192.2" y="1058.3" font-size="12" font-weight="700" fill="#059669" text-anchor="middle">22–23 校医院南（2台）</text>
+<text x="192.2" y="1074.3" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">北 / 南</text>
+<line x1="380.7" y1="853.3" x2="242.7" y2="811.3" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="141.6" y="791.3" width="202.2" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#0284c7" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="242.7" y="807.3" font-size="12" font-weight="700" fill="#0284c7" text-anchor="middle">11–14 松4南/杏1东（4台）</text>
+<text x="242.7" y="823.3" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">西 / 中西 / 中东 / 东</text>
+<line x1="617.9" y1="602.3" x2="482.9" y2="584.3" stroke="#ea580c" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="401.9" y="564.3" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#ea580c" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="482.9" y="580.3" font-size="12" font-weight="700" fill="#ea580c" text-anchor="middle">18–19 桃5东（2台）</text>
+<text x="482.9" y="596.3" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">北 / 南</text>
+<line x1="702.6" y1="494.7" x2="670.6" y2="428.7" stroke="#ea580c" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="589.6" y="408.7" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#ea580c" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="670.6" y="424.7" font-size="12" font-weight="700" fill="#ea580c" text-anchor="middle">16–17 桃3东（2台）</text>
+<text x="670.6" y="440.7" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">北 / 南</text>
+<line x1="731.3" y1="541.1" x2="849.3" y2="551.1" stroke="#ea580c" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="768.3" y="531.1" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#ea580c" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="849.3" y="547.1" font-size="12" font-weight="700" fill="#ea580c" text-anchor="middle">15 桃2北（西，1台）</text>
+<text x="849.3" y="563.1" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">401015030700117</text>
+<line x1="1068.9" y1="406.1" x2="940.9" y2="378.1" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="850.4" y="358.1" width="181.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="940.9" y="374.1" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">35–36 人文学院西（2台）</text>
+<text x="940.9" y="390.1" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">北 / 南</text>
+<line x1="1174.4" y1="671.9" x2="1028.4" y2="647.9" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="943.2" y="627.9" width="170.4" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1028.4" y="643.9" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">29 材料与物理学院（1台）</text>
+<text x="1028.4" y="659.9" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">401014010200717</text>
+<line x1="1173.6" y1="766.8" x2="1027.6" y2="788.8" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="946.6" y="768.8" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1027.6" y="784.8" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">28 信控学院北门（1台）</text>
+<text x="1027.6" y="800.8" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">401012011800016</text>
+<line x1="1272.1" y1="739.4" x2="1400.1" y2="775.4" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="1314.9" y="755.4" width="170.4" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1400.1" y="771.4" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">30–32 机电学院（3台）</text>
+<text x="1400.1" y="787.4" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">1 / 2 / 南</text>
+<line x1="1347.1" y1="642.4" x2="1202.1" y2="606.4" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="1121.1" y="586.4" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1202.1" y="602.4" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">27 化工学院南（1台）</text>
+<text x="1202.1" y="618.4" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">401011062900440</text>
+<line x1="1435.2" y1="494.7" x2="1447.2" y2="362.7" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="1356.7" y="342.7" width="181.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1447.2" y="358.7" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">33–34 环测学院东（2台）</text>
+<text x="1447.2" y="374.7" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">北 / 南</text>
+<line x1="1295.7" y1="969.4" x2="1153.7" y2="959.4" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="1072.7" y="939.4" width="162.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1153.7" y="955.4" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">26 行健楼东南侧（1台）</text>
+<text x="1153.7" y="971.4" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">401011062900022</text>
+<line x1="1260.8" y1="1034.8" x2="1122.8" y2="1072.8" stroke="#0f766e" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="1032.3" y="1052.8" width="181.0" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#0f766e" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1122.8" y="1068.8" font-size="12" font-weight="700" fill="#0f766e" text-anchor="middle">37–39 东门停车场（3台）</text>
+<text x="1122.8" y="1084.8" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">南2号 / 北3号 / 北4号</text>
+<line x1="1557.4" y1="536.9" x2="1579.4" y2="462.9" stroke="#be185d" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="1478.3" y="442.9" width="202.2" height="40" rx="7" fill="#ffffff" fill-opacity="0.96" stroke="#be185d" stroke-width="1.8" filter="url(#shadow)"/>
+<text x="1579.4" y="458.9" font-size="12" font-weight="700" fill="#be185d" text-anchor="middle">40–51 矿业科学中心（12台）</text>
+<text x="1579.4" y="474.9" font-size="10.5" font-weight="500" fill="#475569" text-anchor="middle">详见下方放大图B</text>
+<circle cx="337.1" cy="1421.9" r="6" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="363.2" cy="1421.9" r="6" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="389.4" cy="1421.9" r="6" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="415.6" cy="1421.9" r="6" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="352.8" cy="1402.9" r="6" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="379.8" cy="1402.9" r="6" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="406.9" cy="1402.9" r="6" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<g filter="url(#pinShadow)">
+  <circle cx="408.6" cy="1042.2" r="9.8" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+  <text x="408.6" y="1045.6" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">8</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="433.0" cy="1042.2" r="9.8" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+  <text x="433.0" y="1045.6" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">9</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="457.5" cy="1042.2" r="9.8" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+  <text x="457.5" y="1045.6" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">10</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="351.0" cy="838.6" r="9.8" fill="#0284c7" stroke="#ffffff" stroke-width="2"/>
+  <text x="351.0" y="842.0" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="371.1" cy="848.1" r="9.8" fill="#0284c7" stroke="#ffffff" stroke-width="2"/>
+  <text x="371.1" y="851.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">12</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="391.2" cy="857.6" r="9.8" fill="#0284c7" stroke="#ffffff" stroke-width="2"/>
+  <text x="391.2" y="861.0" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">13</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="411.2" cy="867.1" r="9.8" fill="#0284c7" stroke="#ffffff" stroke-width="2"/>
+  <text x="411.2" y="870.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">14</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="731.3" cy="541.1" r="9.8" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>
+  <text x="731.3" y="544.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">15</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="710.4" cy="494.7" r="9.8" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>
+  <text x="710.4" y="498.1" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">16</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="694.7" cy="522.1" r="9.8" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>
+  <text x="694.7" y="525.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">17</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="624.9" cy="585.4" r="9.8" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>
+  <text x="624.9" y="588.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">18</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="611.0" cy="619.2" r="9.8" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>
+  <text x="611.0" y="622.6" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">19</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="452.2" cy="1253.1" r="9.8" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+  <text x="452.2" y="1256.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">20</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="483.6" cy="1253.1" r="9.8" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+  <text x="483.6" y="1256.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">21</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="206.2" cy="993.6" r="9.8" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+  <text x="206.2" y="997.0" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">22</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="206.2" cy="1018.9" r="9.8" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+  <text x="206.2" y="1022.3" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">23</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="766.2" cy="1149.7" r="9.8" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+  <text x="766.2" y="1153.1" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">24</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="731.3" cy="1149.7" r="9.8" fill="#059669" stroke="#ffffff" stroke-width="2"/>
+  <text x="731.3" y="1153.1" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">25</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1295.7" cy="969.4" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1295.7" y="972.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">26</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1347.1" cy="642.4" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1347.1" y="645.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">27</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1173.6" cy="766.8" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1173.6" y="770.2" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">28</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1174.4" cy="671.9" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1174.4" y="675.3" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">29</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1243.3" cy="739.4" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1243.3" y="742.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">30</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1272.1" cy="739.4" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1272.1" y="742.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">31</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1300.9" cy="739.4" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1300.9" y="742.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">32</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1435.2" cy="494.7" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1435.2" y="498.1" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">33</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1435.2" cy="525.3" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1435.2" y="528.7" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">34</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1068.9" cy="389.2" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1068.9" y="392.6" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">35</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1068.9" cy="423.0" r="9.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+  <text x="1068.9" y="426.4" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">36</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1260.8" cy="1047.4" r="9.8" fill="#0f766e" stroke="#ffffff" stroke-width="2"/>
+  <text x="1260.8" y="1050.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">37</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1247.7" cy="1022.1" r="9.8" fill="#0f766e" stroke="#ffffff" stroke-width="2"/>
+  <text x="1247.7" y="1025.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">38</text>
+</g>
+<g filter="url(#pinShadow)">
+  <circle cx="1273.9" cy="1022.1" r="9.8" fill="#0f766e" stroke="#ffffff" stroke-width="2"/>
+  <text x="1273.9" y="1025.5" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">39</text>
+</g>
+<circle cx="1474.5" cy="659.3" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1505.0" cy="570.7" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1450.1" cy="636.1" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1450.1" cy="615.0" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1450.1" cy="593.9" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1450.1" cy="572.8" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1592.2" cy="536.9" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1573.1" cy="536.9" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1553.9" cy="536.9" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1534.7" cy="536.9" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1515.5" cy="536.9" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+<circle cx="1496.3" cy="536.9" r="6" fill="#be185d" stroke="#ffffff" stroke-width="1.8" filter="url(#pinShadow)"/>
+
+<g transform="translate(88, 184)" filter="url(#shadow)">
+  <circle cx="0" cy="0" r="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <polygon points="0,-20 6.5,4 0,-2 -6.5,4" fill="#dc2626"/>
+  <polygon points="0,20 6.5,-4 0,2 -6.5,-4" fill="#94a3b8"/>
+  <text x="0" y="-32" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="middle">N</text>
+</g>
+
+
+<g transform="translate(60, 1582)" filter="url(#shadow)">
+  <rect x="-12" y="-24" width="330.3" height="44" rx="8" fill="#ffffff" fill-opacity="0.94" stroke="#cbd5e1"/>
+  <rect x="4" y="0" width="142.1" height="7" fill="#0f172a"/>
+  <rect x="146.1" y="0" width="142.1" height="7" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="4" y="-7" font-size="11.5" font-weight="600" fill="#334155">0</text>
+  <text x="146.1" y="-7" font-size="11.5" font-weight="600" fill="#334155" text-anchor="middle">150m</text>
+  <text x="288.3" y="-7" font-size="11.5" font-weight="600" fill="#334155" text-anchor="end">300m</text>
+</g>
+
+<line x1="445.2" y1="1457.7" x2="768" y2="1458" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5 4" opacity="0.7"/>
+<g transform="translate(768, 1368)" filter="url(#shadow)">
+  <rect x="0" y="0" width="448" height="248" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2.2"/>
+  <rect x="0" y="0" width="448" height="30" rx="9" fill="#fef2f2"/>
+  <text x="14" y="20" font-size="13" font-weight="700" fill="#991b1b">🔍 放大图A：兰3（原研三楼）北侧 7 台排布</text>
+  <text x="434" y="20" font-size="11" font-weight="600" fill="#b91c1c" text-anchor="end">西 ◀ ── ▶ 东</text>
+  <rect x="24" y="42" width="400" height="68" rx="8" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="36" y="58" font-size="11" font-weight="700" fill="#c2410c">北排车棚：兰3车棚北（后台名：研三车棚北）</text>
+  <circle cx="94" cy="80" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="94" y="84" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+  <text x="94" y="103" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">车棚北（西）</text>
+  <circle cx="224" cy="80" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="224" y="84" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+  <text x="224" y="103" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">车棚北（中）</text>
+  <circle cx="354" cy="80" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="354" y="84" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+  <text x="354" y="103" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">车棚北（东）</text>
+  <rect x="16" y="120" width="416" height="70" rx="8" fill="#fef2f2" stroke="#f87171" stroke-width="1.5"/>
+  <text x="28" y="136" font-size="11" font-weight="700" fill="#991b1b">楼北沿线：兰3北（后台名：研三楼北侧 西2/西1/东1/东2）</text>
+  <circle cx="68" cy="158" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="68" y="162" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="68" y="181" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">西(西2)</text>
+  <circle cx="172" cy="158" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="172" y="162" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="172" y="181" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">中西(西1)</text>
+  <circle cx="276" cy="158" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="276" y="162" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="276" y="181" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">中东(东1)</text>
+  <circle cx="380" cy="158" r="11" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="380" y="162" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="380" y="181" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">东(东2)</text>
+  <rect x="16" y="198" width="416" height="38" rx="6" fill="#fde68a" stroke="#d97706" stroke-width="1.6"/>
+  <text x="224" y="222" font-size="13" font-weight="700" fill="#78350f" text-anchor="middle">兰3 学生公寓（原研究生三号楼）</text>
+</g>
+<line x1="1529.0" y1="718.3" x2="1488" y2="1276" stroke="#be185d" stroke-width="1.8" stroke-dasharray="5 4" opacity="0.7"/>
+<g transform="translate(1228, 1276)" filter="url(#shadow)">
+  <rect x="0" y="0" width="476" height="340" rx="10" fill="#ffffff" stroke="#be185d" stroke-width="2.2"/>
+  <rect x="0" y="0" width="476" height="30" rx="9" fill="#fdf2f8"/>
+  <text x="14" y="20" font-size="13" font-weight="700" fill="#9d174d">🔍 放大图B：矿业科学中心周边 12 台排布</text>
+  <text x="462" y="20" font-size="11" font-weight="600" fill="#be185d" text-anchor="end">西 ◀ ── ▶ 东</text>
+  <rect x="116" y="42" width="344" height="72" rx="8" fill="#fdf2f8" stroke="#f472b6" stroke-width="1.5"/>
+  <text x="128" y="58" font-size="11" font-weight="700" fill="#9d174d">矿科北（6台：左西右东）</text>
+  <circle cx="146" cy="80" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="146" y="84" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">51</text>
+  <text x="146" y="104" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">西西</text>
+  <circle cx="202" cy="80" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="202" y="84" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">50</text>
+  <text x="202" y="104" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">西</text>
+  <circle cx="258" cy="80" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="258" y="84" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">49</text>
+  <text x="258" y="104" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">中西</text>
+  <circle cx="314" cy="80" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="314" y="84" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">48</text>
+  <text x="314" y="104" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">中东</text>
+  <circle cx="370" cy="80" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="370" y="84" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">47</text>
+  <text x="370" y="104" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">东</text>
+  <circle cx="426" cy="80" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="426" y="84" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">46</text>
+  <text x="426" y="104" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">东东</text>
+  <rect x="16" y="124" width="130" height="198" rx="8" fill="#fdf2f8" stroke="#f472b6" stroke-width="1.5"/>
+  <text x="81" y="142" font-size="11" font-weight="700" fill="#9d174d" text-anchor="middle">矿科西停车场</text>
+  <circle cx="45" cy="166" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="45" y="170" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">45</text>
+  <text x="97" y="170" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">（北）</text>
+  <circle cx="45" cy="206" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="45" y="210" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">44</text>
+  <text x="97" y="210" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">（中北）</text>
+  <circle cx="45" cy="246" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="45" y="250" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">43</text>
+  <text x="97" y="250" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">（中南）</text>
+  <circle cx="45" cy="286" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="45" y="290" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">42</text>
+  <text x="97" y="290" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">（南）</text>
+  <rect x="158" y="126" width="134" height="106" rx="8" fill="#fff1f2" stroke="#fda4af" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="225" y="144" font-size="11" font-weight="700" fill="#9d174d" text-anchor="middle">矿科中心广场</text>
+  <circle cx="252" cy="176" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="252" y="180" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">41</text>
+  <text x="252" y="202" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">广场(北)</text>
+  <circle cx="196" cy="196" r="11" fill="#be185d" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="196" y="200" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">40</text>
+  <text x="196" y="222" font-size="10.5" font-weight="600" fill="#1e293b" text-anchor="middle">广场(西)</text>
+  <rect x="304" y="126" width="156" height="196" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+  <text x="382" y="220" font-size="14" font-weight="700" fill="#78350f" text-anchor="middle">矿业科学中心</text>
+  <text x="382" y="242" font-size="11.5" font-weight="600" fill="#92400e" text-anchor="middle">大楼主体</text>
+  <rect x="158" y="244" width="134" height="78" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/>
+  <text x="225" y="288" font-size="12" font-weight="700" fill="#78350f" text-anchor="middle">矿科西翼裙楼</text>
+</g>
+</g>
+<rect x="32" y="96" width="1690" height="1540" rx="14" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect x="1744" y="96" width="1084" height="1540" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" filter="url(#shadow)"/>
+<rect x="1744" y="96" width="1084" height="52" rx="12" fill="#1e293b"/>
+<text x="1766" y="129" font-size="19" font-weight="700" fill="#ffffff">南湖校区在用充电桩全量编号名录（51 台 · 均经线上接口与开源项目实地映射核对）</text>
+<g transform="translate(1766, 168)">
+  <rect x="0" y="-12" width="20" height="15" rx="3" fill="#fde68a" stroke="#d97706" stroke-width="1.6"/>
+  <text x="27" y="0" font-size="12.5" font-weight="600" fill="#334155">充电桩所在楼宇</text>
+  <rect x="140" y="-12" width="20" height="15" rx="3" fill="#bae6fd" stroke="#60a5fa" stroke-width="1.4"/>
+  <text x="167" y="0" font-size="12.5" font-weight="600" fill="#334155">镜湖及水系</text>
+  <rect x="255" y="-12" width="20" height="15" rx="3" fill="#d8f0de" stroke="#9ad0a8" stroke-width="1.4"/>
+  <text x="282" y="0" font-size="12.5" font-weight="600" fill="#334155">运动场地</text>
+  <circle cx="365" cy="-4" r="6.5" fill="#dc2626"/>
+  <text x="376" y="0" font-size="12" font-weight="600" fill="#1e293b">兰苑(7)</text>
+  <circle cx="449" cy="-4" r="6.5" fill="#2563eb"/>
+  <text x="460" y="0" font-size="12" font-weight="600" fill="#1e293b">竹苑(3)</text>
+  <circle cx="533" cy="-4" r="6.5" fill="#0284c7"/>
+  <text x="544" y="0" font-size="12" font-weight="600" fill="#1e293b">松苑(4)</text>
+  <circle cx="617" cy="-4" r="6.5" fill="#ea580c"/>
+  <text x="628" y="0" font-size="12" font-weight="600" fill="#1e293b">桃苑(5)</text>
+  <circle cx="701" cy="-4" r="6.5" fill="#059669"/>
+  <text x="712" y="0" font-size="12" font-weight="600" fill="#1e293b">生活(6)</text>
+  <circle cx="785" cy="-4" r="6.5" fill="#7c3aed"/>
+  <text x="796" y="0" font-size="12" font-weight="600" fill="#1e293b">学院(11)</text>
+  <circle cx="869" cy="-4" r="6.5" fill="#0f766e"/>
+  <text x="880" y="0" font-size="12" font-weight="600" fill="#1e293b">东门(3)</text>
+  <circle cx="953" cy="-4" r="6.5" fill="#be185d"/>
+  <text x="964" y="0" font-size="12" font-weight="600" fill="#1e293b">矿科(12)</text>
+</g>
+<line x1="1760" y1="182" x2="2812" y2="182" stroke="#e2e8f0" stroke-width="1.5"/>
+<rect x="1762" y="198" width="514" height="34" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+<text x="1776" y="221" font-size="14.5" font-weight="700" fill="#dc2626">兰苑区（#01–#07 · 共 7 台 · 84 端口）</text>
+<text x="2266" y="220" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="1778" cy="256" r="11" fill="#dc2626"/>
+<text x="1778" y="260" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="1796" y="261" font-size="13.5" font-weight="700" fill="#1e293b">兰3北（西） [研三北（西2）]</text>
+<text x="2040" y="261" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900007</text>
+<text x="2268" y="261" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">228179</text>
+<line x1="1768" y1="279" x2="2270" y2="279" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="297" r="11" fill="#dc2626"/>
+<text x="1778" y="301" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="1796" y="302" font-size="13.5" font-weight="700" fill="#1e293b">兰3北（中西） [研三北（西1）]</text>
+<text x="2040" y="302" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900001</text>
+<text x="2268" y="302" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">228086</text>
+<line x1="1768" y1="320" x2="2270" y2="320" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="338" r="11" fill="#dc2626"/>
+<text x="1778" y="342" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="1796" y="343" font-size="13.5" font-weight="700" fill="#1e293b">兰3北（中东） [研三北（东1）]</text>
+<text x="2040" y="343" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900468</text>
+<text x="2268" y="343" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">240733</text>
+<line x1="1768" y1="361" x2="2270" y2="361" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="379" r="11" fill="#dc2626"/>
+<text x="1778" y="383" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="1796" y="384" font-size="13.5" font-weight="700" fill="#1e293b">兰3北（东） [研三北（东2）]</text>
+<text x="2040" y="384" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900462</text>
+<text x="2268" y="384" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">240734</text>
+<line x1="1768" y1="402" x2="2270" y2="402" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="420" r="11" fill="#dc2626"/>
+<text x="1778" y="424" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="1796" y="425" font-size="13.5" font-weight="700" fill="#1e293b">兰3车棚北（西） [研三棚（西）]</text>
+<text x="2040" y="425" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013031410773</text>
+<text x="2268" y="425" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">409081</text>
+<line x1="1768" y1="443" x2="2270" y2="443" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="461" r="11" fill="#dc2626"/>
+<text x="1778" y="465" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+<text x="1796" y="466" font-size="13.5" font-weight="700" fill="#1e293b">兰3车棚北（中） [研三棚（中）]</text>
+<text x="2040" y="466" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013031410760</text>
+<text x="2268" y="466" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">409082</text>
+<line x1="1768" y1="484" x2="2270" y2="484" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="502" r="11" fill="#dc2626"/>
+<text x="1778" y="506" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+<text x="1796" y="507" font-size="13.5" font-weight="700" fill="#1e293b">兰3车棚北（东） [研三棚（东）]</text>
+<text x="2040" y="507" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013031410774</text>
+<text x="2268" y="507" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">409084</text>
+<line x1="1768" y1="525" x2="2270" y2="525" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="1762" y="541" width="514" height="34" rx="7" fill="#eff6ff" stroke="#2563eb" stroke-width="1.3"/>
+<text x="1776" y="564" font-size="14.5" font-weight="700" fill="#2563eb">竹苑区（#08–#10 · 共 3 台 · 36 端口）</text>
+<text x="2266" y="563" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="1778" cy="599" r="11" fill="#2563eb"/>
+<text x="1778" y="603" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">8</text>
+<text x="1796" y="604" font-size="13.5" font-weight="700" fill="#1e293b">竹3北（西）</text>
+<text x="2040" y="604" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900478</text>
+<text x="2268" y="604" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">242041</text>
+<line x1="1768" y1="622" x2="2270" y2="622" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="640" r="11" fill="#2563eb"/>
+<text x="1778" y="644" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">9</text>
+<text x="1796" y="645" font-size="13.5" font-weight="700" fill="#1e293b">竹3北（中东）</text>
+<text x="2040" y="645" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100426</text>
+<text x="2268" y="645" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">582833</text>
+<line x1="1768" y1="663" x2="2270" y2="663" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="681" r="11" fill="#2563eb"/>
+<text x="1778" y="685" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">10</text>
+<text x="1796" y="686" font-size="13.5" font-weight="700" fill="#1e293b">竹3北（东）</text>
+<text x="2040" y="686" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100498</text>
+<text x="2268" y="686" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">582834</text>
+<line x1="1768" y1="704" x2="2270" y2="704" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="1762" y="720" width="514" height="34" rx="7" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.3"/>
+<text x="1776" y="743" font-size="14.5" font-weight="700" fill="#0284c7">松苑区（#11–#14 · 共 4 台 · 48 端口）</text>
+<text x="2266" y="742" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="1778" cy="778" r="11" fill="#0284c7"/>
+<text x="1778" y="782" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+<text x="1796" y="783" font-size="13.5" font-weight="700" fill="#1e293b">松4南/杏1东（西）</text>
+<text x="2040" y="783" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900458</text>
+<text x="2268" y="783" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">266655</text>
+<line x1="1768" y1="801" x2="2270" y2="801" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="819" r="11" fill="#0284c7"/>
+<text x="1778" y="823" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">12</text>
+<text x="1796" y="824" font-size="13.5" font-weight="700" fill="#1e293b">松4南/杏1东（中西）</text>
+<text x="2040" y="824" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011082500300</text>
+<text x="2268" y="824" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">314068</text>
+<line x1="1768" y1="842" x2="2270" y2="842" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="860" r="11" fill="#0284c7"/>
+<text x="1778" y="864" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">13</text>
+<text x="1796" y="865" font-size="13.5" font-weight="700" fill="#1e293b">松4南/杏1东（中东）</text>
+<text x="2040" y="865" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401015030700120</text>
+<text x="2268" y="865" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">661057</text>
+<line x1="1768" y1="883" x2="2270" y2="883" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="901" r="11" fill="#0284c7"/>
+<text x="1778" y="905" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">14</text>
+<text x="1796" y="906" font-size="13.5" font-weight="700" fill="#1e293b">松4南/杏1东（东）</text>
+<text x="2040" y="906" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401015032100780</text>
+<text x="2268" y="906" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">663361</text>
+<line x1="1768" y1="924" x2="2270" y2="924" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="1762" y="940" width="514" height="34" rx="7" fill="#fff7ed" stroke="#ea580c" stroke-width="1.3"/>
+<text x="1776" y="963" font-size="14.5" font-weight="700" fill="#ea580c">桃苑区（#15–#19 · 共 5 台 · 60 端口）</text>
+<text x="2266" y="962" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="1778" cy="998" r="11" fill="#ea580c"/>
+<text x="1778" y="1002" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">15</text>
+<text x="1796" y="1003" font-size="13.5" font-weight="700" fill="#1e293b">桃2北（西）</text>
+<text x="2040" y="1003" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401015030700117</text>
+<text x="2268" y="1003" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">645766</text>
+<line x1="1768" y1="1021" x2="2270" y2="1021" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1039" r="11" fill="#ea580c"/>
+<text x="1778" y="1043" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">16</text>
+<text x="1796" y="1044" font-size="13.5" font-weight="700" fill="#1e293b">桃3东（北）</text>
+<text x="2040" y="1044" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012050600079</text>
+<text x="2268" y="1044" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">346514</text>
+<line x1="1768" y1="1062" x2="2270" y2="1062" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1080" r="11" fill="#ea580c"/>
+<text x="1778" y="1084" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">17</text>
+<text x="1796" y="1085" font-size="13.5" font-weight="700" fill="#1e293b">桃3东（南）</text>
+<text x="2040" y="1085" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012011800018</text>
+<text x="2268" y="1085" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">276642</text>
+<line x1="1768" y1="1103" x2="2270" y2="1103" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1121" r="11" fill="#ea580c"/>
+<text x="1778" y="1125" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">18</text>
+<text x="1796" y="1126" font-size="13.5" font-weight="700" fill="#1e293b">桃5东（北）</text>
+<text x="2040" y="1126" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012011800024</text>
+<text x="2268" y="1126" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">274348</text>
+<line x1="1768" y1="1144" x2="2270" y2="1144" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1162" r="11" fill="#ea580c"/>
+<text x="1778" y="1166" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">19</text>
+<text x="1796" y="1167" font-size="13.5" font-weight="700" fill="#1e293b">桃5东（南）</text>
+<text x="2040" y="1167" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401015032100777</text>
+<text x="2268" y="1167" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">668927</text>
+<line x1="1768" y1="1185" x2="2270" y2="1185" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="1762" y="1201" width="514" height="34" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.3"/>
+<text x="1776" y="1224" font-size="14.5" font-weight="700" fill="#059669">生活区（#20–#25 · 共 6 台 · 72 端口）</text>
+<text x="2266" y="1223" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="1778" cy="1259" r="11" fill="#059669"/>
+<text x="1778" y="1263" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">20</text>
+<text x="1796" y="1264" font-size="13.5" font-weight="700" fill="#1e293b">三食堂南侧（西）</text>
+<text x="2040" y="1264" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900460</text>
+<text x="2268" y="1264" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">242043</text>
+<line x1="1768" y1="1282" x2="2270" y2="1282" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1300" r="11" fill="#059669"/>
+<text x="1778" y="1304" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">21</text>
+<text x="1796" y="1305" font-size="13.5" font-weight="700" fill="#1e293b">三食堂南侧（东）</text>
+<text x="2040" y="1305" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900472</text>
+<text x="2268" y="1305" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">268217</text>
+<line x1="1768" y1="1323" x2="2270" y2="1323" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1341" r="11" fill="#059669"/>
+<text x="1778" y="1345" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">22</text>
+<text x="1796" y="1346" font-size="13.5" font-weight="700" fill="#1e293b">校医院南（北）</text>
+<text x="2040" y="1346" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900003</text>
+<text x="2268" y="1346" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">232549</text>
+<line x1="1768" y1="1364" x2="2270" y2="1364" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1382" r="11" fill="#059669"/>
+<text x="1778" y="1386" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">23</text>
+<text x="1796" y="1387" font-size="13.5" font-weight="700" fill="#1e293b">校医院南（南）</text>
+<text x="2040" y="1387" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900442</text>
+<text x="2268" y="1387" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">260038</text>
+<line x1="1768" y1="1405" x2="2270" y2="1405" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1423" r="11" fill="#059669"/>
+<text x="1778" y="1427" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">24</text>
+<text x="1796" y="1428" font-size="13.5" font-weight="700" fill="#1e293b">博4南（东） [公教南]</text>
+<text x="2040" y="1428" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013040300598</text>
+<text x="2268" y="1428" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">460068</text>
+<line x1="1768" y1="1446" x2="2270" y2="1446" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="1778" cy="1464" r="11" fill="#059669"/>
+<text x="1778" y="1468" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">25</text>
+<text x="1796" y="1469" font-size="13.5" font-weight="700" fill="#1e293b">博4南（西） [公教南]</text>
+<text x="2040" y="1469" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013040300520</text>
+<text x="2268" y="1469" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">460069</text>
+<line x1="1768" y1="1487" x2="2270" y2="1487" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="2294" y="198" width="514" height="34" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.3"/>
+<text x="2308" y="221" font-size="14.5" font-weight="700" fill="#7c3aed">学院区（#26–#36 · 共 11 台 · 132 端口）</text>
+<text x="2798" y="220" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="2310" cy="256" r="11" fill="#7c3aed"/>
+<text x="2310" y="260" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">26</text>
+<text x="2328" y="261" font-size="13.5" font-weight="700" fill="#1e293b">行健楼东南侧</text>
+<text x="2572" y="261" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900022</text>
+<text x="2800" y="261" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">225543</text>
+<line x1="2300" y1="279" x2="2802" y2="279" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="297" r="11" fill="#7c3aed"/>
+<text x="2310" y="301" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">27</text>
+<text x="2328" y="302" font-size="13.5" font-weight="700" fill="#1e293b">化工学院南</text>
+<text x="2572" y="302" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900440</text>
+<text x="2800" y="302" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">240736</text>
+<line x1="2300" y1="320" x2="2802" y2="320" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="338" r="11" fill="#7c3aed"/>
+<text x="2310" y="342" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">28</text>
+<text x="2328" y="343" font-size="13.5" font-weight="700" fill="#1e293b">信控学院北门</text>
+<text x="2572" y="343" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012011800016</text>
+<text x="2800" y="343" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">277152</text>
+<line x1="2300" y1="361" x2="2802" y2="361" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="379" r="11" fill="#7c3aed"/>
+<text x="2310" y="383" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">29</text>
+<text x="2328" y="384" font-size="13.5" font-weight="700" fill="#1e293b">材料与物理学院</text>
+<text x="2572" y="384" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014010200717</text>
+<text x="2800" y="384" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">503351</text>
+<line x1="2300" y1="402" x2="2802" y2="402" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="420" r="11" fill="#7c3aed"/>
+<text x="2310" y="424" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">30</text>
+<text x="2328" y="425" font-size="13.5" font-weight="700" fill="#1e293b">机电学院1</text>
+<text x="2572" y="425" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013040300610</text>
+<text x="2800" y="425" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">459775</text>
+<line x1="2300" y1="443" x2="2802" y2="443" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="461" r="11" fill="#7c3aed"/>
+<text x="2310" y="465" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">31</text>
+<text x="2328" y="466" font-size="13.5" font-weight="700" fill="#1e293b">机电学院2</text>
+<text x="2572" y="466" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013040300546</text>
+<text x="2800" y="466" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">459776</text>
+<line x1="2300" y1="484" x2="2802" y2="484" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="502" r="11" fill="#7c3aed"/>
+<text x="2310" y="506" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">32</text>
+<text x="2328" y="507" font-size="13.5" font-weight="700" fill="#1e293b">机电学院南</text>
+<text x="2572" y="507" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012011800010</text>
+<text x="2800" y="507" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">277329</text>
+<line x1="2300" y1="525" x2="2802" y2="525" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="543" r="11" fill="#7c3aed"/>
+<text x="2310" y="547" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">33</text>
+<text x="2328" y="548" font-size="13.5" font-weight="700" fill="#1e293b">环测学院东（北）</text>
+<text x="2572" y="548" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012050600017</text>
+<text x="2800" y="548" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">367828</text>
+<line x1="2300" y1="566" x2="2802" y2="566" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="584" r="11" fill="#7c3aed"/>
+<text x="2310" y="588" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">34</text>
+<text x="2328" y="589" font-size="13.5" font-weight="700" fill="#1e293b">环测学院东（南）</text>
+<text x="2572" y="589" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013040300519</text>
+<text x="2800" y="589" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">455881</text>
+<line x1="2300" y1="607" x2="2802" y2="607" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="625" r="11" fill="#7c3aed"/>
+<text x="2310" y="629" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">35</text>
+<text x="2328" y="630" font-size="13.5" font-weight="700" fill="#1e293b">人文学院西（北）</text>
+<text x="2572" y="630" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012050600080</text>
+<text x="2800" y="630" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">346571</text>
+<line x1="2300" y1="648" x2="2802" y2="648" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="666" r="11" fill="#7c3aed"/>
+<text x="2310" y="670" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">36</text>
+<text x="2328" y="671" font-size="13.5" font-weight="700" fill="#1e293b">人文学院西（南）</text>
+<text x="2572" y="671" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012011800030</text>
+<text x="2800" y="671" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">276577</text>
+<line x1="2300" y1="689" x2="2802" y2="689" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="2294" y="705" width="514" height="34" rx="7" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.3"/>
+<text x="2308" y="728" font-size="14.5" font-weight="700" fill="#0f766e">东门区（#37–#39 · 共 3 台 · 36 端口）</text>
+<text x="2798" y="727" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="2310" cy="763" r="11" fill="#0f766e"/>
+<text x="2310" y="767" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">37</text>
+<text x="2328" y="768" font-size="13.5" font-weight="700" fill="#1e293b">东门停车场（南2号）</text>
+<text x="2572" y="768" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401015032100775</text>
+<text x="2800" y="768" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">666481</text>
+<line x1="2300" y1="786" x2="2802" y2="786" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="804" r="11" fill="#0f766e"/>
+<text x="2310" y="808" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">38</text>
+<text x="2328" y="809" font-size="13.5" font-weight="700" fill="#1e293b">东门停车场（北3号）</text>
+<text x="2572" y="809" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401015032100776</text>
+<text x="2800" y="809" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">666482</text>
+<line x1="2300" y1="827" x2="2802" y2="827" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="845" r="11" fill="#0f766e"/>
+<text x="2310" y="849" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">39</text>
+<text x="2328" y="850" font-size="13.5" font-weight="700" fill="#1e293b">东门停车场（北4号）</text>
+<text x="2572" y="850" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401015032100779</text>
+<text x="2800" y="850" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">666483</text>
+<line x1="2300" y1="868" x2="2802" y2="868" stroke="#f1f5f9" stroke-width="1"/>
+<rect x="2294" y="884" width="514" height="34" rx="7" fill="#fdf2f8" stroke="#be185d" stroke-width="1.3"/>
+<text x="2308" y="907" font-size="14.5" font-weight="700" fill="#be185d">矿科区（#40–#51 · 共 12 台 · 144 端口）</text>
+<text x="2798" y="906" font-size="11.5" font-weight="600" fill="#64748b" text-anchor="end">suid / device_id</text>
+<circle cx="2310" cy="942" r="11" fill="#be185d"/>
+<text x="2310" y="946" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">40</text>
+<text x="2328" y="947" font-size="13.5" font-weight="700" fill="#1e293b">矿科中心广场（西）</text>
+<text x="2572" y="947" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401011062900024</text>
+<text x="2800" y="947" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">232940</text>
+<line x1="2300" y1="965" x2="2802" y2="965" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="983" r="11" fill="#be185d"/>
+<text x="2310" y="987" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">41</text>
+<text x="2328" y="988" font-size="13.5" font-weight="700" fill="#1e293b">矿科中心广场（北）</text>
+<text x="2572" y="988" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401012011800020</text>
+<text x="2800" y="988" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">472907</text>
+<line x1="2300" y1="1006" x2="2802" y2="1006" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1024" r="11" fill="#be185d"/>
+<text x="2310" y="1028" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">42</text>
+<text x="2328" y="1029" font-size="13.5" font-weight="700" fill="#1e293b">矿科西停车场（南）</text>
+<text x="2572" y="1029" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013091100131</text>
+<text x="2800" y="1029" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">465806</text>
+<line x1="2300" y1="1047" x2="2802" y2="1047" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1065" r="11" fill="#be185d"/>
+<text x="2310" y="1069" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">43</text>
+<text x="2328" y="1070" font-size="13.5" font-weight="700" fill="#1e293b">矿科西停车场（中南）</text>
+<text x="2572" y="1070" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013091100132</text>
+<text x="2800" y="1070" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">465807</text>
+<line x1="2300" y1="1088" x2="2802" y2="1088" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1106" r="11" fill="#be185d"/>
+<text x="2310" y="1110" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">44</text>
+<text x="2328" y="1111" font-size="13.5" font-weight="700" fill="#1e293b">矿科西停车场（中北）</text>
+<text x="2572" y="1111" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013091100144</text>
+<text x="2800" y="1111" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">465809</text>
+<line x1="2300" y1="1129" x2="2802" y2="1129" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1147" r="11" fill="#be185d"/>
+<text x="2310" y="1151" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">45</text>
+<text x="2328" y="1152" font-size="13.5" font-weight="700" fill="#1e293b">矿科西停车场（北）</text>
+<text x="2572" y="1152" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401013091100155</text>
+<text x="2800" y="1152" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">465808</text>
+<line x1="2300" y1="1170" x2="2802" y2="1170" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1188" r="11" fill="#be185d"/>
+<text x="2310" y="1192" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">46</text>
+<text x="2328" y="1193" font-size="13.5" font-weight="700" fill="#1e293b">矿科北（东东）</text>
+<text x="2572" y="1193" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100078</text>
+<text x="2800" y="1193" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">569541</text>
+<line x1="2300" y1="1211" x2="2802" y2="1211" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1229" r="11" fill="#be185d"/>
+<text x="2310" y="1233" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">47</text>
+<text x="2328" y="1234" font-size="13.5" font-weight="700" fill="#1e293b">矿科北（东）</text>
+<text x="2572" y="1234" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100425</text>
+<text x="2800" y="1234" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">569542</text>
+<line x1="2300" y1="1252" x2="2802" y2="1252" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1270" r="11" fill="#be185d"/>
+<text x="2310" y="1274" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">48</text>
+<text x="2328" y="1275" font-size="13.5" font-weight="700" fill="#1e293b">矿科北（中东）</text>
+<text x="2572" y="1275" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100047</text>
+<text x="2800" y="1275" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">569543</text>
+<line x1="2300" y1="1293" x2="2802" y2="1293" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1311" r="11" fill="#be185d"/>
+<text x="2310" y="1315" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">49</text>
+<text x="2328" y="1316" font-size="13.5" font-weight="700" fill="#1e293b">矿科北（中西）</text>
+<text x="2572" y="1316" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100061</text>
+<text x="2800" y="1316" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">569544</text>
+<line x1="2300" y1="1334" x2="2802" y2="1334" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1352" r="11" fill="#be185d"/>
+<text x="2310" y="1356" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">50</text>
+<text x="2328" y="1357" font-size="13.5" font-weight="700" fill="#1e293b">矿科北（西）</text>
+<text x="2572" y="1357" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100264</text>
+<text x="2800" y="1357" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">569545</text>
+<line x1="2300" y1="1375" x2="2802" y2="1375" stroke="#f1f5f9" stroke-width="1"/>
+<circle cx="2310" cy="1393" r="11" fill="#be185d"/>
+<text x="2310" y="1397" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">51</text>
+<text x="2328" y="1398" font-size="13.5" font-weight="700" fill="#1e293b">矿科北（西西）</text>
+<text x="2572" y="1398" font-size="12.5" font-family="Menlo, Monaco, Consolas, monospace" fill="#0f172a">401014031100077</text>
+<text x="2800" y="1398" font-size="12" font-family="Menlo, Monaco, Consolas, monospace" fill="#64748b" text-anchor="end">569546</text>
+<line x1="2300" y1="1416" x2="2802" y2="1416" stroke="#f1f5f9" stroke-width="1"/>
+<line x1="2285" y1="192" x2="2285" y2="1558" stroke="#e2e8f0" stroke-width="1.5"/>
+<rect x="1762" y="1562" width="1048" height="62" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="1776" y="1586" font-size="12" font-weight="600" fill="#334155">说明 1：已剔除全部非矿大桩及 6 台已停用历史南湖旧桩（计算机学院×2、大创中心×2、竹3北中/中西×2），桃5东（南）已更新为新机 668927。</text>
+<text x="1776" y="1608" font-size="12" fill="#475569">说明 2：实时并发查询空闲插口：python3 charging_query.py --free-only  |  按分区/别名查询：python3 charging_query.py --region 兰苑 矿科</text>
+</svg>

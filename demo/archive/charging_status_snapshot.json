@@ -1,0 +1,143 @@
+{
+  "queried_at": "2026-11-13T16:28:09.946536+00:00",
+  "suid": "401011062900460",
+  "uid": "901102901829",
+  "device_id": 242043,
+  "station_id": 41486,
+  "device_online_status": 1,
+  "ports": [
+    {
+      "port": 1,
+      "id": 457799,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 239.8,
+      "time_consumed_raw": 300,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 2,
+      "id": 457800,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 238.6,
+      "time_consumed_raw": 107,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 3,
+      "id": 457801,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 364.3,
+      "time_consumed_raw": 118,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 4,
+      "id": 457802,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 20.7,
+      "time_consumed_raw": 235,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 5,
+      "id": 457803,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 102.7,
+      "time_consumed_raw": 392,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 6,
+      "id": 457804,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 230.7,
+      "time_consumed_raw": 256,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 7,
+      "id": 457805,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 265.6,
+      "time_consumed_raw": 238,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 8,
+      "id": 457806,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 228.1,
+      "time_consumed_raw": 228,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 9,
+      "id": 457807,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 23.4,
+      "time_consumed_raw": 340,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 10,
+      "id": 457808,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 376.0,
+      "time_consumed_raw": 186,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 11,
+      "id": 457809,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 163.5,
+      "time_consumed_raw": 7,
+      "last_active_time": 1794587240,
+      "faults": []
+    },
+    {
+      "port": 12,
+      "id": 457810,
+      "state": "充电中",
+      "online": 1,
+      "charge_status": 1,
+      "power": 114.5,
+      "time_consumed_raw": 168,
+      "last_active_time": 1794587240,
+      "faults": []
+    }
+  ],
+  "note": "未充电不保证插座物理上未被占用；last_active_time 是设备上报时间。"
+}

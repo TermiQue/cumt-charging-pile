@@ -1,0 +1,26 @@
+{
+  "updated_at": "2026-12-08T20:35:00+08:00",
+  "source": "用户明确确认及现场实拍",
+  "devices": [
+    {
+      "suid": "401011062900456",
+      "campus": "文昌校区",
+      "campus_code": "wc"
+    },
+    {
+      "suid": "401011062900472",
+      "campus": "南湖校区",
+      "campus_code": "nh"
+    },
+    {
+      "suid": "401013031410760",
+      "campus": "南湖校区",
+      "campus_code": "nh"
+    },
+    {
+      "suid": "401013031410773",
+      "campus": "南湖校区",
+      "campus_code": "nh"
+    }
+  ]
+}

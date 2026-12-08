@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中国矿业大学充电桩实时看板 · 南湖 &amp; 文昌</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">⚡</div>
+        <div>
+          <div class="brand-title">
+            <span>中国矿业大学充电桩实时看板</span>
+            <span id="connModeBadge" class="mode-badge">检测连接模式...</span>
+          </div>
+          <div id="catalogSummaryText" class="brand-sub">纯矿大核验设备库 · 南湖 51 台 + 文昌 56 台（共 107 台 / 1,284 端口）</div>
+        </div>
+      </div>
+
+      <nav class="campus-tabs" aria-label="校区切换">
+        <button class="campus-tab active" data-campus="nh">南湖校区 (51)</button>
+        <button class="campus-tab" data-campus="wc">文昌校区 (56)</button>
+        <button class="campus-tab" data-campus="all">全部校区 (107)</button>
+        <button class="campus-tab" data-campus="fav">⭐ 收藏 (<span id="favCountTab">0</span>)</button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="toggleMapBtn" class="btn active" title="展开或收起南湖校区实时空位地图">🗺️ 南湖实时地图</button>
+        <select id="autoRefreshSelect" class="select-ctrl" title="自动刷新频率">
+          <option value="0">手动刷新</option>
+          <option value="30" selected>30秒自动刷新</option>
+          <option value="60">60秒自动刷新</option>
+        </select>
+        <button id="refreshNowBtn" class="btn btn-primary">⟳ <span id="refreshBtnText">立即刷新</span></button>
+        <button id="themeToggleBtn" class="btn" title="切换深色/浅色外观">🌙</button>
+      </div>
+    </div>
+    <div class="fetch-progress-track">
+      <div id="fetchProgressBar" class="fetch-progress-bar"></div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- KPI Overview -->
+    <section class="kpi-grid" aria-label="实时统计概览">
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span>当前空闲端口</span>
+          <span id="kpiFreeRate">--% 空闲</span>
+        </div>
+        <div class="kpi-val-row">
+          <span id="kpiFreePorts" class="kpi-val" style="color: var(--free-solid);">--</span>
+          <span id="kpiTotalPorts" class="kpi-total">/ -- 端口</span>
+        </div>
+        <div class="meter-bar" title="绿=空闲 · 青=即将充满 · 红=充电中">
+          <div id="meterFree" class="meter-seg-free" style="width: 0%"></div>
+          <div id="meterSoon" class="meter-seg-soon" style="width: 0%"></div>
+          <div id="meterBusy" class="meter-seg-busy" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span>有空位充电桩</span>
+          <span id="kpiOnlineInfo">在线 -- 台</span>
+        </div>
+        <div class="kpi-val-row">
+          <span id="kpiAvailablePiles" class="kpi-val">--</span>
+          <span id="kpiTotalPiles" class="kpi-total">/ -- 台</span>
+        </div>
+        <div id="kpiFullPilesNote" class="kpi-foot">满载 -- 台 · 离线/异常 -- 台</div>
+      </div>
+
+      <div id="kpiSoonCard" class="kpi-card clickable" title="点击筛选或优先排序含“即将充满（浮充 <35W）”插口的充电桩">
+        <div class="kpi-head">
+          <span>⚡ 即将充满插口（&lt;35W 浮充）</span>
+          <span style="color: var(--soon-solid);">点击优先看</span>
+        </div>
+        <div class="kpi-val-row">
+          <span id="kpiSoonPorts" class="kpi-val" style="color: var(--soon-solid);">--</span>
+          <span class="kpi-total">个插口预计将空出</span>
+        </div>
+        <div class="kpi-foot">满载找桩时可优先前往浮充多的站点</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span>实时总充电功率</span>
+          <span id="kpiBusyPorts">-- 端口充电中</span>
+        </div>
+        <div class="kpi-val-row">
+          <span id="kpiTotalKw" class="kpi-val">--</span>
+          <span class="kpi-total">kW</span>
+        </div>
+        <div class="kpi-foot">
+          <span id="kpiAvgWatts">均功率 -- W</span>
+          <span id="lastRefreshTime">尚未刷新</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Live Nanhu Status Map -->
+    <section id="mapPanel" class="map-panel" aria-label="南湖校区实时充电桩地图">
+      <div class="map-header">
+        <div class="map-title-group">
+          <span class="map-title">🗺️ 南湖校区充电桩实时分布图（51 台 · 18 处站点）</span>
+          <div id="mapLegendLive" class="map-legend">
+            <span class="legend-item"><i class="legend-dot" style="background:#10b981"></i>充足(≥4空)</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#f59e0b"></i>紧俏(1-3空)</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#f43f5e"></i>满载(0空)</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#94a3b8"></i>离线/加载</span>
+          </div>
+        </div>
+        <div class="map-controls-bar">
+          <button class="chip-sm map-zone-btn active" data-zone="all">全校区</button>
+          <button class="chip-sm map-zone-btn" data-zone="lan3">兰苑(7)</button>
+          <button class="chip-sm map-zone-btn" data-zone="west">竹·松·生活(13)</button>
+          <button class="chip-sm map-zone-btn" data-zone="tao">桃苑(5)</button>
+          <button class="chip-sm map-zone-btn" data-zone="acad">学院·东门(14)</button>
+          <button class="chip-sm map-zone-btn" data-zone="kuangke">矿科(12)</button>
+          <span style="color:var(--border-strong)">|</span>
+          <button id="mapColorModeBtn" class="chip-sm" title="在实时空位红绿灯配色与8大分区配色间切换">🎨 切换分区配色</button>
+          <button id="mapCleanModeBtn" class="chip-sm" title="隐藏标注查看纯净无标注南湖底图">纯净底图</button>
+        </div>
+      </div>
+
+      <div class="map-stage">
+        <svg id="nanhuMapSvg" class="map-svg" viewBox="75 130 1600 1480"></svg>
+        <div class="map-zoom-btns">
+          <button id="mapZoomIn" class="map-zoom-btn" title="放大地图">+</button>
+          <button id="mapZoomOut" class="map-zoom-btn" title="缩小地图">−</button>
+          <button id="mapResetBtn" class="map-zoom-btn" title="重置全览" style="font-size:12px">全</button>
+        </div>
+      </div>
+
+      <div class="map-footer">
+        <div id="mapSelectedInfo" style="color: var(--text-secondary);">
+          提示：全览视图显示各站点<strong>实时空闲总数</strong>；点击任意站点自动放大展开单桩，滚轮或拖拽可自由浏览。
+        </div>
+        <div id="mapSelectedActions" style="display:none; gap:6px; align-items:center;">
+          <button id="mapScrollCardBtn" class="chip-sm">定位到卡片</button>
+          <button id="mapOpenModalBtn" class="chip-sm">查看详情/计费</button>
+          <button id="mapCopySuidBtn" class="chip-sm mono">复制 suid</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter & Search Panel -->
+    <section class="filter-panel" aria-label="筛选与搜索">
+      <div id="regionBar" class="region-bar"></div>
+
+      <div class="search-controls-row">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input id="searchInput" type="text" class="search-input" placeholder="搜索名称、新旧别名（如 研三 / 兰3 / 博4 / 公教 / 东门）、suid 或 device_id..." />
+          <button id="searchClearBtn" class="search-clear" title="清空搜索">×</button>
+        </div>
+
+        <div class="filter-toggles">
+          <button id="filterFreeBtn" class="btn" title="仅显示当前有空闲插口的充电桩">🟢 仅看有空位</button>
+          <button id="filterSoonBtn" class="btn" title="仅显示有空闲或含即将充满（<35W）插口的充电桩">⚡ 含即将充满</button>
+          <select id="sortSelect" class="select-ctrl" title="卡片排序方式">
+            <option value="default">默认校区与分区排序</option>
+            <option value="free_desc">空闲端口最多优先</option>
+            <option value="soon_desc">即将充满最多优先</option>
+            <option value="power_desc">总充电功率最高优先</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cards Grid -->
+    <section id="cardsGrid" class="cards-grid" aria-live="polite"></section>
+  </main>
+
+  <!-- Device Inspector Modal -->
+  <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <div id="modalTitle" style="font-size:17px; font-weight:800;">设备详情</div>
+          <div id="modalSubtitle" style="font-size:12.5px; color:var(--text-muted); margin-top:2px;"></div>
+        </div>
+        <button id="modalCloseBtn" class="btn">关闭 ✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

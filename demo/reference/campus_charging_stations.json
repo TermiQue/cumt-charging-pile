@@ -1,0 +1,1106 @@
+{
+  "source": "https://cdz.cumtlive.com/",
+  "extracted_at": "2026-11-14T01:02:33+08:00",
+  "total": 80,
+  "campuses": [
+    {
+      "code": "nh",
+      "name": "南湖校区",
+      "count": 57,
+      "source_updated_at": "2026-11-13T17:00:46.419718Z"
+    },
+    {
+      "code": "wc",
+      "name": "文昌校区",
+      "count": 23,
+      "source_updated_at": "2026-11-13T17:00:47.261845Z"
+    }
+  ],
+  "field_notes": {
+    "site_station_id": "矿大充电网站内部编号，不是来点电 device_id 或二维码编号。",
+    "suid": "公开列表未提供，保留为 null；不能将 site_station_id 直接传给现有脚本的 --suid。",
+    "device_id": "公开列表未提供，保留为 null。",
+    "map_xy": "网站校区底图坐标，不是经纬度；南湖底图尺寸 1820×1027。",
+    "ports_api_path": "网站自身只读端口接口路径，使用该站正常建立的临时会话。",
+    "scope": "该网站当前收录的80处记录，不代表学校全部充电桩。"
+  },
+  "stations": [
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "信控学院北门",
+      "site_station_id": 97,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/97/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "三食堂南侧（西）",
+      "site_station_id": 112,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        350,
+        525
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/112/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "三食堂南侧（东）",
+      "site_station_id": 113,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        343,
+        536
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/113/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "校医院南（北）",
+      "site_station_id": 117,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        389,
+        822
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/117/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "校医院南（南）",
+      "site_station_id": 118,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        378,
+        813
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/118/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "桃3东（南）",
+      "site_station_id": 127,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1005,
+        759
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/127/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "桃3东（北）",
+      "site_station_id": 129,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1020,
+        759
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/129/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "桃5东（北）",
+      "site_station_id": 130,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        891,
+        756
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/130/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "兰3北（中东）",
+      "site_station_id": 134,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/134/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "兰3北（东）",
+      "site_station_id": 135,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        144,
+        409
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/135/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "兰3车棚北（中）",
+      "site_station_id": 136,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        146,
+        435
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/136/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "兰3车棚北（西）",
+      "site_station_id": 137,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        143,
+        444
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/137/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "兰3车棚北（东）",
+      "site_station_id": 138,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        149,
+        421
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/138/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "兰3北（西）",
+      "site_station_id": 139,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        133,
+        447
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/139/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "兰3北（中西）",
+      "site_station_id": 140,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        139,
+        435
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/140/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "人文学院西（北）",
+      "site_station_id": 143,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1384,
+        583
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/143/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "人文学院西（南）",
+      "site_station_id": 144,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1373,
+        583
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/144/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "环测学院东",
+      "site_station_id": 145,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/145/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "环测学院东",
+      "site_station_id": 146,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/146/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "机电学院2",
+      "site_station_id": 148,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/148/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "机电学院1",
+      "site_station_id": 149,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/149/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "机电学院南",
+      "site_station_id": 150,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/150/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科中心广场（西）",
+      "site_station_id": 151,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1480,
+        146
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/151/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科中心广场（北）",
+      "site_station_id": 152,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1491,
+        137
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/152/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科西停车场（南）",
+      "site_station_id": 153,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1465,
+        185
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/153/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科西停车场（中南）",
+      "site_station_id": 154,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1480,
+        185
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/154/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科西停车场（中北）",
+      "site_station_id": 155,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1505,
+        185
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/155/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科西停车场（北）",
+      "site_station_id": 156,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1520,
+        185
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/156/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "行健楼东南侧",
+      "site_station_id": 157,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1024,
+        82
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/157/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "材料与物理学院",
+      "site_station_id": 158,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/158/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "竹3北（中西）",
+      "site_station_id": 159,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        458,
+        666
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/159/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "竹3北（西）",
+      "site_station_id": 161,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        450,
+        674
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/161/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "化工学院南",
+      "site_station_id": 162,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1327,
+        207
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/162/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "博4南（东）",
+      "site_station_id": 163,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        589,
+        343
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/163/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "博4南（西）",
+      "site_station_id": 164,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        581,
+        351
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/164/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "竹3北（中东）",
+      "site_station_id": 169,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        476,
+        642
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/169/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "竹3北（东）",
+      "site_station_id": 170,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        485,
+        633
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/170/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科北（西西）",
+      "site_station_id": 171,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1525,
+        155
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/171/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科北（西）",
+      "site_station_id": 172,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1525,
+        140
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/172/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科北（中西）",
+      "site_station_id": 173,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1525,
+        125
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/173/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科北（中东）",
+      "site_station_id": 174,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1525,
+        110
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/174/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科北（东）",
+      "site_station_id": 175,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1525,
+        95
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/175/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "矿科",
+      "name": "矿科北（东东）",
+      "site_station_id": 176,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        1525,
+        80
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/176/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "松4南/杏1东（西4）",
+      "site_station_id": 180,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        581.1,
+        795
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/180/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "松4南/杏1东（西2）",
+      "site_station_id": 181,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        581.1,
+        815.4
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/181/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "松4南/杏1东（西3）",
+      "site_station_id": 182,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        581.1,
+        801.9
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/182/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "松4南/杏1东（西1）",
+      "site_station_id": 183,
+      "suid": null,
+      "device_id": null,
+      "map_xy": [
+        580.1,
+        821.9
+      ],
+      "photos": [],
+      "ports_api_path": "/api/stations/183/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "桃2楼北侧（西）",
+      "site_station_id": 184,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/184/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "东门停车场（北4号）",
+      "site_station_id": 185,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/185/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "东门停车场（南3号）",
+      "site_station_id": 186,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/186/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "桃2楼北侧（东）",
+      "site_station_id": 187,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/187/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "学院",
+      "name": "东门停车场（北1号）",
+      "site_station_id": 188,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/188/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "桃5楼东侧（南）",
+      "site_station_id": 189,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/189/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "大创中心（西）",
+      "site_station_id": 190,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/190/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "松/桃",
+      "name": "桃2楼北侧（中）",
+      "site_station_id": 191,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/191/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "竹/兰",
+      "name": "竹3楼北侧（西2）",
+      "site_station_id": 192,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/192/ports"
+    },
+    {
+      "campus": "南湖校区",
+      "campus_code": "nh",
+      "region": "生活",
+      "name": "大创中心（东）",
+      "site_station_id": 193,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/193/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "宿舍",
+      "name": "学7西侧",
+      "site_station_id": 100,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/100/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（西北）",
+      "site_station_id": 101,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/101/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（西南）",
+      "site_station_id": 103,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/103/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（中西南）",
+      "site_station_id": 104,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/104/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（中西北）",
+      "site_station_id": 105,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/105/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（中东北）",
+      "site_station_id": 106,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/106/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（中东南）",
+      "site_station_id": 107,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/107/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（东南）",
+      "site_station_id": 108,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/108/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "文昌篮球场（东北）",
+      "site_station_id": 109,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/109/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "宿舍",
+      "name": "学15西侧",
+      "site_station_id": 110,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/110/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "宿舍",
+      "name": "学15车棚",
+      "site_station_id": 111,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/111/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "教学/科研",
+      "name": "教5东侧（北）",
+      "site_station_id": 119,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/119/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "教学/科研",
+      "name": "教5东侧（中）",
+      "site_station_id": 120,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/120/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "教学/科研",
+      "name": "教5东侧（南）",
+      "site_station_id": 121,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/121/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "教学/科研",
+      "name": "教4南（东）",
+      "site_station_id": 123,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/123/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "教学/科研",
+      "name": "教4南（中东）",
+      "site_station_id": 124,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/124/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "教学/科研",
+      "name": "教4南（中西）",
+      "site_station_id": 125,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/125/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "教学/科研",
+      "name": "教4南（西）",
+      "site_station_id": 126,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/126/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "宿舍",
+      "name": "学1前",
+      "site_station_id": 166,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/166/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "宿舍",
+      "name": "学3前",
+      "site_station_id": 168,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/168/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "宿舍",
+      "name": "学10",
+      "site_station_id": 177,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/177/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "生活",
+      "name": "徐海学院北广场",
+      "site_station_id": 178,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/178/ports"
+    },
+    {
+      "campus": "文昌校区",
+      "campus_code": "wc",
+      "region": "宿舍",
+      "name": "学21",
+      "site_station_id": 179,
+      "suid": null,
+      "device_id": null,
+      "map_xy": null,
+      "photos": [],
+      "ports_api_path": "/api/stations/179/ports"
+    }
+  ]
+}

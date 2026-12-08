@@ -1,0 +1,56 @@
+[
+  {
+    "image": "IMG_9860.HEIC",
+    "suid": "401011062900462",
+    "device_id": 240734,
+    "uid": "901102901824",
+    "station_id": 41095,
+    "station_name": "研三楼北侧（东2）",
+    "port_count": 12,
+    "online_status": 1,
+    "queried_at": "2026-11-15T00:05:57+08:00",
+    "charging_ports": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      12
+    ],
+    "not_charging_ports": [
+      11
+    ]
+  },
+  {
+    "image": "IMG_9859.HEIC",
+    "suid": "401011062900468",
+    "device_id": 240733,
+    "uid": "901102901825",
+    "station_id": 41094,
+    "station_name": "研三楼北侧（东1）",
+    "port_count": 12,
+    "online_status": 1,
+    "queried_at": "2026-11-15T00:05:57+08:00",
+    "charging_ports": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "not_charging_ports": [
+      4
+    ]
+  }
+]
