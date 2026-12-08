@@ -411,8 +411,8 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* 顶部 48px 导航占位及进入/刷新流光加载条 */}
-      <div className="pt-12 bg-white">
+      {/* 顶部 48px 导航占位、主体内容与页面底部署名 */}
+      <div className="pt-12 min-h-dvh flex flex-col bg-white">
         {(isInitialLoading || isRefreshing) && (
           <div className="fixed top-12 left-0 right-0 h-[2px] bg-white overflow-hidden z-40">
             <div className="h-full w-1/2 bg-[#428675] entry-loader-bar" />
@@ -422,7 +422,7 @@ export const App: React.FC = () => {
         {activePage === 'map' ? (
           <MapPagePlaceholder onBackHome={() => setActivePage('home')} />
         ) : (
-          <main className="max-w-[640px] mx-auto px-4 pb-[52dvh] bg-white">
+          <main className="w-full max-w-[640px] mx-auto px-4 flex-1 bg-white">
             {/* 正文顶部：左侧搜索框 + 右侧纵向三态图例（可用 / 将满 / 占用） */}
             <div className="py-2.5 flex items-center justify-between gap-3 bg-white">
               <div className="flex-1 min-w-0">
@@ -534,10 +534,25 @@ export const App: React.FC = () => {
                     继续下滑加载更多（{renderedCount}/{filteredPiles.length}）
                   </div>
                 )}
+
+                {/* 仅在列表末尾两项展开详情时补充滚动余量，确保最末项也能平滑滑至顶栏下方 */}
+                {expandedSuid !== null &&
+                  visiblePilesSlice.slice(-2).some((p) => p.suid === expandedSuid) && (
+                    <div className="h-[22dvh]" aria-hidden="true" />
+                  )}
               </div>
             )}
           </main>
         )}
+
+        {/* 页面底部居中署名 */}
+        <footer
+          style={{ paddingBottom: 'max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px))' }}
+          className="w-full max-w-[640px] mx-auto px-4 mt-auto pt-8 bg-white text-center select-none"
+        >
+          <div className="pile-divider mb-5" />
+          <p className="text-[12px] text-[#8E8E93] tracking-wide">由 TermiQue 开发</p>
+        </footer>
       </div>
 
       {/* 左下角：切换图标按钮；右下角：上方返回顶部按钮 + 下方刷新按钮（均保持 80% 半透明毛玻璃态） */}

@@ -73,7 +73,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   return (
     <header className="fixed top-0 left-0 right-0 z-50 overflow-hidden select-none" style={bgStyle}>
       {/* 顶部 48px 导航条 */}
-      <div className="max-w-[640px] mx-auto h-12 px-4 flex items-center justify-between">
+      <div className="relative max-w-[640px] mx-auto h-12 px-4 flex items-center justify-between">
         {/* 左居中标题：展开菜单时平滑渐消 */}
         <button
           type="button"
@@ -84,6 +84,16 @@ export const TopNav: React.FC<TopNavProps> = ({
         >
           拉煤车主 Tool
         </button>
+
+        {/* 展开菜单置顶居中提示：开发中... */}
+        <span
+          aria-hidden={!menuExpanded}
+          className={`absolute left-1/2 -translate-x-1/2 text-[13px] text-white/55 tracking-wide pointer-events-none transition-opacity ${
+            menuExpanded ? 'opacity-100 duration-300 delay-150' : 'opacity-0 duration-150 delay-0'
+          }`}
+        >
+          开发中...
+        </span>
 
         {/* 右居中选项：从右往左依次为【展开菜单】与【地图】 */}
         <div className="flex items-center gap-1">
@@ -131,14 +141,16 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
       </div>
 
-      {/* 全屏下拉菜单中心区域：登录与注册（关闭时快速渐隐，展开时延迟淡入） */}
+      {/* 全屏下拉菜单主体：中间登录与注册，底部居中署名（关闭时快速渐隐，展开时延迟淡入） */}
       <div
-        className={`w-full h-[calc(100dvh-48px)] flex items-center justify-center px-6 transition-all ${
+        className={`w-full h-[calc(100dvh-48px)] flex flex-col items-center justify-between px-6 transition-all ${
           menuExpanded
             ? 'opacity-100 translate-y-0 duration-300 delay-150 pointer-events-auto'
             : 'opacity-0 -translate-y-3 duration-150 delay-0 pointer-events-none'
         }`}
       >
+        <div aria-hidden="true" className="h-4 shrink-0" />
+
         <div className="w-full max-w-[340px] text-white">
           <div className="flex items-center gap-6 border-b border-white/15 pb-3 mb-6">
             <button
@@ -224,12 +236,15 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               {authTab === 'login' ? '邮箱登录' : '验证并注册'}
             </button>
-
-            <p className="text-[11.5px] text-white/45 pt-1">
-              默认免登录即可查询充电桩实时空闲与功率；登录后支持跨设备同步自定义置顶顺序（登录模块开发中）。
-            </p>
           </form>
         </div>
+
+        <footer
+          style={{ paddingBottom: 'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))' }}
+          className="w-full pt-4 text-center text-[12px] text-white/45 tracking-wide shrink-0"
+        >
+          由 TermiQue 开发
+        </footer>
       </div>
     </header>
   );

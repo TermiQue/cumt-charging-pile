@@ -6,7 +6,7 @@ interface MapPagePlaceholderProps {
 
 export const MapPagePlaceholder: React.FC<MapPagePlaceholderProps> = ({ onBackHome }) => {
   return (
-    <section className="min-h-[calc(100dvh-48px)] bg-white flex flex-col items-center justify-center px-6 text-center">
+    <section className="flex-1 bg-white flex flex-col items-center justify-center px-6 py-16 text-center">
       <div className="w-11 h-11 rounded-full bg-black/[0.04] flex items-center justify-center text-[#8E8E93] mb-4">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
