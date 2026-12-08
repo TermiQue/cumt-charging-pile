@@ -1,0 +1,12 @@
+{
+  "name": "lameichezhu-tool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "拉煤车主 Tool — 移动端优先的矿大充电桩按需懒加载实时查询工具",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build && npm --prefix server run build",
+    "start": "npm --prefix server run start",
+    "db:migrate": "npm --prefix server run db:migrate"
+  }
+}
