@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChargingPileItem, PileLiveStatus, PortBarState, PortLiveDetail } from '../types';
 import { SplitMiniMap } from './SplitMiniMap';
 
@@ -46,8 +46,58 @@ export const PileRow: React.FC<PileRowProps> = ({
   onRequireAuthForPin,
 }) => {
   const rowRef = useRef<HTMLDivElement | null>(null);
+  const barsTrackRef = useRef<HTMLDivElement | null>(null);
+
   const [selectedPort, setSelectedPort] = useState<number | null>(null);
   const [showPinPrompt, setShowPinPrompt] = useState(false);
+
+  // 详情展开/退出的平滑挂载与过渡状态
+  const [renderDetail, setRenderDetail] = useState(expanded);
+  const [detailVisible, setDetailVisible] = useState(expanded);
+
+  // 12 路竖向色条横向滑动选口手势状态
+  const pointerStateRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    sliding: boolean;
+    abortedVertical: boolean;
+  }>({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    sliding: false,
+    abortedVertical: false,
+  });
+  const suppressClickUntilRef = useRef<number>(0);
+
+  useEffect(() => {
+    let raf1 = 0;
+    let raf2 = 0;
+    let exitTimer: number | null = null;
+
+    if (expanded) {
+      setRenderDetail(true);
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setDetailVisible(true);
+        });
+      });
+    } else {
+      setDetailVisible(false);
+      exitTimer = window.setTimeout(() => {
+        setRenderDetail(false);
+      }, 280);
+    }
+
+    return () => {
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      if (exitTimer !== null) window.clearTimeout(exitTimer);
+    };
+  }, [expanded]);
 
   // 双 IntersectionObserver：一个带预加载缓冲（触发懒加载），一个精确视口（维护可见列表心跳刷新）
   useEffect(() => {
@@ -88,6 +138,88 @@ export const PileRow: React.FC<PileRowProps> = ({
     ? status.ports
     : Array.from({ length: portCount }, () => null);
 
+  const resolvePortAtClientX = useCallback(
+    (clientX: number): number | null => {
+      const track = barsTrackRef.current;
+      if (!track || ports.length === 0) return null;
+      const rect = track.getBoundingClientRect();
+      if (rect.width <= 0) return null;
+      const ratio = Math.min(0.9999, Math.max(0, (clientX - rect.left) / rect.width));
+      const idx = Math.floor(ratio * ports.length);
+      return ports[idx]?.port ?? idx + 1;
+    },
+    [ports]
+  );
+
+  const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pointerStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      sliding: false,
+      abortedVertical: false,
+    };
+  };
+
+  const handleTrackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = pointerStateRef.current;
+    if (!st.active || st.abortedVertical || st.pointerId !== e.pointerId) return;
+
+    const dx = Math.abs(e.clientX - st.startX);
+    const dy = Math.abs(e.clientY - st.startY);
+
+    if (!st.sliding) {
+      if (dy > 10 && dy > dx) {
+        st.abortedVertical = true;
+        return;
+      }
+      if (dx > 5 && dx >= dy) {
+        st.sliding = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // 忽略部分旧浏览器不支持 capture 的情况
+        }
+      }
+    }
+
+    if (st.sliding) {
+      const targetPort = resolvePortAtClientX(e.clientX);
+      if (targetPort !== null) {
+        setSelectedPort((prev) => (prev === targetPort ? prev : targetPort));
+      }
+    }
+  };
+
+  const finishTrackPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = pointerStateRef.current;
+    if (!st.active) return;
+
+    if (st.sliding) {
+      suppressClickUntilRef.current = Date.now() + 260;
+      if (st.pointerId !== null) {
+        try {
+          if (e.currentTarget.hasPointerCapture(st.pointerId)) {
+            e.currentTarget.releasePointerCapture(st.pointerId);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    pointerStateRef.current = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      sliding: false,
+      abortedVertical: false,
+    };
+  };
+
   const selectedPortDetail =
     selectedPort !== null && status?.ports
       ? status.ports.find((p) => p.port === selectedPort) || null
@@ -97,34 +229,54 @@ export const PileRow: React.FC<PileRowProps> = ({
 
   return (
     <div ref={rowRef} className="w-full bg-white" data-suid={pile.suid}>
-      <div className="py-3.5">
-        {/* 第一行：左居中名字，右居中竖向灰色三个点 */}
+      <div className="py-3.5 bg-white">
+        {/* 第一行：左居中名字，右侧依次为【距离】与【竖向灰色三个点】 */}
         <div className="flex items-center justify-between min-h-[28px]">
-          <div className="flex items-baseline gap-2 min-w-0 pr-2">
-            <h2 className="text-[15.5px] font-medium text-[#161617] truncate">{pile.name}</h2>
-            {distTag && <span className="text-[12px] text-[#8E8E93] shrink-0">{distTag}</span>}
-          </div>
+          <h2 className="text-[15.5px] font-medium text-[#161617] truncate min-w-0 pr-3">{pile.name}</h2>
 
-          <button
-            type="button"
-            aria-label={`${pile.name} 详细信息`}
-            aria-expanded={expanded}
-            onClick={() => onToggleExpand(pile.suid)}
-            className="w-8 h-8 -mr-1.5 flex items-center justify-center text-[#8E8E93] hover:text-[#161617] active:text-[#161617] transition-colors shrink-0"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-              <circle cx="8" cy="3" r="1.35" />
-              <circle cx="8" cy="8" r="1.35" />
-              <circle cx="8" cy="13" r="1.35" />
-            </svg>
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {distTag && (
+              <span className="text-[12px] text-[#8E8E93] tabular-nums select-none">{distTag}</span>
+            )}
+            <button
+              type="button"
+              aria-label={`${pile.name} 详细信息`}
+              aria-expanded={expanded}
+              onClick={() => onToggleExpand(pile.suid)}
+              className={`w-8 h-8 -mr-1.5 flex items-center justify-center transition-colors duration-200 ${
+                expanded ? 'text-[#161617]' : 'text-[#8E8E93] hover:text-[#161617] active:text-[#161617]'
+              }`}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                className={`transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  expanded ? 'rotate-90' : 'rotate-0'
+                }`}
+              >
+                <circle cx="8" cy="3" r="1.35" />
+                <circle cx="8" cy="8" r="1.35" />
+                <circle cx="8" cy="13" r="1.35" />
+              </svg>
+            </button>
+          </div>
         </div>
 
-        {/* 第二行：1 ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ 12 竖向色条 */}
+        {/* 第二行：1 ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ ｜ 12 竖向色条（支持点击与横向滑动选口） */}
         <div className="mt-2 flex items-center justify-between select-none">
           <span className="text-[12px] text-[#8E8E93] w-4 text-left leading-none">1</span>
 
-          <div className="flex-1 flex items-center justify-between px-2">
+          <div
+            ref={barsTrackRef}
+            style={{ touchAction: 'pan-y' }}
+            onPointerDown={handleTrackPointerDown}
+            onPointerMove={handleTrackPointerMove}
+            onPointerUp={finishTrackPointer}
+            onPointerCancel={finishTrackPointer}
+            className="flex-1 flex items-center justify-between px-2"
+          >
             {ports.map((p, idx) => {
               const portNum = p?.port ?? idx + 1;
               const isSelected = selectedPort === portNum;
@@ -135,7 +287,10 @@ export const PileRow: React.FC<PileRowProps> = ({
                   key={portNum}
                   type="button"
                   aria-label={`${portNum}号充电口`}
-                  onClick={() => setSelectedPort(isSelected ? null : portNum)}
+                  onClick={() => {
+                    if (Date.now() < suppressClickUntilRef.current) return;
+                    setSelectedPort(isSelected ? null : portNum);
+                  }}
                   className="flex-1 py-1.5 flex flex-col items-center justify-center cursor-pointer focus:outline-none"
                 >
                   <span
@@ -151,7 +306,7 @@ export const PileRow: React.FC<PileRowProps> = ({
           <span className="text-[12px] text-[#8E8E93] w-5 text-right leading-none">{portCount}</span>
         </div>
 
-        {/* 点击竖向色条时显示具体充电桩插口号 */}
+        {/* 点击或滑动竖向色条时显示具体充电桩插口号 */}
         {selectedPort !== null && (
           <div className="mt-1.5 flex items-center justify-between text-[12px] px-0.5 text-[#6E6E73]">
             <span>
@@ -176,89 +331,103 @@ export const PileRow: React.FC<PileRowProps> = ({
         )}
       </div>
 
-      {/* 点击右侧竖向三点展开的平铺详细信息：分割小地图 + 端口表格 + 置顶与上下移动按钮 */}
-      {expanded && (
-        <div className="pb-4 space-y-3">
-          <SplitMiniMap pile={pile} />
+      {/* 点击右侧竖向三点进入与退出详细界面（带平滑高度与透明度进出过渡动画） */}
+      {renderDetail && (
+        <div
+          className="grid transition-[grid-template-rows,opacity] duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] bg-white"
+          style={{
+            gridTemplateRows: detailVisible ? '1fr' : '0fr',
+            opacity: detailVisible ? 1 : 0,
+          }}
+        >
+          <div className="overflow-hidden">
+            <div
+              className={`pb-4 pt-0.5 space-y-3 bg-white transition-transform duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                detailVisible ? 'translate-y-0' : '-translate-y-1.5'
+              }`}
+            >
+              <SplitMiniMap pile={pile} />
 
-          {/* 四列表格展示：端口、状态、功率、时长 */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-[12.5px]">
-              <thead>
-                <tr className="border-b border-black/[0.07] text-[11.5px] text-[#8E8E93] font-normal">
-                  <th className="py-1.5 px-2 font-normal">端口</th>
-                  <th className="py-1.5 px-2 font-normal">状态</th>
-                  <th className="py-1.5 px-2 font-normal">功率</th>
-                  <th className="py-1.5 px-2 font-normal text-right">时长</th>
-                </tr>
-              </thead>
-              <tbody>
-                {status?.ports?.length ? (
-                  status.ports.map((p) => (
-                    <tr key={p.port} className="border-b border-black/[0.04] last:border-b-0">
-                      <td className="py-1.5 px-2 text-[#161617] font-medium">{p.port}</td>
-                      <td className={`py-1.5 px-2 font-medium ${TEXT_COLOR_CLASS[p.barState]}`}>
-                        {p.statusText}
-                      </td>
-                      <td className="py-1.5 px-2 text-[#3A3A3C]">
-                        {p.powerW !== null && p.barState !== 'available' ? `${p.powerW} W` : '—'}
-                      </td>
-                      <td className="py-1.5 px-2 text-[#6E6E73] text-right">
-                        {formatDurationCell(p.durationMinutes)}
-                      </td>
+              {/* 四列表格展示：端口、状态、功率、时长 */}
+              <div className="overflow-x-auto bg-white">
+                <table className="w-full text-left border-collapse text-[12.5px]">
+                  <thead>
+                    <tr className="border-b border-black/[0.07] text-[11.5px] text-[#8E8E93] font-normal">
+                      <th className="py-1.5 px-2 font-normal">端口</th>
+                      <th className="py-1.5 px-2 font-normal">状态</th>
+                      <th className="py-1.5 px-2 font-normal">功率</th>
+                      <th className="py-1.5 px-2 font-normal text-right">时长</th>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={4} className="py-4 text-center text-xs text-[#8E8E93]">
-                      正在加载端口实时数据...
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* 置顶操作栏（支持置顶及上下顺序调整，未登录时引导至登录菜单） */}
-          <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowPinPrompt(true)}
-                className="px-3 py-1.5 rounded-md border border-black/10 text-[#161617] hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors"
-              >
-                置顶充电桩
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPinPrompt(true)}
-                className="px-2.5 py-1.5 rounded-md border border-black/10 text-[#8E8E93] hover:text-[#161617] transition-colors"
-                title="置顶顺序上移"
-              >
-                ↑ 上移
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPinPrompt(true)}
-                className="px-2.5 py-1.5 rounded-md border border-black/10 text-[#8E8E93] hover:text-[#161617] transition-colors"
-                title="置顶顺序下移"
-              >
-                ↓ 下移
-              </button>
-            </div>
-
-            {showPinPrompt && (
-              <div className="flex items-center gap-2 text-[12px] text-[#6E6E73]">
-                <span>置顶功能需登录后使用</span>
-                <button
-                  type="button"
-                  onClick={onRequireAuthForPin}
-                  className="text-[#007AFF] font-medium hover:underline"
-                >
-                  前往登录
-                </button>
+                  </thead>
+                  <tbody>
+                    {status?.ports?.length ? (
+                      status.ports.map((p) => (
+                        <tr key={p.port} className="border-b border-black/[0.04] last:border-b-0">
+                          <td className="py-1.5 px-2 text-[#161617] font-medium">{p.port}</td>
+                          <td className={`py-1.5 px-2 font-medium ${TEXT_COLOR_CLASS[p.barState]}`}>
+                            {p.statusText}
+                          </td>
+                          <td className="py-1.5 px-2 text-[#3A3A3C]">
+                            {p.powerW !== null && p.barState !== 'available' ? `${p.powerW} W` : '—'}
+                          </td>
+                          <td className="py-1.5 px-2 text-[#6E6E73] text-right">
+                            {formatDurationCell(p.durationMinutes)}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-xs text-[#8E8E93]">
+                          正在加载端口实时数据...
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-            )}
+
+              {/* 置顶操作栏（支持置顶及上下顺序调整，未登录时引导至登录菜单） */}
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs bg-white">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPinPrompt(true)}
+                    className="px-3 py-1.5 rounded-md border border-black/10 bg-white text-[#161617] hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors"
+                  >
+                    置顶充电桩
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPinPrompt(true)}
+                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] transition-colors"
+                    title="置顶顺序上移"
+                  >
+                    ↑ 上移
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPinPrompt(true)}
+                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] transition-colors"
+                    title="置顶顺序下移"
+                  >
+                    ↓ 下移
+                  </button>
+                </div>
+
+                {showPinPrompt && (
+                  <div className="flex items-center gap-2 text-[12px] text-[#6E6E73]">
+                    <span>置顶功能需登录后使用</span>
+                    <button
+                      type="button"
+                      onClick={onRequireAuthForPin}
+                      className="text-[#007AFF] font-medium hover:underline"
+                    >
+                      前往登录
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

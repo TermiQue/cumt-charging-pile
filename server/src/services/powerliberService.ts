@@ -188,7 +188,7 @@ export class PowerliberService {
           statusText = '将满';
         } else {
           barState = 'unavailable';
-          statusText = '充电中';
+          statusText = '占用';
         }
       }
 

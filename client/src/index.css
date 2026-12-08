@@ -6,6 +6,7 @@
   html {
     background-color: #ffffff;
     color: #161617;
+    color-scheme: light;
     -webkit-tap-highlight-color: transparent;
     font-variant-numeric: tabular-nums;
   }

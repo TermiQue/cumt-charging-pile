@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchLazyPileStatuses, fetchPileNodes, requestUserLocationOnce, UserCoordinates } from './api';
 import { MapPagePlaceholder } from './components/MapPagePlaceholder';
 import { PileRow } from './components/PileRow';
@@ -10,19 +10,26 @@ const RENDER_STEP = 16;
 const LAZY_BATCH_MAX = 14;
 const HEARTBEAT_INTERVAL_MS = 20000;
 
+const FLOATING_BTN_STYLE: React.CSSProperties = {
+  bottom: 'max(20px, env(safe-area-inset-bottom))',
+  backdropFilter: 'saturate(180%) blur(14px)',
+  WebkitBackdropFilter: 'saturate(180%) blur(14px)',
+};
+
 export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<'home' | 'map'>('home');
   const [menuExpanded, setMenuExpanded] = useState(false);
 
   const [campus, setCampus] = useState<CampusCode>('nh');
-  const [sortBy, setSortBy] = useState<'distance' | 'alphabetical'>('alphabetical');
   const [piles, setPiles] = useState<ChargingPileItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [renderedCount, setRenderedCount] = useState(INITIAL_RENDER_SLICE);
   const [statuses, setStatuses] = useState<Record<string, PileLiveStatus>>({});
   const [expandedSuids, setExpandedSuids] = useState<Set<string>>(new Set());
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [switchSpinToggle, setSwitchSpinToggle] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const coordsRef = useRef<UserCoordinates | null>(null);
@@ -60,7 +67,6 @@ export const App: React.FC = () => {
       batch.forEach((s) => inflightSuidsRef.current.delete(s));
     }
 
-    // 若一次视口内还有剩余待预加载项，继续分批拉取
     if (pending.length > LAZY_BATCH_MAX) {
       lazyTimerRef.current = window.setTimeout(() => {
         void flushLazyStatusQueue();
@@ -93,11 +99,10 @@ export const App: React.FC = () => {
     [scheduleLazyFlush]
   );
 
-  // 首次进入或手动刷新流程：前端进入加载动画 -> 获取定位 -> 排序并下发节点列表 -> 按顺序懒渲染与懒请求
+  // 首次进入或切换校区的列表加载流程
   const loadCampusFlow = useCallback(
-    async (opts: { targetCampus: CampusCode | 'auto'; acquireLocation: boolean; manualForce: boolean }) => {
-      if (opts.manualForce) setIsRefreshing(true);
-      else setIsInitialLoading(true);
+    async (opts: { targetCampus: CampusCode | 'auto'; acquireLocation: boolean }) => {
+      setIsInitialLoading(true);
       setErrorMsg(null);
 
       try {
@@ -113,7 +118,6 @@ export const App: React.FC = () => {
                 .then((lateResp) => {
                   campusRef.current = lateResp.campus;
                   setCampus(lateResp.campus);
-                  setSortBy(lateResp.sortBy);
                   setPiles(lateResp.piles);
                   setRenderedCount(INITIAL_RENDER_SLICE);
                   scheduleLazyFlush();
@@ -129,57 +133,57 @@ export const App: React.FC = () => {
         const resp = await fetchPileNodes(opts.targetCampus, coords);
         campusRef.current = resp.campus;
         setCampus(resp.campus);
-        setSortBy(resp.sortBy);
         setPiles(resp.piles);
         setRenderedCount(INITIAL_RENDER_SLICE);
-
-        if (opts.manualForce) {
-          // 手动刷新：联动重新排序后，立即刷新当前可见与预加载的首屏节点
-          queriedSuidsRef.current.clear();
-          const immediateTargets = resp.piles
-            .slice(0, Math.min(LAZY_BATCH_MAX, resp.piles.length))
-            .map((p) => p.suid);
-          immediateTargets.forEach((s) => queriedSuidsRef.current.add(s));
-          const fresh = await fetchLazyPileStatuses(immediateTargets, {
-            force: true,
-            trigger: 'manual',
-          });
-          setStatuses((prev) => ({ ...prev, ...fresh }));
-        } else {
-          queriedSuidsRef.current.clear();
-          setStatuses({});
-        }
+        queriedSuidsRef.current.clear();
+        setStatuses({});
       } catch {
         setErrorMsg('充电桩列表加载失败，请点击右下角刷新重试');
       } finally {
         setIsInitialLoading(false);
-        setIsRefreshing(false);
       }
     },
-    []
+    [scheduleLazyFlush]
   );
 
   // 首次进入网页：自动定位决定默认校区与距离排序
   useEffect(() => {
-    void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true, manualForce: false });
+    void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true });
   }, [loadCampusFlow]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredPiles = useMemo(() => {
+    if (!normalizedQuery) return piles;
+    return piles.filter(
+      (p) =>
+        p.name.toLowerCase().includes(normalizedQuery) ||
+        p.regionName.toLowerCase().includes(normalizedQuery) ||
+        p.suid.toLowerCase().includes(normalizedQuery)
+    );
+  }, [piles, normalizedQuery]);
+
+  const visiblePilesSlice = useMemo(() => {
+    if (normalizedQuery) return filteredPiles;
+    return filteredPiles.slice(0, renderedCount);
+  }, [filteredPiles, normalizedQuery, renderedCount]);
 
   // 前端节点按顺序懒显示：滚动接近列表底部时追加渲染下一批节点
   useEffect(() => {
+    if (normalizedQuery) return;
     const sentinel = bottomSentinelRef.current;
-    if (!sentinel || renderedCount >= piles.length) return;
+    if (!sentinel || renderedCount >= filteredPiles.length) return;
 
     const obs = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setRenderedCount((prev) => Math.min(piles.length, prev + RENDER_STEP));
+          setRenderedCount((prev) => Math.min(filteredPiles.length, prev + RENDER_STEP));
         }
       },
       { rootMargin: '360px 0px' }
     );
     obs.observe(sentinel);
     return () => obs.disconnect();
-  }, [renderedCount, piles.length]);
+  }, [normalizedQuery, renderedCount, filteredPiles.length]);
 
   // 持续访问页面时维护心跳间隔刷新（仅当页面前台可见时触发，离开或切后台立即零请求）
   useEffect(() => {
@@ -206,41 +210,81 @@ export const App: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [activePage, menuExpanded, expandedSuids]);
 
-  const handleToggleExpand = useCallback((suid: string) => {
-    setExpandedSuids((prev) => {
-      const next = new Set(prev);
-      if (next.has(suid)) {
-        next.delete(suid);
-      } else {
-        next.add(suid);
+  const handleToggleExpand = useCallback(
+    (suid: string) => {
+      setExpandedSuids((prev) => {
+        const next = new Set(prev);
+        if (next.has(suid)) {
+          next.delete(suid);
+        } else {
+          next.add(suid);
+        }
+        return next;
+      });
+      if (!queriedSuidsRef.current.has(suid) && !inflightSuidsRef.current.has(suid)) {
+        nearSuidsRef.current.add(suid);
+        scheduleLazyFlush();
       }
-      return next;
-    });
-    // 若展开时尚未拉取详情，立即触发按需查询
-    if (!queriedSuidsRef.current.has(suid) && !inflightSuidsRef.current.has(suid)) {
-      nearSuidsRef.current.add(suid);
-      scheduleLazyFlush();
-    }
-  }, [scheduleLazyFlush]);
+    },
+    [scheduleLazyFlush]
+  );
 
-  // 左下角文昌/南湖切换（不重复弹窗定位，复用首次进入或上次刷新获取的坐标排序）
+  // 左下角校区切换（图标按钮，不重复弹窗定位，复用首次进入获取的坐标排序）
   const handleSwitchCampus = () => {
     const nextCampus: CampusCode = campus === 'nh' ? 'wc' : 'nh';
     hasManualCampusChoiceRef.current = true;
     campusRef.current = nextCampus;
+    setSwitchSpinToggle((v) => !v);
+    setSearchQuery('');
     setExpandedSuids(new Set());
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false, manualForce: false });
+    void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false });
   };
 
-  // 右下角手动刷新（联动重新获取位置并刷新排序与实时状态）
-  const handleManualRefresh = () => {
+  // 右下角手动刷新：严格只刷新实时数据，不重排列表、不切换校区、不改变滚动与展开相对位置
+  const handleManualRefresh = async () => {
     if (isRefreshing || isInitialLoading) return;
-    const refreshCampus: CampusCode | 'auto' = hasManualCampusChoiceRef.current ? campus : 'auto';
-    void loadCampusFlow({ targetCampus: refreshCampus, acquireLocation: true, manualForce: true });
-  };
 
-  const visiblePilesSlice = piles.slice(0, renderedCount);
+    // 若首次列表请求异常导致列表为空，则重新拉取当前校区列表
+    if (piles.length === 0) {
+      await loadCampusFlow({ targetCampus: campusRef.current, acquireLocation: false });
+      return;
+    }
+
+    setIsRefreshing(true);
+    setErrorMsg(null);
+
+    try {
+      // 优先刷新当前视口可见、已展开详情及缓冲窗口内的所有充电桩，保持原位无闪烁更新
+      const activeSet = new Set<string>([
+        ...Array.from(visibleSuidsRef.current),
+        ...Array.from(expandedSuids),
+        ...Array.from(nearSuidsRef.current),
+      ]);
+
+      let targets = Array.from(activeSet);
+      if (targets.length === 0) {
+        targets = visiblePilesSlice.slice(0, LAZY_BATCH_MAX).map((p) => p.suid);
+      }
+
+      // 清空已查询标记，使后续滚动到屏幕外的节点也能重新懒拉取最新状态
+      queriedSuidsRef.current.clear();
+
+      for (let i = 0; i < targets.length; i += LAZY_BATCH_MAX) {
+        const chunk = targets.slice(i, i + LAZY_BATCH_MAX);
+        chunk.forEach((s) => queriedSuidsRef.current.add(s));
+        const fresh = await fetchLazyPileStatuses(chunk, {
+          force: true,
+          trigger: 'manual',
+        });
+        setStatuses((prev) => ({ ...prev, ...fresh }));
+      }
+    } catch {
+      setErrorMsg('实时状态刷新失败，请稍后重试');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   return (
     <div className="min-h-dvh bg-white text-[#161617]">
@@ -259,9 +303,9 @@ export const App: React.FC = () => {
       />
 
       {/* 顶部 48px 导航占位及进入/刷新流光加载条 */}
-      <div className="pt-12">
+      <div className="pt-12 bg-white">
         {(isInitialLoading || isRefreshing) && (
-          <div className="fixed top-12 left-0 right-0 h-[2px] bg-black/[0.04] overflow-hidden z-40">
+          <div className="fixed top-12 left-0 right-0 h-[2px] bg-white overflow-hidden z-40">
             <div className="h-full w-1/2 bg-[#428675] entry-loader-bar" />
           </div>
         )}
@@ -269,40 +313,77 @@ export const App: React.FC = () => {
         {activePage === 'map' ? (
           <MapPagePlaceholder onBackHome={() => setActivePage('home')} />
         ) : (
-          <main className="max-w-[640px] mx-auto px-4 pb-24">
-            {/* 极简状态提示行（平铺无框） */}
-            <div className="py-2.5 flex items-center justify-between text-[11.5px] text-[#8E8E93]">
-              <span>
-                {campus === 'nh' ? '南湖校区' : '文昌校区'} ·{' '}
-                {sortBy === 'distance' ? '按当前距离排序' : '按字母序排序'}
-              </span>
-              <span className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-1">
-                  <i className="w-1.5 h-2.5 rounded-full bg-[#428675] inline-block" />
-                  可用
+          <main className="max-w-[640px] mx-auto px-4 pb-24 bg-white">
+            {/* 正文顶部：左侧搜索框 + 右侧纵向三态图例（可用 / 将满 / 占用） */}
+            <div className="py-2.5 flex items-center justify-between gap-3 bg-white">
+              <div className="flex-1 min-w-0">
+                <div className="relative flex items-center h-9 px-3 rounded-lg border border-black/10 focus-within:border-[#161617]/35 bg-white transition-colors">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-[#8E8E93] shrink-0 mr-2"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    type="text"
+                    inputMode="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`搜索${campus === 'nh' ? '南湖' : '文昌'}校区充电桩...`}
+                    aria-label="搜索充电桩"
+                    className="w-full bg-white text-[16px] sm:text-[13.5px] text-[#161617] placeholder:text-[#8E8E93] focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      aria-label="清空搜索"
+                      onClick={() => setSearchQuery('')}
+                      className="ml-1.5 w-5 h-5 flex items-center justify-center text-[#8E8E93] hover:text-[#161617] shrink-0"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="shrink-0 flex flex-col justify-center gap-[3px] text-[11px] leading-tight text-[#8E8E93] select-none">
+                <span className="inline-flex items-center gap-1.5">
+                  <i className="w-[3.5px] h-2.5 rounded-full bg-[#428675] inline-block" />
+                  <span>可用</span>
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <i className="w-1.5 h-2.5 rounded-full bg-[#007AFF] inline-block" />
-                  将满
+                <span className="inline-flex items-center gap-1.5">
+                  <i className="w-[3.5px] h-2.5 rounded-full bg-[#007AFF] inline-block" />
+                  <span>将满</span>
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <i className="w-1.5 h-2.5 rounded-full bg-[#AB372F] inline-block" />
-                  不可用
+                <span className="inline-flex items-center gap-1.5">
+                  <i className="w-[3.5px] h-2.5 rounded-full bg-[#AB372F] inline-block" />
+                  <span>占用</span>
                 </span>
-              </span>
+              </div>
             </div>
             <div className="pile-divider" />
 
             {errorMsg && (
-              <div className="py-10 text-center text-sm text-[#AB372F]">{errorMsg}</div>
+              <div className="py-6 text-center text-sm text-[#AB372F] bg-white">{errorMsg}</div>
             )}
 
             {/* 初次进入骨架动画 */}
             {isInitialLoading && piles.length === 0 ? (
-              <div>
+              <div className="bg-white">
                 {Array.from({ length: 9 }, (_, i) => (
                   <React.Fragment key={i}>
-                    <div className="py-4 animate-pulse">
+                    <div className="py-4 animate-pulse bg-white">
                       <div className="h-4 w-32 bg-black/[0.06] rounded" />
                       <div className="mt-3 flex items-center justify-between">
                         <span className="w-4 h-3 bg-black/[0.05] rounded" />
@@ -318,8 +399,12 @@ export const App: React.FC = () => {
                   </React.Fragment>
                 ))}
               </div>
+            ) : visiblePilesSlice.length === 0 ? (
+              <div className="py-12 text-center text-[13px] text-[#8E8E93] bg-white">
+                未找到匹配的充电桩
+              </div>
             ) : (
-              <div>
+              <div className="bg-white">
                 {visiblePilesSlice.map((pile, idx) => (
                   <React.Fragment key={pile.suid}>
                     <PileRow
@@ -335,9 +420,9 @@ export const App: React.FC = () => {
                 ))}
 
                 {/* 滚动懒渲染哨兵节点 */}
-                {renderedCount < piles.length && (
-                  <div ref={bottomSentinelRef} className="py-6 text-center text-xs text-[#8E8E93]">
-                    继续下滑加载更多（{renderedCount}/{piles.length}）
+                {!normalizedQuery && renderedCount < filteredPiles.length && (
+                  <div ref={bottomSentinelRef} className="py-6 text-center text-xs text-[#8E8E93] bg-white">
+                    继续下滑加载更多（{renderedCount}/{filteredPiles.length}）
                   </div>
                 )}
               </div>
@@ -346,32 +431,45 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* 左下角：文昌/南湖切换按钮（半圆角矩形） & 右下角：手动刷新按钮 */}
+      {/* 左下角：南湖/文昌切换图标按钮（80% 透明度） & 右下角：仅刷新数据按钮（80% 透明度） */}
       {activePage === 'home' && !menuExpanded && (
         <>
           <button
             type="button"
             onClick={handleSwitchCampus}
-            aria-label="切换南湖或文昌校区"
-            style={{ bottom: 'max(20px, env(safe-area-inset-bottom))' }}
-            className="fixed left-4 z-30 h-9 px-3.5 rounded-[10px] bg-[#161617]/90 hover:bg-[#161617] text-white backdrop-blur-md flex items-center gap-1.5 text-[13px] font-medium shadow-sm active:scale-95 transition-all select-none"
+            aria-label={campus === 'nh' ? '切换至文昌校区' : '切换至南湖校区'}
+            title={campus === 'nh' ? '当前南湖校区，点击切换至文昌校区' : '当前文昌校区，点击切换至南湖校区'}
+            style={FLOATING_BTN_STYLE}
+            className="fixed left-4 z-30 w-9 h-9 rounded-[10px] bg-[#161617]/80 hover:bg-[#161617] active:bg-[#161617] text-white/80 hover:text-white active:text-white flex items-center justify-center shadow-sm active:scale-95 transition-all select-none"
           >
-            <span className={campus === 'nh' ? 'text-white font-semibold' : 'text-white/50'}>
-              南湖
-            </span>
-            <span className="text-white/30 text-[11px]">/</span>
-            <span className={campus === 'wc' ? 'text-white font-semibold' : 'text-white/50'}>
-              文昌
-            </span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                switchSpinToggle ? 'rotate-180' : 'rotate-0'
+              }`}
+            >
+              <polyline points="17 2 21 6 17 10" />
+              <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+              <polyline points="7 22 3 18 7 14" />
+              <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+            </svg>
           </button>
 
           <button
             type="button"
-            onClick={handleManualRefresh}
+            onClick={() => void handleManualRefresh()}
             disabled={isRefreshing || isInitialLoading}
-            aria-label="刷新充电桩状态与位置排序"
-            style={{ bottom: 'max(20px, env(safe-area-inset-bottom))' }}
-            className="fixed right-4 z-30 w-9 h-9 rounded-[10px] bg-[#161617]/90 hover:bg-[#161617] text-white backdrop-blur-md flex items-center justify-center shadow-sm active:scale-95 transition-all disabled:opacity-60 select-none"
+            aria-label="刷新充电桩实时状态"
+            title="刷新实时充电状态"
+            style={FLOATING_BTN_STYLE}
+            className="fixed right-4 z-30 w-9 h-9 rounded-[10px] bg-[#161617]/80 hover:bg-[#161617] active:bg-[#161617] text-white/80 hover:text-white active:text-white flex items-center justify-center shadow-sm active:scale-95 transition-all disabled:cursor-default select-none"
           >
             <svg
               width="16"

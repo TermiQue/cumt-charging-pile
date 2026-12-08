@@ -2,7 +2,7 @@ export type CampusCode = 'nh' | 'wc';
 
 export type PortBarState = 'available' | 'unavailable' | 'almost_full';
 
-export type PortStatusLabel = '可用' | '将满' | '充电中' | '故障' | '离线';
+export type PortStatusLabel = '可用' | '将满' | '占用' | '故障' | '离线';
 
 export interface ChargingPileRecord {
   suid: string;
