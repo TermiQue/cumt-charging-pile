@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew Let's Encrypt Short-Lived Public IP SSL Certificate (lameichezhu-tool)
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /home/ubuntu/charging_pile/deploy/acme_ip_cert.py --ip 159.75.1.175 --webroot /var/www/lameichezhu-tool --cert-dir /etc/ssl/lameichezhu --min-remaining-hours 72 --reload-cmd "systemctl reload nginx"

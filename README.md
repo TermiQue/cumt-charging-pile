@@ -15,7 +15,7 @@
 
 - `client/`：React + TypeScript + Tailwind CSS 前端工程
 - `server/`：Node.js + TypeScript + MySQL 后端服务（含 `TRACE`～`FATAL` 七级日志与数据库自动迁移）
-- `deploy/`：生产环境 Nginx 配置模板
+- `deploy/`：生产环境 Nginx HTTPS 配置与公信 IP SSL 证书自动签发续期组件
 - `demo/`：早期原型脚本、设备核验报告与参考底图归档
 - `design.md`：产品交互与系统架构设计规范
 
