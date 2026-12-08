@@ -26,6 +26,8 @@ export const App: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const coordsRef = useRef<UserCoordinates | null>(null);
+  const campusRef = useRef<CampusCode>('nh');
+  const hasManualCampusChoiceRef = useRef(false);
   const nearSuidsRef = useRef<Set<string>>(new Set());
   const visibleSuidsRef = useRef<Set<string>>(new Set());
   const queriedSuidsRef = useRef<Set<string>>(new Set());
@@ -101,11 +103,31 @@ export const App: React.FC = () => {
       try {
         let coords = coordsRef.current;
         if (opts.acquireLocation) {
-          coords = await requestUserLocationOnce();
-          coordsRef.current = coords;
+          coords = await requestUserLocationOnce({
+            onLateUpdate: (lateCoords) => {
+              coordsRef.current = lateCoords;
+              const desiredCampus: CampusCode | 'auto' = hasManualCampusChoiceRef.current
+                ? campusRef.current
+                : 'auto';
+              void fetchPileNodes(desiredCampus, lateCoords)
+                .then((lateResp) => {
+                  campusRef.current = lateResp.campus;
+                  setCampus(lateResp.campus);
+                  setSortBy(lateResp.sortBy);
+                  setPiles(lateResp.piles);
+                  setRenderedCount(INITIAL_RENDER_SLICE);
+                  scheduleLazyFlush();
+                })
+                .catch(() => {});
+            },
+          });
+          if (coords) {
+            coordsRef.current = coords;
+          }
         }
 
         const resp = await fetchPileNodes(opts.targetCampus, coords);
+        campusRef.current = resp.campus;
         setCampus(resp.campus);
         setSortBy(resp.sortBy);
         setPiles(resp.piles);
@@ -204,6 +226,8 @@ export const App: React.FC = () => {
   // 左下角文昌/南湖切换（不重复弹窗定位，复用首次进入或上次刷新获取的坐标排序）
   const handleSwitchCampus = () => {
     const nextCampus: CampusCode = campus === 'nh' ? 'wc' : 'nh';
+    hasManualCampusChoiceRef.current = true;
+    campusRef.current = nextCampus;
     setExpandedSuids(new Set());
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false, manualForce: false });
@@ -212,7 +236,8 @@ export const App: React.FC = () => {
   // 右下角手动刷新（联动重新获取位置并刷新排序与实时状态）
   const handleManualRefresh = () => {
     if (isRefreshing || isInitialLoading) return;
-    void loadCampusFlow({ targetCampus: campus, acquireLocation: true, manualForce: true });
+    const refreshCampus: CampusCode | 'auto' = hasManualCampusChoiceRef.current ? campus : 'auto';
+    void loadCampusFlow({ targetCampus: refreshCampus, acquireLocation: true, manualForce: true });
   };
 
   const visiblePilesSlice = piles.slice(0, renderedCount);

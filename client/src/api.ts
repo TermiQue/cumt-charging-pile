@@ -6,45 +6,80 @@ export interface UserCoordinates {
 }
 
 /**
- * 单次尝试获取用户设备定位（仅在首次进入或手动刷新时调用，不持续监听）。
+ * 向浏览器单次请求设备定位：
+ * 1. 不在用户点击“允许”权限弹窗前用短定时器误杀；
+ * 2. 室内高精度 GPS 超时或不可用时，自动降级至 Wi-Fi/基站低功耗定位（enableHighAccuracy: false）；
+ * 3. 若用户阅读授权弹窗超过 fastRenderBudgetMs，先返回 null 让首屏列表先行渲染，待用户点击“允许”后通过 onLateUpdate 无感切换为距离排序。
  */
-export function requestUserLocationOnce(timeoutMs = 3600): Promise<UserCoordinates | null> {
+function acquireBrowserCoordinates(): Promise<UserCoordinates | null> {
   return new Promise((resolve) => {
-    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+    if (
+      typeof navigator === 'undefined' ||
+      !('geolocation' in navigator) ||
+      (typeof window !== 'undefined' && !window.isSecureContext)
+    ) {
       resolve(null);
       return;
     }
 
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve(null);
-      }
-    }, timeoutMs + 300);
+    const toCoords = (pos: GeolocationPosition): UserCoordinates => ({
+      latitude: pos.coords.latitude,
+      longitude: pos.coords.longitude,
+    });
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        resolve({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-        });
-      },
-      () => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        resolve(null);
+      (pos) => resolve(toCoords(pos)),
+      (err) => {
+        // code === 1 (PERMISSION_DENIED)：用户拒绝定位授权，直接降级不重试
+        if (err.code === 1) {
+          resolve(null);
+          return;
+        }
+        // 室内无卫星信号或桌面端无 GPS 芯片时，降级至网络/基站定位
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve(toCoords(pos)),
+          () => resolve(null),
+          {
+            enableHighAccuracy: false,
+            timeout: 6000,
+            maximumAge: 120000,
+          }
+        );
       },
       {
         enableHighAccuracy: true,
-        timeout: timeoutMs,
+        timeout: 6000,
         maximumAge: 30000,
       }
     );
+  });
+}
+
+export function requestUserLocationOnce(options?: {
+  onLateUpdate?: (coords: UserCoordinates) => void;
+  fastRenderBudgetMs?: number;
+}): Promise<UserCoordinates | null> {
+  const budgetMs = options?.fastRenderBudgetMs ?? 4500;
+
+  return new Promise((resolve) => {
+    let settledEarly = false;
+
+    const budgetTimer = window.setTimeout(() => {
+      if (!settledEarly) {
+        settledEarly = true;
+        resolve(null);
+      }
+    }, budgetMs);
+
+    void acquireBrowserCoordinates().then((coords) => {
+      window.clearTimeout(budgetTimer);
+      if (!settledEarly) {
+        settledEarly = true;
+        resolve(coords);
+      } else if (coords && options?.onLateUpdate) {
+        options.onLateUpdate(coords);
+      }
+    });
   });
 }
 
