@@ -9,11 +9,10 @@ const INITIAL_RENDER_SLICE = 16;
 const RENDER_STEP = 16;
 const LAZY_BATCH_MAX = 14;
 const HEARTBEAT_INTERVAL_MS = 20000;
+const TOP_NAV_HEIGHT_PX = 48;
 
-const FLOATING_BTN_STYLE: React.CSSProperties = {
+const FLOATING_BTN_POS_STYLE: React.CSSProperties = {
   bottom: 'max(20px, env(safe-area-inset-bottom))',
-  backdropFilter: 'saturate(180%) blur(14px)',
-  WebkitBackdropFilter: 'saturate(180%) blur(14px)',
 };
 
 export const App: React.FC = () => {
@@ -25,7 +24,8 @@ export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [renderedCount, setRenderedCount] = useState(INITIAL_RENDER_SLICE);
   const [statuses, setStatuses] = useState<Record<string, PileLiveStatus>>({});
-  const [expandedSuids, setExpandedSuids] = useState<Set<string>>(new Set());
+  // 同时仅允许展开一个充电桩的详细信息
+  const [expandedSuid, setExpandedSuid] = useState<string | null>(null);
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -41,6 +41,90 @@ export const App: React.FC = () => {
   const inflightSuidsRef = useRef<Set<string>>(new Set());
   const lazyTimerRef = useRef<number | null>(null);
   const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+  const scrollAnimCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      scrollAnimCleanupRef.current?.();
+    };
+  }, []);
+
+  /**
+   * 展开某一充电桩详情时，平滑将该充电桩滑动至页面顶部（紧贴 48px 顶栏下方），
+   * 同时动态补偿上方正在折叠收起的旧详情高度，避免任何滚过头或欠滚问题。
+   */
+  const smoothScrollRowToTop = useCallback((suid: string) => {
+    scrollAnimCleanupRef.current?.();
+
+    let rafId = 0;
+    let cancelled = false;
+
+    const cancelOnUserInput = () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      cleanupListeners();
+    };
+
+    const cleanupListeners = () => {
+      window.removeEventListener('wheel', cancelOnUserInput);
+      window.removeEventListener('touchmove', cancelOnUserInput);
+    };
+
+    window.addEventListener('wheel', cancelOnUserInput, { passive: true });
+    window.addEventListener('touchmove', cancelOnUserInput, { passive: true });
+
+    scrollAnimCleanupRef.current = () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      cleanupListeners();
+    };
+
+    // 等待一帧让 React 标记上方被互斥关闭的旧详情节点 data-detail-closing="true"
+    rafId = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
+      if (!rowEl) {
+        cleanupListeners();
+        return;
+      }
+
+      const startY = window.scrollY;
+      const startTime = performance.now();
+      const durationMs = 340;
+
+      const step = (now: number) => {
+        if (cancelled) return;
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / durationMs);
+        const ease = 1 - Math.pow(1 - t, 3);
+
+        const rowRect = rowEl.getBoundingClientRect();
+        let closingHeightAbove = 0;
+        const closingNodes = document.querySelectorAll<HTMLElement>('[data-detail-closing="true"]');
+        closingNodes.forEach((node) => {
+          const rect = node.getBoundingClientRect();
+          if (rect.top < rowRect.top) {
+            closingHeightAbove += rect.height;
+          }
+        });
+
+        const liveTargetY = Math.max(
+          0,
+          window.scrollY + rowRect.top - closingHeightAbove - TOP_NAV_HEIGHT_PX
+        );
+        const nextY = startY + (liveTargetY - startY) * ease;
+        window.scrollTo(0, nextY);
+
+        if (t < 1) {
+          rafId = window.requestAnimationFrame(step);
+        } else {
+          cleanupListeners();
+        }
+      };
+
+      rafId = window.requestAnimationFrame(step);
+    });
+  }, []);
 
   // 合并执行懒加载状态请求（仅请求进入视口或预加载缓冲窗口且尚未加载的充电桩）
   const flushLazyStatusQueue = useCallback(async () => {
@@ -146,7 +230,7 @@ export const App: React.FC = () => {
     [scheduleLazyFlush]
   );
 
-  // 首次进入网页：自动定位决定默认校区与距离排序
+  // 首次进入网页：自动定位决定默认校区与组中心距离排序
   useEffect(() => {
     void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true });
   }, [loadCampusFlow]);
@@ -191,9 +275,9 @@ export const App: React.FC = () => {
       if (document.visibilityState !== 'visible' || activePage !== 'home' || menuExpanded) {
         return;
       }
-      const activeTargets = Array.from(
-        new Set([...Array.from(visibleSuidsRef.current), ...Array.from(expandedSuids)])
-      ).slice(0, LAZY_BATCH_MAX);
+      const combined = new Set<string>(Array.from(visibleSuidsRef.current));
+      if (expandedSuid) combined.add(expandedSuid);
+      const activeTargets = Array.from(combined).slice(0, LAZY_BATCH_MAX);
 
       if (activeTargets.length === 0) return;
       try {
@@ -208,44 +292,47 @@ export const App: React.FC = () => {
     }, HEARTBEAT_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
-  }, [activePage, menuExpanded, expandedSuids]);
+  }, [activePage, menuExpanded, expandedSuid]);
 
   const handleToggleExpand = useCallback(
     (suid: string) => {
-      setExpandedSuids((prev) => {
-        const next = new Set(prev);
-        if (next.has(suid)) {
-          next.delete(suid);
+      setExpandedSuid((prev) => {
+        const willOpen = prev !== suid;
+        if (willOpen) {
+          smoothScrollRowToTop(suid);
         } else {
-          next.add(suid);
+          scrollAnimCleanupRef.current?.();
         }
-        return next;
+        return willOpen ? suid : null;
       });
+
       if (!queriedSuidsRef.current.has(suid) && !inflightSuidsRef.current.has(suid)) {
         nearSuidsRef.current.add(suid);
         scheduleLazyFlush();
       }
     },
-    [scheduleLazyFlush]
+    [scheduleLazyFlush, smoothScrollRowToTop]
   );
 
-  // 左下角校区切换（图标按钮，不重复弹窗定位，复用首次进入获取的坐标排序）
-  const handleSwitchCampus = () => {
+  // 左下角校区切换（图标按钮，点击后松手立即恢复 80% 半透明）
+  const handleSwitchCampus = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.blur();
     const nextCampus: CampusCode = campus === 'nh' ? 'wc' : 'nh';
     hasManualCampusChoiceRef.current = true;
     campusRef.current = nextCampus;
     setSwitchSpinToggle((v) => !v);
     setSearchQuery('');
-    setExpandedSuids(new Set());
+    setExpandedSuid(null);
+    scrollAnimCleanupRef.current?.();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false });
   };
 
-  // 右下角手动刷新：严格只刷新实时数据，不重排列表、不切换校区、不改变滚动与展开相对位置
-  const handleManualRefresh = async () => {
+  // 右下角手动刷新：不改变列表排序与滚动相对位置，先将状态清屏消失再重新加载显现，提供鲜明刷新反馈
+  const handleManualRefresh = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.blur();
     if (isRefreshing || isInitialLoading) return;
 
-    // 若首次列表请求异常导致列表为空，则重新拉取当前校区列表
     if (piles.length === 0) {
       await loadCampusFlow({ targetCampus: campusRef.current, acquireLocation: false });
       return;
@@ -255,28 +342,34 @@ export const App: React.FC = () => {
     setErrorMsg(null);
 
     try {
-      // 优先刷新当前视口可见、已展开详情及缓冲窗口内的所有充电桩，保持原位无闪烁更新
-      const activeSet = new Set<string>([
-        ...Array.from(visibleSuidsRef.current),
-        ...Array.from(expandedSuids),
-        ...Array.from(nearSuidsRef.current),
-      ]);
+      const activeSet = new Set<string>(Array.from(visibleSuidsRef.current));
+      if (expandedSuid) activeSet.add(expandedSuid);
+      nearSuidsRef.current.forEach((s) => activeSet.add(s));
 
       let targets = Array.from(activeSet);
       if (targets.length === 0) {
         targets = visiblePilesSlice.slice(0, LAZY_BATCH_MAX).map((p) => p.suid);
       }
 
-      // 清空已查询标记，使后续滚动到屏幕外的节点也能重新懒拉取最新状态
+      // 清空已加载状态与标记：所有色条与端口数据短暂消失为骨架态，随后重新点亮
       queriedSuidsRef.current.clear();
+      inflightSuidsRef.current.clear();
+      setStatuses({});
+
+      const minVisualClearDelay = new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 240);
+      });
 
       for (let i = 0; i < targets.length; i += LAZY_BATCH_MAX) {
         const chunk = targets.slice(i, i + LAZY_BATCH_MAX);
         chunk.forEach((s) => queriedSuidsRef.current.add(s));
-        const fresh = await fetchLazyPileStatuses(chunk, {
-          force: true,
-          trigger: 'manual',
-        });
+        const [fresh] = await Promise.all([
+          fetchLazyPileStatuses(chunk, {
+            force: true,
+            trigger: 'manual',
+          }),
+          i === 0 ? minVisualClearDelay : Promise.resolve(),
+        ]);
         setStatuses((prev) => ({ ...prev, ...fresh }));
       }
     } catch {
@@ -313,7 +406,7 @@ export const App: React.FC = () => {
         {activePage === 'map' ? (
           <MapPagePlaceholder onBackHome={() => setActivePage('home')} />
         ) : (
-          <main className="max-w-[640px] mx-auto px-4 pb-24 bg-white">
+          <main className="max-w-[640px] mx-auto px-4 pb-[30dvh] bg-white">
             {/* 正文顶部：左侧搜索框 + 右侧纵向三态图例（可用 / 将满 / 占用） */}
             <div className="py-2.5 flex items-center justify-between gap-3 bg-white">
               <div className="flex-1 min-w-0">
@@ -410,7 +503,7 @@ export const App: React.FC = () => {
                     <PileRow
                       pile={pile}
                       status={statuses[pile.suid]}
-                      expanded={expandedSuids.has(pile.suid)}
+                      expanded={expandedSuid === pile.suid}
                       onToggleExpand={handleToggleExpand}
                       onObserveChange={handleObserveChange}
                       onRequireAuthForPin={() => setMenuExpanded(true)}
@@ -431,7 +524,7 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* 左下角：南湖/文昌切换图标按钮（80% 透明度） & 右下角：仅刷新数据按钮（80% 透明度） */}
+      {/* 左下角：南湖/文昌切换图标按钮 & 右下角：刷新按钮（均保持 80% 半透明，点击松手自动恢复半透明） */}
       {activePage === 'home' && !menuExpanded && (
         <>
           <button
@@ -439,8 +532,8 @@ export const App: React.FC = () => {
             onClick={handleSwitchCampus}
             aria-label={campus === 'nh' ? '切换至文昌校区' : '切换至南湖校区'}
             title={campus === 'nh' ? '当前南湖校区，点击切换至文昌校区' : '当前文昌校区，点击切换至南湖校区'}
-            style={FLOATING_BTN_STYLE}
-            className="fixed left-4 z-30 w-9 h-9 rounded-[10px] bg-[#161617]/80 hover:bg-[#161617] active:bg-[#161617] text-white/80 hover:text-white active:text-white flex items-center justify-center shadow-sm active:scale-95 transition-all select-none"
+            style={FLOATING_BTN_POS_STYLE}
+            className="floating-glass-btn fixed left-4 z-30 w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm select-none focus:outline-none"
           >
             <svg
               width="16"
@@ -464,12 +557,12 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => void handleManualRefresh()}
-            disabled={isRefreshing || isInitialLoading}
+            onClick={(e) => void handleManualRefresh(e)}
+            aria-busy={isRefreshing}
             aria-label="刷新充电桩实时状态"
             title="刷新实时充电状态"
-            style={FLOATING_BTN_STYLE}
-            className="fixed right-4 z-30 w-9 h-9 rounded-[10px] bg-[#161617]/80 hover:bg-[#161617] active:bg-[#161617] text-white/80 hover:text-white active:text-white flex items-center justify-center shadow-sm active:scale-95 transition-all disabled:cursor-default select-none"
+            style={FLOATING_BTN_POS_STYLE}
+            className="floating-glass-btn fixed right-4 z-30 w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm select-none focus:outline-none"
           >
             <svg
               width="16"

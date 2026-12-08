@@ -12,7 +12,7 @@ const CAMPUS_CENTERS: Record<CampusCode, { lat: number; lng: number }> = {
   wc: { lat: 34.2206, lng: 117.1945 },
 };
 
-export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+export function haversineMetersExact(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371000;
   const dLat = toRad(lat2 - lat1);
@@ -20,7 +20,25 @@ export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: 
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  return Math.round(haversineMetersExact(lat1, lng1, lat2, lng2));
+}
+
+/**
+ * 提取同一物理站点/组团的聚合键（例如“兰3北（西/中西/中东/东）”同属“nh:兰3北”），
+ * 用于按组团中心排序以避免同组充电桩之间穿插其他组充电桩。
+ */
+export function derivePileGroupKey(record: Pick<ChargingPileRecord, 'campus_code' | 'display_name'>): string {
+  let base = record.display_name.replace(/（[^）]+）$/, '').trim();
+  if (base.startsWith('机电学院')) {
+    base = '机电学院';
+  } else if (base.startsWith('学15')) {
+    base = '学15';
+  }
+  return `${record.campus_code}:${base}`;
 }
 
 export function detectNearestCampus(lat: number, lng: number): CampusCode {
@@ -220,27 +238,85 @@ export class PileRepository {
       Number.isFinite(userLat) &&
       Number.isFinite(userLng);
 
-    const items: ChargingPileListItem[] = records.map((r) => ({
-      suid: r.suid,
-      deviceId: r.device_id,
-      campusCode: r.campus_code,
-      campusName: r.campus_name,
-      regionName: r.region_name,
-      name: r.display_name,
-      backendName: r.backend_name,
-      portCount: r.port_count,
-      longitude: r.longitude,
-      latitude: r.latitude,
-      mapX: r.map_x,
-      mapY: r.map_y,
-      distanceMeters: hasGeo ? haversineMeters(userLat!, userLng!, r.latitude, r.longitude) : null,
-    }));
-
-    if (hasGeo) {
-      items.sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0));
+    if (!hasGeo) {
+      return records.map((r) => ({
+        suid: r.suid,
+        deviceId: r.device_id,
+        campusCode: r.campus_code,
+        campusName: r.campus_name,
+        regionName: r.region_name,
+        name: r.display_name,
+        backendName: r.backend_name,
+        portCount: r.port_count,
+        longitude: r.longitude,
+        latitude: r.latitude,
+        mapX: r.map_x,
+        mapY: r.map_y,
+        distanceMeters: null,
+      }));
     }
 
-    return items;
+    // 计算每一组充电桩的几何中心及该组中心到用户的距离
+    const groupAccum = new Map<string, { sumLat: number; sumLng: number; count: number }>();
+    for (const r of records) {
+      const gk = derivePileGroupKey(r);
+      const acc = groupAccum.get(gk);
+      if (acc) {
+        acc.sumLat += r.latitude;
+        acc.sumLng += r.longitude;
+        acc.count += 1;
+      } else {
+        groupAccum.set(gk, { sumLat: r.latitude, sumLng: r.longitude, count: 1 });
+      }
+    }
+
+    const groupCenterDistanceMap = new Map<string, number>();
+    for (const [gk, acc] of groupAccum.entries()) {
+      const centerLat = acc.sumLat / acc.count;
+      const centerLng = acc.sumLng / acc.count;
+      groupCenterDistanceMap.set(gk, haversineMetersExact(userLat!, userLng!, centerLat, centerLng));
+    }
+
+    const enriched = records.map((r) => {
+      const groupKey = derivePileGroupKey(r);
+      const exactDist = haversineMetersExact(userLat!, userLng!, r.latitude, r.longitude);
+      const item: ChargingPileListItem = {
+        suid: r.suid,
+        deviceId: r.device_id,
+        campusCode: r.campus_code,
+        campusName: r.campus_name,
+        regionName: r.region_name,
+        name: r.display_name,
+        backendName: r.backend_name,
+        portCount: r.port_count,
+        longitude: r.longitude,
+        latitude: r.latitude,
+        mapX: r.map_x,
+        mapY: r.map_y,
+        distanceMeters: Math.round(exactDist),
+      };
+      return {
+        item,
+        groupKey,
+        groupCenterDist: groupCenterDistanceMap.get(groupKey) ?? exactDist,
+        exactDist,
+        pinyinKey: r.pinyin_sort_key,
+      };
+    });
+
+    // 组间按组中心距离排序（保证同组桩连续不穿插），组内按单桩实际距离从近到远排序
+    enriched.sort((a, b) => {
+      if (a.groupKey !== b.groupKey) {
+        const diff = a.groupCenterDist - b.groupCenterDist;
+        if (diff !== 0) return diff;
+        return a.groupKey.localeCompare(b.groupKey);
+      }
+      const singleDiff = a.exactDist - b.exactDist;
+      if (singleDiff !== 0) return singleDiff;
+      return a.pinyinKey.localeCompare(b.pinyinKey);
+    });
+
+    return enriched.map((e) => e.item);
   }
 
   async close(): Promise<void> {
