@@ -1,0 +1,64 @@
+CREATE TABLE IF NOT EXISTS charging_piles (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  suid VARCHAR(32) NOT NULL,
+  device_id INT UNSIGNED NOT NULL,
+  uid VARCHAR(32) DEFAULT NULL,
+  campus_code ENUM('nh', 'wc') NOT NULL,
+  campus_name VARCHAR(32) NOT NULL,
+  region_name VARCHAR(32) NOT NULL,
+  display_name VARCHAR(64) NOT NULL,
+  backend_name VARCHAR(64) NOT NULL,
+  pinyin_sort_key VARCHAR(128) NOT NULL,
+  node_index INT UNSIGNED NOT NULL DEFAULT 1,
+  station_id INT UNSIGNED DEFAULT NULL,
+  station_device_count INT UNSIGNED NOT NULL DEFAULT 1,
+  port_count INT UNSIGNED NOT NULL DEFAULT 12,
+  longitude DECIMAL(10, 6) NOT NULL,
+  latitude DECIMAL(10, 6) NOT NULL,
+  map_x DECIMAL(8, 1) NOT NULL DEFAULT 0,
+  map_y DECIMAL(8, 1) NOT NULL DEFAULT 0,
+  model_code VARCHAR(32) NOT NULL DEFAULT 'BL12-KGN',
+  org_name VARCHAR(64) NOT NULL DEFAULT '中国矿业大学',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_suid (suid),
+  KEY idx_campus_pinyin (campus_code, is_active, pinyin_sort_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email VARCHAR(191) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  status TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS email_verification_codes (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email VARCHAR(191) NOT NULL,
+  code VARCHAR(12) NOT NULL,
+  ip_address VARCHAR(64) DEFAULT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  used_at TIMESTAMP NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_email_created (email, created_at),
+  KEY idx_ip_created (ip_address, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_pinned_piles (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  pile_suid VARCHAR(32) NOT NULL,
+  pin_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_pile (user_id, pile_suid),
+  KEY idx_user_order (user_id, pin_order),
+  CONSTRAINT fk_pin_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
