@@ -65,6 +65,7 @@ export class PileRepository {
         user: config.db.user,
         password: config.db.password,
         connectTimeout: 4000,
+        allowPublicKeyRetrieval: true,
       });
       await bootstrapConn.query(
         `CREATE DATABASE IF NOT EXISTS \`${config.db.database}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
@@ -81,6 +82,7 @@ export class PileRepository {
         connectionLimit: 10,
         queueLimit: 0,
         multipleStatements: true,
+        allowPublicKeyRetrieval: true,
       });
 
       const ddl = this.readSchemaSql();
