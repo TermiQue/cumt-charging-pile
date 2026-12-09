@@ -1634,7 +1634,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
           </div>
         </aside>
       ) : (
-        /* 移动端：下方向上滑出的充电桩组信息面板（66px 大上边缘热区 + 展开详情缩图至 12%） */
+        /* 移动端：下方向上滑出的充电桩组信息面板（直角平铺无圆角 + 66px 大上边缘热区 + 展开详情缩图至 12%） */
         <div
           aria-hidden={!panelOpen}
           style={{
@@ -1648,9 +1648,9 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
               ? 'none'
               : 'height 300ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease',
           }}
-          className={`absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-2xl flex flex-col ${
+          className={`absolute inset-x-0 bottom-0 z-20 bg-white rounded-none flex flex-col ${
             panelOpen
-              ? 'pointer-events-auto border-t border-black/[0.07] shadow-[0_-6px_24px_rgba(0,0,0,0.08)]'
+              ? 'pointer-events-auto border-t border-black/[0.08] shadow-[0_-6px_24px_rgba(0,0,0,0.08)]'
               : 'pointer-events-none overflow-hidden border-t-0'
           }`}
         >
@@ -1661,7 +1661,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
             onPointerUp={(e) => finishSheetEdgePointer(e, false)}
             onPointerCancel={(e) => finishSheetEdgePointer(e, true)}
             style={{ touchAction: 'none' }}
-            className="relative z-10 shrink-0 pt-3.5 pb-3 px-4 cursor-ns-resize select-none bg-white rounded-t-2xl"
+            className="relative z-10 shrink-0 pt-3.5 pb-3 px-4 cursor-ns-resize select-none bg-white rounded-none"
           >
             {panelOpen && (
               <>

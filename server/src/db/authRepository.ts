@@ -3,6 +3,7 @@ import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { config } from '../config';
 import { database } from './database';
 import { AppHttpError } from './errors';
+import { statsRepository } from './statsRepository';
 
 export type StartPageMode = 'home' | 'map';
 export type CodePurpose = 'register' | 'reset';
@@ -373,6 +374,7 @@ class AuthRepository {
         defaultPage: 'home',
       };
       this.memUsers.push(user);
+      await statsRepository.recordNewUserRegistration();
       this.clearVerifyFailures(email);
       return { id: user.id, email: user.email, defaultPage: 'home' };
     }
@@ -416,6 +418,7 @@ class AuthRepository {
         "INSERT INTO users (email, password_hash, status, default_page) VALUES (?, ?, 1, 'home')",
         [email, passwordHash]
       );
+      await statsRepository.recordNewUserRegistration(conn);
 
       return { id: Number(insUser.insertId), email, defaultPage: 'home' };
     });

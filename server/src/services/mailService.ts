@@ -72,7 +72,7 @@ class MailService {
       ${code}
     </div>
     <p style="margin:0 0 8px;font-size:12.5px;line-height:1.6;color:#8e8e93;">验证码有效期为 ${expireMin} 分钟，仅限单次验证使用。</p>
-    <p style="margin:0;font-size:12px;line-height:1.6;color:#aeaeb2;">如非本人操作，请直接忽略本邮件。</p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#aeaeb2;">如非本人操作，请直接忽略本邮件。访问地址：https://cdz.termique.top</p>
   </div>
 </body>
 </html>`.trim();

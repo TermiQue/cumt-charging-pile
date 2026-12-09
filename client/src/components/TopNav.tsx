@@ -18,7 +18,8 @@ import {
 } from '../types';
 
 interface TopNavProps {
-  activePage: 'home' | 'map';
+  activePage: 'home' | 'map' | 'help';
+  lastMainPage: 'home' | 'map';
   menuExpanded: boolean;
   authToken: string | null;
   currentUser: AuthUser | null;
@@ -29,6 +30,7 @@ interface TopNavProps {
   searchHistory: CampusSearchHistory;
   pinBusy: boolean;
   onToggleMenu: () => void;
+  onToggleHelpPage: () => void;
   onToggleMapPage: () => void;
   onGoHome: () => void;
   onAuthSuccess: (session: AuthSessionResponse) => void;
@@ -43,6 +45,7 @@ interface TopNavProps {
 
 export const TopNav: React.FC<TopNavProps> = ({
   activePage,
+  lastMainPage,
   menuExpanded,
   authToken,
   currentUser,
@@ -53,6 +56,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   searchHistory,
   pinBusy,
   onToggleMenu,
+  onToggleHelpPage,
   onToggleMapPage,
   onGoHome,
   onAuthSuccess,
@@ -413,6 +417,8 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   const hasAnySearchHistory = searchHistory.nh.length > 0 || searchHistory.wc.length > 0;
   const showMenuHistoryBlock = hasAnySearchHistory || clearedFlash;
+  const showListModeSwitch =
+    activePage === 'map' || (activePage === 'help' && lastMainPage === 'map');
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 overflow-hidden select-none" style={bgStyle}>
@@ -429,17 +435,47 @@ export const TopNav: React.FC<TopNavProps> = ({
         </button>
 
         <div className="flex items-center gap-1 lg:gap-2">
+          {/* 帮助按钮：位于列表/地图切换按钮左侧 */}
+          <button
+            type="button"
+            aria-label={activePage === 'help' ? '关闭帮助' : '使用帮助'}
+            aria-pressed={activePage === 'help'}
+            title={activePage === 'help' ? '返回主视图' : '使用帮助与网站信息'}
+            onClick={onToggleHelpPage}
+            className={`h-9 px-2 lg:px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all duration-200 ${
+              activePage === 'help'
+                ? 'text-white lg:bg-white/[0.12]'
+                : 'text-white/80 hover:text-white lg:hover:bg-white/[0.08] active:text-white'
+            } ${menuExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100 delay-150'}`}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.35 9.1a2.65 2.65 0 0 1 5.15.9c0 1.75-2.5 2.35-2.5 3.7" />
+              <circle cx="12" cy="17.1" r="0.95" fill="currentColor" stroke="none" />
+            </svg>
+            <span className="hidden lg:inline text-[13px] font-normal">帮助</span>
+          </button>
+
           {/* 列表模式展示地图图标，进入地图界面后切换为列表模式图标（桌面端同时展示精简文字标签） */}
           <button
             type="button"
-            aria-label={activePage === 'map' ? '列表界面' : '地图界面'}
-            title={activePage === 'map' ? '切换至列表模式' : '切换至地图模式'}
+            aria-label={showListModeSwitch ? '列表界面' : '地图界面'}
+            title={showListModeSwitch ? '切换至列表模式' : '切换至地图模式'}
             onClick={onToggleMapPage}
             className={`h-9 px-2 lg:px-2.5 rounded-lg flex items-center justify-center gap-1.5 text-white/80 hover:text-white lg:hover:bg-white/[0.08] active:text-white transition-all duration-200 ${
               menuExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100 delay-150'
             }`}
           >
-            {activePage === 'map' ? (
+            {showListModeSwitch ? (
               <>
                 <svg
                   width="18"

@@ -11,6 +11,7 @@ import {
   fetchPileCatalog,
   fetchPileNodes,
   getStoredDefaultStartPage,
+  reportSiteVisit,
   requestUserLocationOnce,
   subscribeUserLocation,
   UserCoordinates,
@@ -38,11 +39,20 @@ const LazyDesktopDetailPane = React.lazy(() =>
   }))
 );
 
+const LazyHelpPage = React.lazy(() =>
+  import('./components/HelpPage').then((m) => ({
+    default: m.HelpPage,
+  }))
+);
+
 const INITIAL_RENDER_SLICE = 16;
 const RENDER_STEP = 16;
 const LAZY_BATCH_MAX = 14;
 const HEARTBEAT_INTERVAL_MS = 20000;
 const TOP_NAV_HEIGHT_PX = 48;
+const VISIT_SESSION_GAP_MS = 30 * 60 * 1000;
+
+let lastVisitReportedAt = 0;
 
 type SortMode = 'distance' | 'alphabetical' | 'frequency';
 
@@ -59,7 +69,10 @@ export const App: React.FC = () => {
   const isDesktopRef = useRef<boolean>(isDesktop);
   isDesktopRef.current = isDesktop;
 
-  const [activePage, setActivePage] = useState<'home' | 'map'>(() =>
+  const [activePage, setActivePage] = useState<'home' | 'map' | 'help'>(() =>
+    getStoredDefaultStartPage()
+  );
+  const [lastMainPage, setLastMainPage] = useState<'home' | 'map'>(() =>
     getStoredDefaultStartPage()
   );
   const [menuExpanded, setMenuExpanded] = useState(false);
@@ -122,6 +135,26 @@ export const App: React.FC = () => {
       }
     }, 900);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  // 静默上报单次访问人次（防 StrictMode 双次挂载重复计数；后台挂起超过 30 分钟重新唤醒记为新一次访问）
+  useEffect(() => {
+    const maybeReportVisit = () => {
+      const now = Date.now();
+      if (now - lastVisitReportedAt >= VISIT_SESSION_GAP_MS) {
+        lastVisitReportedAt = now;
+        void reportSiteVisit();
+      }
+    };
+    maybeReportVisit();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        maybeReportVisit();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
   // 拉取超轻量全校目录（供跨校区置顶名称解析）
@@ -265,6 +298,7 @@ export const App: React.FC = () => {
   const handleSyncInitialPage = useCallback((prefPage: StartPageMode) => {
     if (!hasManualNavChoiceRef.current) {
       setActivePage(prefPage);
+      setLastMainPage(prefPage);
     }
   }, []);
 
@@ -589,22 +623,61 @@ export const App: React.FC = () => {
     return filteredPiles.slice(0, effectiveRenderLimit);
   }, [filteredPiles, normalizedQuery, effectiveRenderLimit]);
 
+  // 列表触底渐进加载：覆盖从地图/帮助页切回列表后的重挂载生命周期，并结合滚动检测兜底彻底避免卡在“继续下滑加载更多”
   useEffect(() => {
-    if (normalizedQuery) return;
-    const sentinel = bottomSentinelRef.current;
-    if (!sentinel || effectiveRenderLimit >= filteredPiles.length) return;
+    if (
+      activePage !== 'home' ||
+      isInitialLoading ||
+      normalizedQuery ||
+      effectiveRenderLimit >= filteredPiles.length
+    ) {
+      return;
+    }
 
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setRenderedCount((prev) => Math.min(filteredPiles.length, prev + RENDER_STEP));
-        }
-      },
-      { rootMargin: '360px 0px' }
-    );
-    obs.observe(sentinel);
-    return () => obs.disconnect();
-  }, [normalizedQuery, effectiveRenderLimit, filteredPiles.length]);
+    const advanceSlice = () => {
+      setRenderedCount((prev) => Math.min(filteredPiles.length, prev + RENDER_STEP));
+    };
+
+    const checkViewportReach = () => {
+      const node = bottomSentinelRef.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 420) {
+        advanceSlice();
+      }
+    };
+
+    const sentinel = bottomSentinelRef.current;
+    let obs: IntersectionObserver | null = null;
+    if (sentinel && typeof IntersectionObserver !== 'undefined') {
+      obs = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            advanceSlice();
+          }
+        },
+        { rootMargin: '420px 0px' }
+      );
+      obs.observe(sentinel);
+    }
+
+    const rafId = window.requestAnimationFrame(checkViewportReach);
+    window.addEventListener('scroll', checkViewportReach, { passive: true });
+    window.addEventListener('resize', checkViewportReach, { passive: true });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', checkViewportReach);
+      window.removeEventListener('resize', checkViewportReach);
+      obs?.disconnect();
+    };
+  }, [
+    activePage,
+    isInitialLoading,
+    normalizedQuery,
+    effectiveRenderLimit,
+    filteredPiles.length,
+  ]);
 
   // 地图模式下若设备可提供位置信息，实时监听并更新用户当前位置（切后台或离开地图模式立即释放监听）
   useEffect(() => {
@@ -922,6 +995,7 @@ export const App: React.FC = () => {
     <div className="min-h-dvh bg-white text-[#161617]">
       <TopNav
         activePage={activePage}
+        lastMainPage={lastMainPage}
         menuExpanded={menuExpanded}
         authToken={authToken}
         currentUser={currentUser}
@@ -932,16 +1006,32 @@ export const App: React.FC = () => {
         searchHistory={searchHistory}
         pinBusy={pinBusy}
         onToggleMenu={() => setMenuExpanded((v) => !v)}
+        onToggleHelpPage={() => {
+          hasManualNavChoiceRef.current = true;
+          setMenuExpanded(false);
+          flushDeferredPinOrderNow();
+          setActivePage((prev) => {
+            if (prev === 'help') return lastMainPage;
+            setLastMainPage(prev);
+            return 'help';
+          });
+        }}
         onToggleMapPage={() => {
           hasManualNavChoiceRef.current = true;
           setMenuExpanded(false);
           flushDeferredPinOrderNow();
-          setActivePage((p) => (p === 'map' ? 'home' : 'map'));
+          setActivePage((prev) => {
+            const base = prev === 'help' ? lastMainPage : prev;
+            const next = base === 'map' ? 'home' : 'map';
+            setLastMainPage(next);
+            return next;
+          });
         }}
         onGoHome={() => {
           hasManualNavChoiceRef.current = true;
           setMenuExpanded(false);
           flushDeferredPinOrderNow();
+          setLastMainPage('home');
           setActivePage('home');
         }}
         onAuthSuccess={(session) => {
@@ -964,7 +1054,17 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {activePage === 'map' ? (
+        {activePage === 'help' ? (
+          <Suspense
+            fallback={
+              <div className="w-full max-w-[640px] lg:max-w-[880px] mx-auto px-4 lg:px-8 pt-8 flex-1 bg-white animate-pulse">
+                <div className="h-7 w-48 bg-black/[0.06] rounded" />
+              </div>
+            }
+          >
+            <LazyHelpPage onBack={() => setActivePage(lastMainPage)} />
+          </Suspense>
+        ) : activePage === 'map' ? (
           <Suspense
             fallback={
               <div className="fixed top-12 inset-x-0 bottom-0 bg-[#F3F5F3] animate-pulse" />
@@ -1322,11 +1422,18 @@ export const App: React.FC = () => {
                     ))}
 
                     {!normalizedQuery && effectiveRenderLimit < filteredPiles.length && (
-                      <div
-                        ref={bottomSentinelRef}
-                        className="py-6 text-center text-xs text-[#8E8E93] bg-white"
-                      >
-                        继续下滑加载更多（{effectiveRenderLimit}/{filteredPiles.length}）
+                      <div ref={bottomSentinelRef} className="py-5 text-center bg-white">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRenderedCount((prev) =>
+                              Math.min(filteredPiles.length, prev + RENDER_STEP)
+                            )
+                          }
+                          className="px-4 py-1.5 text-xs text-[#8E8E93] hover:text-[#161617] active:text-[#161617] transition-colors focus:outline-none"
+                        >
+                          继续下滑加载更多（{effectiveRenderLimit}/{filteredPiles.length}）
+                        </button>
                       </div>
                     )}
 
@@ -1371,7 +1478,7 @@ export const App: React.FC = () => {
           </main>
         )}
 
-        {activePage === 'home' && (
+        {(activePage === 'home' || activePage === 'help') && (
           <footer
             style={{ paddingBottom: 'max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px))' }}
             className="w-full max-w-[640px] lg:max-w-[1180px] xl:max-w-[1260px] mx-auto px-4 lg:px-8 mt-auto pt-8 bg-white text-center select-none"

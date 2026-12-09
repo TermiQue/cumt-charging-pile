@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-ACME v2 Let's Encrypt `shortlived` Public IP SSL Certificate Client.
-Issues and auto-renews publicly trusted X.509 certificates for bare IPv4/IPv6
-addresses via HTTP-01 challenge, using only Python stdlib + `cryptography`.
+ACME v2 Let's Encrypt Public SSL Certificate Client (DNS Domains & Short-Lived Public IPs).
+Issues and auto-renews publicly trusted X.509 certificates for DNS domain names (90-day standard)
+and bare IPv4/IPv6 addresses (`shortlived` profile) via HTTP-01 challenge, using only Python
+stdlib + `cryptography`.
 """
 
 import argparse
@@ -24,9 +25,11 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+from cryptography.x509.oid import NameOID
 
 LETSENCRYPT_DIRECTORY = "https://acme-v02.api.letsencrypt.org/directory"
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+DOMAIN_RE = re.compile(r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$")
 
 
 def log(level: str, msg: str) -> None:
@@ -55,6 +58,7 @@ def write_atomic(path: str, content: bytes, mode: int) -> None:
 
 
 def load_or_create_account_key(key_path: str) -> ec.EllipticCurvePrivateKey:
+    os.makedirs(os.path.dirname(key_path), mode=0o755, exist_ok=True)
     if os.path.exists(key_path):
         with open(key_path, "rb") as f:
             key = serialization.load_pem_private_key(f.read(), password=None)
@@ -73,7 +77,13 @@ def load_or_create_account_key(key_path: str) -> ec.EllipticCurvePrivateKey:
     return key
 
 
-def should_renew(cert_path: str, ip_str: str, min_hours: float, force: bool) -> bool:
+def should_renew(
+    cert_path: str,
+    target_type: str,
+    target_value: str,
+    min_hours: float,
+    force: bool,
+) -> bool:
     if force:
         log("INFO", "Force issuance requested (--force)")
         return True
@@ -88,18 +98,24 @@ def should_renew(cert_path: str, ip_str: str, min_hours: float, force: bool) -> 
             log("INFO", "Existing certificate is self-signed; replacing with ACME public certificate")
             return True
 
-        target_ip = ipaddress.ip_address(ip_str)
         san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        san_ips = san.get_values_for_type(x509.IPAddress)
-        if target_ip not in san_ips:
-            log("WARN", f"Existing certificate SAN {san_ips} does not contain {target_ip}; re-issuing")
-            return True
+        if target_type == "ip":
+            target_ip = ipaddress.ip_address(target_value)
+            san_ips = san.get_values_for_type(x509.IPAddress)
+            if target_ip not in san_ips:
+                log("WARN", f"Existing certificate SAN {san_ips} does not contain {target_ip}; re-issuing")
+                return True
+        else:
+            san_dns = [d.lower() for d in san.get_values_for_type(x509.DNSName)]
+            if target_value.lower() not in san_dns:
+                log("WARN", f"Existing certificate SAN {san_dns} does not contain {target_value}; re-issuing")
+                return True
 
         now = datetime.datetime.now(datetime.timezone.utc)
         remaining_hours = (cert.not_valid_after_utc - now).total_seconds() / 3600.0
         log(
             "INFO",
-            f"Existing certificate valid until {cert.not_valid_after_utc.isoformat()} "
+            f"Existing certificate for {target_value} valid until {cert.not_valid_after_utc.isoformat()} "
             f"({remaining_hours:.1f}h remaining, threshold={min_hours:.1f}h)",
         )
         return remaining_hours <= min_hours
@@ -181,7 +197,7 @@ class AcmeClient:
                 headers={
                     "Content-Type": "application/jose+json",
                     "Accept": accept,
-                    "User-Agent": "lameichezhu-acme-ip-client/1.0",
+                    "User-Agent": "lameichezhu-acme-client/2.0",
                 },
             )
             try:
@@ -211,32 +227,37 @@ class AcmeClient:
         log("INFO", f"ACME account active: {self.account_url}")
 
 
-def build_ip_csr(ip_str: str) -> Tuple[ec.EllipticCurvePrivateKey, bytes]:
-    target_ip = ipaddress.ip_address(ip_str)
+def build_csr(target_type: str, target_value: str) -> Tuple[ec.EllipticCurvePrivateKey, bytes]:
     leaf_key = ec.generate_private_key(ec.SECP256R1())
-    # Let's Encrypt shortlived IP profile requires empty Subject DN (no IP in CN)
-    # and IP identifier inside SubjectAlternativeName.
+    if target_type == "ip":
+        target_ip = ipaddress.ip_address(target_value)
+        subject = x509.Name([])
+        san_entries = [x509.IPAddress(target_ip)]
+        san_critical = True
+    else:
+        subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, target_value)])
+        san_entries = [x509.DNSName(target_value)]
+        san_critical = False
+
     csr = (
         x509.CertificateSigningRequestBuilder()
-        .subject_name(x509.Name([]))
-        .add_extension(
-            x509.SubjectAlternativeName([x509.IPAddress(target_ip)]),
-            critical=True,
-        )
+        .subject_name(subject)
+        .add_extension(x509.SubjectAlternativeName(san_entries), critical=san_critical)
         .sign(leaf_key, hashes.SHA256())
     )
     return leaf_key, csr.public_bytes(serialization.Encoding.DER)
 
 
-def issue_ip_certificate(
-    ip_str: str,
+def issue_certificate(
+    target_type: str,
+    target_value: str,
     webroot: str,
     cert_dir: str,
+    account_key_path: str,
     directory_url: str,
     profile: str,
 ) -> None:
     os.makedirs(cert_dir, mode=0o755, exist_ok=True)
-    account_key_path = os.path.join(cert_dir, "account.key")
     privkey_path = os.path.join(cert_dir, "privkey.pem")
     fullchain_path = os.path.join(cert_dir, "fullchain.pem")
 
@@ -250,12 +271,12 @@ def issue_ip_certificate(
     client.register_account()
 
     order_payload: Dict[str, Any] = {
-        "identifiers": [{"type": "ip", "value": ip_str}],
+        "identifiers": [{"type": target_type, "value": target_value}],
     }
     if profile:
         order_payload["profile"] = profile
 
-    log("INFO", f"Creating ACME order for IP {ip_str} (profile={profile})")
+    log("INFO", f"Creating ACME order for {target_type}={target_value} (profile={profile or 'default'})")
     order_raw, order_headers = client.post(client.directory["newOrder"], payload=order_payload)
     order_url = order_headers.get("Location")
     order = json.loads(order_raw.decode("utf-8"))
@@ -274,7 +295,7 @@ def issue_ip_certificate(
 
         http_challenges = [c for c in authz.get("challenges", []) if c.get("type") == "http-01"]
         if not http_challenges:
-            raise RuntimeError(f"No http-01 challenge offered for IP {ip_str}: {authz}")
+            raise RuntimeError(f"No http-01 challenge offered for {target_value}: {authz}")
 
         challenge = http_challenges[0]
         token = challenge["token"]
@@ -294,7 +315,7 @@ def issue_ip_certificate(
                 poll_authz = json.loads(poll_raw.decode("utf-8"))
                 status = poll_authz.get("status")
                 if status == "valid":
-                    log("INFO", f"HTTP-01 validation succeeded for IP {ip_str}")
+                    log("INFO", f"HTTP-01 validation succeeded for {target_value}")
                     break
                 if status in ("invalid", "deactivated", "expired", "revoked"):
                     raise RuntimeError(f"HTTP-01 authorization failed ({status}): {json.dumps(poll_authz)}")
@@ -304,8 +325,8 @@ def issue_ip_certificate(
             if os.path.exists(token_path):
                 os.unlink(token_path)
 
-    leaf_key, csr_der = build_ip_csr(ip_str)
-    log("INFO", "Finalizing ACME order with IP SAN CSR")
+    leaf_key, csr_der = build_csr(target_type, target_value)
+    log("INFO", f"Finalizing ACME order with {target_type.upper()} SAN CSR")
     fin_raw, _ = client.post(order["finalize"], payload={"csr": b64url(csr_der)})
     fin_order = json.loads(fin_raw.decode("utf-8"))
 
@@ -338,37 +359,55 @@ def issue_ip_certificate(
 
     log(
         "INFO",
-        f"Issued public IP SSL certificate! Issuer={parsed_cert.issuer.rfc4514_string()} | "
+        f"Issued SSL certificate for {target_value}! Issuer={parsed_cert.issuer.rfc4514_string()} | "
         f"Valid: {parsed_cert.not_valid_before_utc.isoformat()} -> {parsed_cert.not_valid_after_utc.isoformat()}",
     )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Issue/renew Let's Encrypt shortlived IP SSL certificate")
-    parser.add_argument("--ip", required=True, help="Target public IPv4/IPv6 address")
+    parser = argparse.ArgumentParser(description="Issue/renew Let's Encrypt domain or IP SSL certificate")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--domain", help="Target DNS domain name (e.g. cdz.termique.top)")
+    group.add_argument("--ip", help="Target public IPv4/IPv6 address")
     parser.add_argument("--webroot", default="/var/www/lameichezhu-tool", help="HTTP-01 webroot path")
     parser.add_argument("--cert-dir", default="/etc/ssl/lameichezhu", help="Output SSL certificate directory")
+    parser.add_argument("--account-key", default="", help="Optional shared ACME account key path")
     parser.add_argument("--directory", default=LETSENCRYPT_DIRECTORY, help="ACME v2 directory URL")
-    parser.add_argument("--profile", default="shortlived", help="ACME certificate profile")
-    parser.add_argument("--min-remaining-hours", type=float, default=72.0, help="Renew when remaining hours <= value")
+    parser.add_argument("--profile", default=None, help="ACME certificate profile (defaults to '' for domain, 'shortlived' for IP)")
+    parser.add_argument("--min-remaining-hours", type=float, default=None, help="Renew when remaining hours <= value")
     parser.add_argument("--force", action="store_true", help="Force issuance regardless of existing cert expiry")
     parser.add_argument("--reload-cmd", default="", help="Shell command to execute after new certificate is written")
     args = parser.parse_args()
 
-    # Validate IP syntax upfront
-    ipaddress.ip_address(args.ip)
+    if args.ip:
+        ipaddress.ip_address(args.ip)
+        target_type = "ip"
+        target_value = args.ip
+        profile = "shortlived" if args.profile is None else args.profile
+        min_hours = 72.0 if args.min_remaining_hours is None else args.min_remaining_hours
+    else:
+        domain = args.domain.strip().lower()
+        if not DOMAIN_RE.match(domain):
+            raise ValueError(f"Invalid domain name: {domain!r}")
+        target_type = "dns"
+        target_value = domain
+        profile = "" if args.profile is None else args.profile
+        min_hours = 720.0 if args.min_remaining_hours is None else args.min_remaining_hours
 
+    account_key_path = args.account_key or os.path.join(args.cert_dir, "account.key")
     fullchain_path = os.path.join(args.cert_dir, "fullchain.pem")
-    if not should_renew(fullchain_path, args.ip, args.min_remaining_hours, args.force):
-        log("INFO", "Certificate does not need renewal yet; exiting cleanly")
+    if not should_renew(fullchain_path, target_type, target_value, min_hours, args.force):
+        log("INFO", f"Certificate for {target_value} does not need renewal yet; exiting cleanly")
         return 0
 
-    issue_ip_certificate(
-        ip_str=args.ip,
+    issue_certificate(
+        target_type=target_type,
+        target_value=target_value,
         webroot=args.webroot,
         cert_dir=args.cert_dir,
+        account_key_path=account_key_path,
         directory_url=args.directory,
-        profile=args.profile,
+        profile=profile,
     )
 
     if args.reload_cmd:

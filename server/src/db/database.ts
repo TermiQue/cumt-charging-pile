@@ -112,7 +112,18 @@ class DatabaseManager {
       await pool.query('ALTER TABLE user_pile_stats DROP INDEX idx_user_score');
     }
 
-    // 7. 清理超过 48 小时的历史过期验证码记录，保持验证码表轻量紧凑
+    // 7. 初始化全站累计使用人次与累计注册用户计数基线（确保已存在的真实注册用户完整计入）
+    await pool.query(
+      "INSERT IGNORE INTO site_statistics (metric_key, metric_value) VALUES ('total_visits', 0)"
+    );
+    await pool.query(
+      `INSERT INTO site_statistics (metric_key, metric_value)
+       SELECT 'cumulative_registered_users', COUNT(*) FROM users
+       ON DUPLICATE KEY UPDATE
+         metric_value = GREATEST(metric_value, VALUES(metric_value))`
+    );
+
+    // 8. 清理超过 48 小时的历史过期验证码记录，保持验证码表轻量紧凑
     await pool.query(
       'DELETE FROM email_verification_codes WHERE created_at < DATE_SUB(NOW(), INTERVAL 48 HOUR)'
     );

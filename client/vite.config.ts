@@ -8,6 +8,13 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (
+            id.includes('node_modules/marked') ||
+            id.includes('node_modules/dompurify') ||
+            id.includes('github-markdown-css')
+          ) {
+            return 'markdown-vendor';
+          }
           if (id.includes('node_modules')) {
             return 'vendor';
           }

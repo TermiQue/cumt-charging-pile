@@ -284,6 +284,25 @@ export function subscribeUserLocation(
   };
 }
 
+export async function fetchHelpMarkdown(): Promise<{
+  markdown: string;
+  updatedAt: number;
+}> {
+  const res = await fetch('/api/help');
+  return parseJsonOrThrow(res, '加载帮助文档失败');
+}
+
+export async function reportSiteVisit(): Promise<void> {
+  try {
+    await fetch('/api/stats/visit', {
+      method: 'POST',
+      keepalive: true,
+    });
+  } catch {
+    // 统计上报失败静默忽略，绝不影响前台正常业务
+  }
+}
+
 export async function fetchPileCatalog(): Promise<PileCatalogBrief[]> {
   const res = await fetch('/api/piles/catalog');
   const data = await parseJsonOrThrow<{ items?: PileCatalogBrief[] }>(res, `HTTP ${res.status}`);

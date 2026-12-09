@@ -20,6 +20,9 @@ interface SecretsFileSchema {
     jwtSecret?: string;
     tokenExpiresDays?: number;
   };
+  admin?: {
+    statsKey?: string;
+  };
 }
 
 function loadSecretsFile(): SecretsFileSchema {
@@ -89,6 +92,10 @@ export const config = {
       codeExpireMinutes: 10,
       maxVerifyFailuresPerWindow: 5,
     },
+  },
+
+  admin: {
+    statsKey: process.env.ADMIN_STATS_KEY || secrets.admin?.statsKey || '',
   },
 
   upstream: {

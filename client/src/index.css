@@ -95,6 +95,57 @@
   transform: scale(0.94);
 }
 
+/* GitHub Flavored Markdown Alerts 样式补全（配合 github-markdown-light.css 呈现原生 GitHub 提示框） */
+.markdown-body .markdown-alert {
+  padding: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  color: inherit;
+  border-left: 0.25em solid #d0d7de;
+}
+.markdown-body .markdown-alert > :first-child {
+  margin-top: 0;
+}
+.markdown-body .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body .markdown-alert .markdown-alert-title {
+  display: flex;
+  font-weight: 600;
+  align-items: center;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+.markdown-body .markdown-alert-note {
+  border-left-color: #0969da;
+}
+.markdown-body .markdown-alert-note .markdown-alert-title {
+  color: #0969da;
+}
+.markdown-body .markdown-alert-tip {
+  border-left-color: #1a7f37;
+}
+.markdown-body .markdown-alert-tip .markdown-alert-title {
+  color: #1a7f37;
+}
+.markdown-body .markdown-alert-important {
+  border-left-color: #8250df;
+}
+.markdown-body .markdown-alert-important .markdown-alert-title {
+  color: #8250df;
+}
+.markdown-body .markdown-alert-warning {
+  border-left-color: #9a6700;
+}
+.markdown-body .markdown-alert-warning .markdown-alert-title {
+  color: #9a6700;
+}
+.markdown-body .markdown-alert-caution {
+  border-left-color: #d1242f;
+}
+.markdown-body .markdown-alert-caution .markdown-alert-title {
+  color: #d1242f;
+}
+
 /* 深色菜单认证输入框适配各平台浏览器密码自动填充（Safari Keychain / Chrome / Android / Edge） */
 .dark-auth-input:-webkit-autofill,
 .dark-auth-input:-webkit-autofill:hover,

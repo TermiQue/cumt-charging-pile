@@ -1,6 +1,6 @@
 # 拉煤车主 Tool
 
-中国矿业大学（南湖校区 51 台 / 文昌校区 56 台）电动自行车充电桩高并发按需实时查询系统，兼顾移动端单手触控与 PC 桌面端平铺双栏体验。
+中国矿业大学（南湖校区 51 台 / 文昌校区 56 台）电动自行车充电桩高并发按需实时查询系统（线上域名：[https://cdz.termique.top](https://cdz.termique.top)），兼顾移动端单手触控与 PC 桌面端平铺双栏体验。
 
 ## 核心架构特性
 
@@ -17,8 +17,8 @@
 ## 目录结构
 
 - `client/`：React 18 + TypeScript + Tailwind CSS 前端工程
-- `server/`：Node.js + TypeScript + MySQL 8 后端服务
-- `deploy/`：Nginx Keep-Alive 反向代理配置与 Let's Encrypt 公信 IP SSL 自动续期服务
+- `server/`：Node.js + TypeScript + MySQL 8 后端服务（帮助文档位于 `server/data/help.md`，替换后热更新生效）
+- `deploy/`：Nginx 域名规范化与 Keep-Alive 反向代理配置，以及 Let's Encrypt 域名/IP 双证书自动续期服务
 - `demo/`：早期原型脚本与设备核验归档
 - `design.md`：产品交互与系统架构设计规范
 
