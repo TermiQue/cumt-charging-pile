@@ -1,7 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { UserCoordinates } from '../api';
 import { useIsDesktop } from '../hooks/useMediaQuery';
 import { CampusCode, ChargingPileItem, PileLiveStatus } from '../types';
-import { clamp, deriveGroupBaseName, solveSmoothBezier } from '../utils/pileUtils';
+import {
+  clamp,
+  deriveGroupBaseName,
+  ProjectedUserMapLocation,
+  projectWgs84ToCampusMap,
+  solveSmoothBezier,
+} from '../utils/pileUtils';
 import {
   CampusVectorLayers,
   GroupStatusSummary,
@@ -41,10 +48,82 @@ interface CameraState {
   ty: number;
 }
 
+interface UserLocationMarkerProps {
+  location: ProjectedUserMapLocation;
+  scale: number;
+}
+
+const UserLocationMarker: React.FC<UserLocationMarkerProps> = React.memo(
+  ({ location, scale }) => {
+    const invScale = 1 / Math.max(0.08, scale);
+    const { x, y, accuracyMapRadius, heading } = location;
+
+    const showAccuracyRing =
+      accuracyMapRadius !== null &&
+      accuracyMapRadius <= 115 &&
+      accuracyMapRadius > 13 * invScale;
+
+    const coneLen = 22 * invScale;
+    const coneHalfWidth = 10.5 * invScale;
+
+    return (
+      <g
+        data-user-location="true"
+        aria-label="我的当前位置"
+        className="pointer-events-none"
+      >
+        {showAccuracyRing && (
+          <circle
+            cx={x}
+            cy={y}
+            r={accuracyMapRadius!}
+            fill="#161617"
+            fillOpacity="0.045"
+            stroke="#161617"
+            strokeOpacity="0.14"
+            strokeWidth={1 * invScale}
+          />
+        )}
+
+        {heading !== null && (
+          <path
+            d={`M ${x} ${y} L ${x - coneHalfWidth} ${y - coneLen} A ${coneLen} ${coneLen} 0 0 1 ${x + coneHalfWidth} ${y - coneLen} Z`}
+            fill="#161617"
+            fillOpacity="0.14"
+            transform={`rotate(${heading.toFixed(1)} ${x} ${y})`}
+          />
+        )}
+
+        <circle cx={x} cy={y} r={7.5 * invScale} fill="#161617" opacity="0.28">
+          <animate
+            attributeName="r"
+            values={`${(7.5 * invScale).toFixed(2)};${(21 * invScale).toFixed(2)}`}
+            dur="2.2s"
+            repeatCount="indefinite"
+          />
+          <animate
+            attributeName="opacity"
+            values="0.32;0"
+            dur="2.2s"
+            repeatCount="indefinite"
+          />
+        </circle>
+
+        <circle cx={x} cy={y} r={8.4 * invScale} fill="#FFFFFF" />
+        <circle cx={x} cy={y} r={6.5 * invScale} fill="#161617" />
+        <circle cx={x} cy={y} r={3.6 * invScale} fill="#FFFFFF" />
+        <circle cx={x} cy={y} r={2.1 * invScale} fill="#161617" />
+      </g>
+    );
+  }
+);
+UserLocationMarker.displayName = 'UserLocationMarker';
+
 interface CampusMapModeProps {
   campus: CampusCode;
   piles: ChargingPileItem[];
   statuses: Record<string, PileLiveStatus>;
+  userCoords: UserCoordinates | null;
   updateTimeText: string;
   isLoggedIn: boolean;
   pinnedSet: Set<string>;
@@ -62,6 +141,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   campus,
   piles,
   statuses,
+  userCoords,
   updateTimeText,
   isLoggedIn,
   pinnedSet,
@@ -1295,6 +1375,20 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     ? groupStatusMeta.get(selectedGroup.key)
     : undefined;
 
+  const projectedUserLocation = useMemo(
+    () =>
+      userCoords
+        ? projectWgs84ToCampusMap(
+            campus,
+            userCoords.longitude,
+            userCoords.latitude,
+            userCoords.accuracy,
+            userCoords.heading
+          )
+        : null,
+    [campus, userCoords]
+  );
+
   return (
     <div
       ref={containerRef}
@@ -1325,6 +1419,12 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
               <i className="w-2 h-2 rounded-full bg-[#AB372F] inline-block" />
               占用
             </span>
+            {projectedUserLocation && (
+              <span className="inline-flex items-center gap-1">
+                <i className="w-2 h-2 rounded-full border-[1.8px] border-[#161617] bg-white inline-block" />
+                我的位置
+              </span>
+            )}
           </span>
         )}
         <span>{updateTimeText}</span>
@@ -1411,6 +1511,12 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
               statuses={statuses}
               selectedGroupKey={selectedGroupKey}
             />
+            {projectedUserLocation && (
+              <UserLocationMarker
+                location={projectedUserLocation}
+                scale={camera.scale}
+              />
+            )}
           </g>
         </svg>
       </div>

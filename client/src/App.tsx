@@ -12,6 +12,7 @@ import {
   fetchPileNodes,
   getStoredDefaultStartPage,
   requestUserLocationOnce,
+  subscribeUserLocation,
   UserCoordinates,
 } from './api';
 import { PileRow } from './components/PileRow';
@@ -74,6 +75,7 @@ export const App: React.FC = () => {
   const [statuses, setStatuses] = useState<Record<string, PileLiveStatus>>({});
   const [expandedSuid, setExpandedSuid] = useState<string | null>(null);
   const [mapExpandedSuid, setMapExpandedSuid] = useState<string | null>(null);
+  const [userCoords, setUserCoords] = useState<UserCoordinates | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -392,6 +394,7 @@ export const App: React.FC = () => {
           coords = await requestUserLocationOnce({
             onLateUpdate: (lateCoords) => {
               coordsRef.current = lateCoords;
+              setUserCoords(lateCoords);
               const desiredCampus: CampusCode | 'auto' = hasManualCampusChoiceRef.current
                 ? campusRef.current
                 : 'auto';
@@ -411,6 +414,7 @@ export const App: React.FC = () => {
           });
           if (coords) {
             coordsRef.current = coords;
+            setUserCoords(coords);
           }
         }
 
@@ -494,6 +498,7 @@ export const App: React.FC = () => {
         return;
       }
       coordsRef.current = freshCoords;
+      setUserCoords(freshCoords);
       const resp = await fetchPileNodes(campusRef.current, freshCoords);
       setPiles(resp.piles);
       setSortBy('distance');
@@ -600,6 +605,45 @@ export const App: React.FC = () => {
     obs.observe(sentinel);
     return () => obs.disconnect();
   }, [normalizedQuery, effectiveRenderLimit, filteredPiles.length]);
+
+  // 地图模式下若设备可提供位置信息，实时监听并更新用户当前位置（切后台或离开地图模式立即释放监听）
+  useEffect(() => {
+    if (activePage !== 'map') return;
+
+    let stopWatch: (() => void) | null = null;
+
+    const syncWatchWithVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        stopWatch?.();
+        stopWatch = null;
+        return;
+      }
+      if (!stopWatch) {
+        stopWatch = subscribeUserLocation((liveCoords) => {
+          coordsRef.current = liveCoords;
+          setUserCoords((prev) => {
+            if (
+              prev &&
+              Math.abs(prev.latitude - liveCoords.latitude) < 1e-6 &&
+              Math.abs(prev.longitude - liveCoords.longitude) < 1e-6 &&
+              prev.accuracy === liveCoords.accuracy &&
+              prev.heading === liveCoords.heading
+            ) {
+              return prev;
+            }
+            return liveCoords;
+          });
+        });
+      }
+    };
+
+    syncWatchWithVisibility();
+    document.addEventListener('visibilitychange', syncWatchWithVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', syncWatchWithVisibility);
+      stopWatch?.();
+    };
+  }, [activePage]);
 
   // 地图模式（或 PC 桌面端右侧展示校区组团概览图时），按批次渐进补齐当前校区状态点颜色
   useEffect(() => {
@@ -783,6 +827,14 @@ export const App: React.FC = () => {
     setIsRefreshing(true);
     setErrorMsg(null);
 
+    // 手动刷新时后台非阻塞同步一次最新设备位置（若权限允许）
+    void requestUserLocationOnce({ fastRenderBudgetMs: 4000 }).then((freshCoords) => {
+      if (freshCoords) {
+        coordsRef.current = freshCoords;
+        setUserCoords(freshCoords);
+      }
+    });
+
     try {
       let targets: string[];
       if (activePage === 'map' || isDesktop) {
@@ -922,6 +974,7 @@ export const App: React.FC = () => {
               campus={campus}
               piles={orderedPiles}
               statuses={statuses}
+              userCoords={userCoords}
               updateTimeText={updateTimeText}
               isLoggedIn={Boolean(currentUser)}
               pinnedSet={pinnedSet}

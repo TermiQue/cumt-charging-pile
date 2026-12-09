@@ -13,6 +13,8 @@ import {
 export interface UserCoordinates {
   latitude: number;
   longitude: number;
+  accuracy?: number | null;
+  heading?: number | null;
 }
 
 const AUTH_TOKEN_STORAGE_KEY = 'lameichezhu_auth_token';
@@ -137,6 +139,14 @@ function acquireBrowserCoordinates(): Promise<UserCoordinates | null> {
     const toCoords = (pos: GeolocationPosition): UserCoordinates => ({
       latitude: pos.coords.latitude,
       longitude: pos.coords.longitude,
+      accuracy:
+        typeof pos.coords.accuracy === 'number' && Number.isFinite(pos.coords.accuracy)
+          ? pos.coords.accuracy
+          : null,
+      heading:
+        typeof pos.coords.heading === 'number' && Number.isFinite(pos.coords.heading)
+          ? pos.coords.heading
+          : null,
     });
 
     navigator.geolocation.getCurrentPosition(
@@ -191,6 +201,87 @@ export function requestUserLocationOnce(options?: {
       }
     });
   });
+}
+
+export function subscribeUserLocation(
+  onUpdate: (coords: UserCoordinates) => void
+): () => void {
+  if (
+    typeof navigator === 'undefined' ||
+    !('geolocation' in navigator) ||
+    (typeof window !== 'undefined' && !window.isSecureContext)
+  ) {
+    return () => {};
+  }
+
+  let watchId: number | null = null;
+  let disposed = false;
+  let degradedToLowAccuracy = false;
+
+  const toCoords = (pos: GeolocationPosition): UserCoordinates => ({
+    latitude: pos.coords.latitude,
+    longitude: pos.coords.longitude,
+    accuracy:
+      typeof pos.coords.accuracy === 'number' && Number.isFinite(pos.coords.accuracy)
+        ? pos.coords.accuracy
+        : null,
+    heading:
+      typeof pos.coords.heading === 'number' && Number.isFinite(pos.coords.heading)
+        ? pos.coords.heading
+        : null,
+  });
+
+  const clearActiveWatch = () => {
+    if (watchId !== null) {
+      try {
+        navigator.geolocation.clearWatch(watchId);
+      } catch {
+        // ignore
+      }
+      watchId = null;
+    }
+  };
+
+  const startWatch = (highAccuracy: boolean) => {
+    if (disposed) return;
+    clearActiveWatch();
+    try {
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          if (!disposed) {
+            onUpdate(toCoords(pos));
+          }
+        },
+        (err) => {
+          if (disposed) return;
+          // 权限被拒绝时静默停止，不弹窗不报错
+          if (err.code === 1) {
+            clearActiveWatch();
+            return;
+          }
+          // 室内或桌面端高精度 GPS 超时时自动降级至 Wi-Fi/基站定位监听
+          if (highAccuracy && !degradedToLowAccuracy) {
+            degradedToLowAccuracy = true;
+            startWatch(false);
+          }
+        },
+        {
+          enableHighAccuracy: highAccuracy,
+          timeout: highAccuracy ? 8000 : 12000,
+          maximumAge: highAccuracy ? 8000 : 45000,
+        }
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  startWatch(true);
+
+  return () => {
+    disposed = true;
+    clearActiveWatch();
+  };
 }
 
 export async function fetchPileCatalog(): Promise<PileCatalogBrief[]> {

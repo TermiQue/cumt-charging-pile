@@ -1,4 +1,4 @@
-import { PortBarState, PortLiveDetail } from '../types';
+import { CampusCode, PortBarState, PortLiveDetail } from '../types';
 
 export const BAR_COLOR_CLASS: Record<PortBarState, string> = {
   available: 'bg-[#428675]',
@@ -71,6 +71,96 @@ export function solveSmoothBezier(t: number): number {
   }
   const inv = 1 - u;
   return 2.16 * u * inv * inv + 3 * u * u * inv + u * u * u;
+}
+
+export interface ProjectedUserMapLocation {
+  x: number;
+  y: number;
+  accuracyMapRadius: number | null;
+  heading: number | null;
+}
+
+const CAMPUS_PROJECTIONS: Record<
+  CampusCode,
+  {
+    ax: number;
+    bx: number;
+    ay: number;
+    by: number;
+    unitsPerMeter: number;
+    validMinX: number;
+    validMaxX: number;
+    validMinY: number;
+    validMaxY: number;
+  }
+> = {
+  nh: {
+    ax: 87224.6696,
+    bx: -10216564.0806,
+    ay: -105485.189,
+    by: 3610052.2821,
+    unitsPerMeter: 0.948,
+    validMinX: -320,
+    validMaxX: 2100,
+    validMinY: -140,
+    validMaxY: 1900,
+  },
+  wc: {
+    ax: 72759.8829,
+    bx: -8526416.0087,
+    ay: -88000.0,
+    by: 3011992.024,
+    unitsPerMeter: 0.791,
+    validMinX: -280,
+    validMaxX: 1480,
+    validMinY: -260,
+    validMaxY: 1340,
+  },
+};
+
+/**
+ * 将浏览器 WGS-84 经纬度精确投影至当前校区矢量地图坐标系；
+ * 若用户不在当前浏览的校区及周边（约 400m 缓冲带内），返回 null 不绘制越界点。
+ */
+export function projectWgs84ToCampusMap(
+  campus: CampusCode,
+  longitude: number,
+  latitude: number,
+  accuracyMeters?: number | null,
+  heading?: number | null
+): ProjectedUserMapLocation | null {
+  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+    return null;
+  }
+  const p = CAMPUS_PROJECTIONS[campus];
+  const x = p.ax * longitude + p.bx;
+  const y = p.ay * latitude + p.by;
+
+  if (x < p.validMinX || x > p.validMaxX || y < p.validMinY || y > p.validMaxY) {
+    return null;
+  }
+
+  const accuracyMapRadius =
+    typeof accuracyMeters === 'number' &&
+    Number.isFinite(accuracyMeters) &&
+    accuracyMeters > 0
+      ? accuracyMeters * p.unitsPerMeter
+      : null;
+
+  const cleanHeading =
+    typeof heading === 'number' &&
+    Number.isFinite(heading) &&
+    heading >= 0 &&
+    heading <= 360
+      ? heading
+      : null;
+
+  return {
+    x,
+    y,
+    accuracyMapRadius,
+    heading: cleanHeading,
+  };
 }
 
 export function mergeCampusHistoryLists(
