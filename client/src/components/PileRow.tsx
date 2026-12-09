@@ -308,9 +308,7 @@ export const PileRow: React.FC<PileRowProps> = ({
           }}
         >
           <div className="overflow-hidden">
-            <div className="pt-2 flex items-center justify-between select-none">
-              <span className="text-[12px] text-[#8E8E93] w-4 text-left leading-none">1</span>
-
+            <div className="pt-2 select-none">
               <div
                 ref={barsTrackRef}
                 style={{ touchAction: 'pan-y' }}
@@ -318,7 +316,7 @@ export const PileRow: React.FC<PileRowProps> = ({
                 onPointerMove={handleTrackPointerMove}
                 onPointerUp={finishTrackPointer}
                 onPointerCancel={finishTrackPointer}
-                className="flex-1 flex items-center justify-between px-2"
+                className="flex items-center justify-between -mx-2"
               >
                 {ports.map((p, idx) => {
                   const portNum = p?.port ?? idx + 1;
@@ -338,7 +336,7 @@ export const PileRow: React.FC<PileRowProps> = ({
                       className="flex-1 py-1.5 flex flex-col items-center justify-center cursor-pointer focus:outline-none"
                     >
                       <span
-                        className={`block w-[4px] sm:w-[4.5px] h-[20px] rounded-full transition-all duration-150 ${barColor} ${
+                        className={`block w-[6px] sm:w-[6.5px] h-[20px] rounded-full transition-all duration-150 ${barColor} ${
                           isSelected ? 'scale-y-125 ring-2 ring-black/15' : 'hover:scale-y-110'
                         }`}
                       />
@@ -346,8 +344,6 @@ export const PileRow: React.FC<PileRowProps> = ({
                   );
                 })}
               </div>
-
-              <span className="text-[12px] text-[#8E8E93] w-5 text-right leading-none">{portCount}</span>
             </div>
           </div>
         </div>
@@ -368,7 +364,7 @@ export const PileRow: React.FC<PileRowProps> = ({
                 detailVisible ? 'translate-y-0' : '-translate-y-1'
               }`}
             >
-              <SplitMiniMap pile={pile} />
+              <SplitMiniMap pile={pile} status={status} />
 
               {/* 四列表格展示：采用均衡列宽消除功率与时长之间的过大间距 */}
               <div className="overflow-x-auto bg-white">

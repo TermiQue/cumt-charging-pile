@@ -1,18 +1,13 @@
 import React from 'react';
 import miniMapData from '../data/campusMiniMap.json';
-import { ChargingPileItem } from '../types';
+import { ChargingPileItem, PileLiveStatus } from '../types';
 
 interface SplitMiniMapProps {
   pile: ChargingPileItem;
+  status: PileLiveStatus | undefined;
 }
 
-function formatOptionalDistance(meters: number | null): string | null {
-  if (meters === null) return null;
-  if (meters < 1000) return `${meters}m`;
-  return `${(meters / 1000).toFixed(1)}km`;
-}
-
-export const SplitMiniMap: React.FC<SplitMiniMapProps> = ({ pile }) => {
+export const SplitMiniMap: React.FC<SplitMiniMapProps> = ({ pile, status }) => {
   const campusGeo = pile.campusCode === 'nh' ? miniMapData.nh : miniMapData.wc;
   const cx = pile.mapX;
   const cy = pile.mapY;
@@ -20,11 +15,13 @@ export const SplitMiniMap: React.FC<SplitMiniMapProps> = ({ pile }) => {
   const spanX = pile.campusCode === 'nh' ? 460 : 470;
   const spanY = pile.campusCode === 'nh' ? 295 : 300;
   const vb = `${(cx - spanX / 2).toFixed(1)} ${(cy - spanY / 2).toFixed(1)} ${spanX} ${spanY}`;
-  const optionalDist = formatOptionalDistance(pile.distanceMeters);
+
+  const totalPorts = status?.portCount || pile.portCount || 12;
+  const hasCounts = Boolean(status?.ports?.length);
 
   return (
     <div className="grid grid-cols-12 border-t border-b border-black/[0.06] bg-white">
-      {/* 左侧分割：局部矢量小地图（较小比例尺，更大视野） */}
+      {/* 左侧分割：局部矢量小地图 */}
       <div className="col-span-7 sm:col-span-8 relative h-[136px] overflow-hidden border-r border-black/[0.06] bg-[#F4F6F4]">
         <svg
           viewBox={vb}
@@ -78,18 +75,25 @@ export const SplitMiniMap: React.FC<SplitMiniMapProps> = ({ pile }) => {
         </svg>
       </div>
 
-      {/* 右侧分割：纯白底，仅显示校区、设备名、suid 及可选的距离 */}
-      <div className="col-span-5 sm:col-span-4 px-3 py-2.5 bg-white flex flex-col justify-between text-xs">
-        <div className="space-y-1">
-          <div className="text-[11px] text-[#8E8E93]">{pile.campusName}校区</div>
-          <div className="text-[13px] font-medium text-[#161617] leading-snug">{pile.name}</div>
+      {/* 右侧分割：纯白底，仅展示【可用 X/12、将满 Y/12】与底部【桩号 suid】 */}
+      <div className="col-span-5 sm:col-span-4 px-3 py-3 bg-white flex flex-col justify-between text-xs">
+        <div className="space-y-2 tabular-nums">
+          <div className="flex items-baseline gap-1.5 text-[13px] leading-snug">
+            <span className="text-[#428675] font-medium">可用</span>
+            <span className="text-[#161617] font-semibold">
+              {hasCounts ? status!.availableCount : '—'}/{totalPorts}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-1.5 text-[13px] leading-snug">
+            <span className="text-[#007AFF] font-medium">将满</span>
+            <span className="text-[#161617] font-semibold">
+              {hasCounts ? status!.almostFullCount : '—'}/{totalPorts}
+            </span>
+          </div>
         </div>
 
-        <div className="space-y-1 pt-1.5 border-t border-black/[0.05]">
+        <div className="pt-1.5 border-t border-black/[0.05]">
           <div className="text-[10.5px] text-[#8E8E93] font-mono break-all leading-tight">{pile.suid}</div>
-          {optionalDist && (
-            <div className="text-[11.5px] font-medium text-[#428675] tabular-nums">{optionalDist}</div>
-          )}
         </div>
       </div>
     </div>

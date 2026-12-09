@@ -39,6 +39,7 @@ export interface ChargingPileListItem {
   latitude: number;
   mapX: number;
   mapY: number;
+  alphaRank: number;
   distanceMeters: number | null;
 }
 

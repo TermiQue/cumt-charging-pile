@@ -239,7 +239,7 @@ export class PileRepository {
       Number.isFinite(userLng);
 
     if (!hasGeo) {
-      return records.map((r) => ({
+      return records.map((r, idx) => ({
         suid: r.suid,
         deviceId: r.device_id,
         campusCode: r.campus_code,
@@ -252,6 +252,7 @@ export class PileRepository {
         latitude: r.latitude,
         mapX: r.map_x,
         mapY: r.map_y,
+        alphaRank: idx,
         distanceMeters: null,
       }));
     }
@@ -277,7 +278,7 @@ export class PileRepository {
       groupCenterDistanceMap.set(gk, haversineMetersExact(userLat!, userLng!, centerLat, centerLng));
     }
 
-    const enriched = records.map((r) => {
+    const enriched = records.map((r, idx) => {
       const groupKey = derivePileGroupKey(r);
       const exactDist = haversineMetersExact(userLat!, userLng!, r.latitude, r.longitude);
       const item: ChargingPileListItem = {
@@ -293,6 +294,7 @@ export class PileRepository {
         latitude: r.latitude,
         mapX: r.map_x,
         mapY: r.map_y,
+        alphaRank: idx,
         distanceMeters: Math.round(exactDist),
       };
       return {

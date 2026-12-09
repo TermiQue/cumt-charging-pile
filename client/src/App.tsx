@@ -11,6 +11,8 @@ const LAZY_BATCH_MAX = 14;
 const HEARTBEAT_INTERVAL_MS = 20000;
 const TOP_NAV_HEIGHT_PX = 48;
 
+type SortMode = 'distance' | 'alphabetical';
+
 const FLOATING_BOTTOM_STYLE: React.CSSProperties = {
   bottom: 'max(20px, env(safe-area-inset-bottom))',
 };
@@ -18,6 +20,14 @@ const FLOATING_BOTTOM_STYLE: React.CSSProperties = {
 const FLOATING_ABOVE_REFRESH_STYLE: React.CSSProperties = {
   bottom: 'calc(max(20px, env(safe-area-inset-bottom)) + 46px)',
 };
+
+function formatUpdateClock(ts: number): string {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
 
 /**
  * 精确求解与 CSS `cubic-bezier(0.32, 0.72, 0, 1)` 完全一致的缓动曲线，
@@ -45,20 +55,26 @@ export const App: React.FC = () => {
   const [menuExpanded, setMenuExpanded] = useState(false);
 
   const [campus, setCampus] = useState<CampusCode>('nh');
+  const [sortBy, setSortBy] = useState<SortMode>('alphabetical');
   const [piles, setPiles] = useState<ChargingPileItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [renderedCount, setRenderedCount] = useState(INITIAL_RENDER_SLICE);
   const [statuses, setStatuses] = useState<Record<string, PileLiveStatus>>({});
   const [expandedSuid, setExpandedSuid] = useState<string | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLocatingSort, setIsLocatingSort] = useState(false);
+  const [sortNotice, setSortNotice] = useState<string | null>(null);
   const [switchSpinToggle, setSwitchSpinToggle] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const coordsRef = useRef<UserCoordinates | null>(null);
   const campusRef = useRef<CampusCode>('nh');
   const hasManualCampusChoiceRef = useRef(false);
+  const manualSortChoiceRef = useRef<SortMode | null>(null);
+  const sortNoticeTimerRef = useRef<number | null>(null);
   const nearSuidsRef = useRef<Set<string>>(new Set());
   const visibleSuidsRef = useRef<Set<string>>(new Set());
   const queriedSuidsRef = useRef<Set<string>>(new Set());
@@ -70,7 +86,33 @@ export const App: React.FC = () => {
   useEffect(() => {
     return () => {
       scrollAnimCleanupRef.current?.();
+      if (sortNoticeTimerRef.current !== null) {
+        window.clearTimeout(sortNoticeTimerRef.current);
+      }
     };
+  }, []);
+
+  const flashSortNotice = useCallback((msg: string) => {
+    if (sortNoticeTimerRef.current !== null) {
+      window.clearTimeout(sortNoticeTimerRef.current);
+    }
+    setSortNotice(msg);
+    sortNoticeTimerRef.current = window.setTimeout(() => {
+      setSortNotice(null);
+      sortNoticeTimerRef.current = null;
+    }, 2200);
+  }, []);
+
+  const recordStatusTimestamp = useCallback((batchResult: Record<string, PileLiveStatus>) => {
+    const entries = Object.values(batchResult);
+    if (entries.length === 0) return;
+    let latest = 0;
+    for (const item of entries) {
+      if (item.updatedAt && item.updatedAt > latest) {
+        latest = item.updatedAt;
+      }
+    }
+    setLastUpdatedAt(latest > 0 ? latest : Date.now());
   }, []);
 
   /**
@@ -154,6 +196,7 @@ export const App: React.FC = () => {
         queriedSuidsRef.current.add(s);
       });
       setStatuses((prev) => ({ ...prev, ...result }));
+      recordStatusTimestamp(result);
     } catch {
       batch.forEach((s) => inflightSuidsRef.current.delete(s));
     }
@@ -163,7 +206,7 @@ export const App: React.FC = () => {
         void flushLazyStatusQueue();
       }, 90);
     }
-  }, []);
+  }, [recordStatusTimestamp]);
 
   const scheduleLazyFlush = useCallback(() => {
     if (lazyTimerRef.current !== null) {
@@ -195,6 +238,7 @@ export const App: React.FC = () => {
     async (opts: { targetCampus: CampusCode | 'auto'; acquireLocation: boolean }) => {
       setIsInitialLoading(true);
       setErrorMsg(null);
+      setLastUpdatedAt(null);
 
       try {
         let coords = coordsRef.current;
@@ -210,6 +254,9 @@ export const App: React.FC = () => {
                   campusRef.current = lateResp.campus;
                   setCampus(lateResp.campus);
                   setPiles(lateResp.piles);
+                  if (manualSortChoiceRef.current !== 'alphabetical') {
+                    setSortBy(lateResp.sortBy);
+                  }
                   setRenderedCount(INITIAL_RENDER_SLICE);
                   scheduleLazyFlush();
                 })
@@ -225,6 +272,11 @@ export const App: React.FC = () => {
         campusRef.current = resp.campus;
         setCampus(resp.campus);
         setPiles(resp.piles);
+        if (manualSortChoiceRef.current === 'alphabetical') {
+          setSortBy('alphabetical');
+        } else {
+          setSortBy(resp.sortBy);
+        }
         setRenderedCount(INITIAL_RENDER_SLICE);
         queriedSuidsRef.current.clear();
         setStatuses({});
@@ -242,16 +294,75 @@ export const App: React.FC = () => {
     void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true });
   }, [loadCampusFlow]);
 
+  // 搜索框下排序切换：按距离 / 按字母
+  const handleSelectSort = async (mode: SortMode) => {
+    if (isLocatingSort) return;
+
+    if (mode === 'alphabetical') {
+      manualSortChoiceRef.current = 'alphabetical';
+      if (sortBy !== 'alphabetical') {
+        setSortBy('alphabetical');
+        setExpandedSuid(null);
+        setRenderedCount(INITIAL_RENDER_SLICE);
+        scheduleLazyFlush();
+      }
+      return;
+    }
+
+    // 切换至“按距离”：若已有坐标直接零延迟切换，若尚无坐标则主动请求定位
+    manualSortChoiceRef.current = 'distance';
+    if (coordsRef.current) {
+      if (sortBy !== 'distance') {
+        setSortBy('distance');
+        setExpandedSuid(null);
+        setRenderedCount(INITIAL_RENDER_SLICE);
+        scheduleLazyFlush();
+      }
+      return;
+    }
+
+    setIsLocatingSort(true);
+    try {
+      const freshCoords = await requestUserLocationOnce({ fastRenderBudgetMs: 6500 });
+      if (!freshCoords) {
+        manualSortChoiceRef.current = null;
+        flashSortNotice('未获取定位权限');
+        return;
+      }
+      coordsRef.current = freshCoords;
+      const resp = await fetchPileNodes(campusRef.current, freshCoords);
+      setPiles(resp.piles);
+      setSortBy('distance');
+      setExpandedSuid(null);
+      setRenderedCount(INITIAL_RENDER_SLICE);
+      scheduleLazyFlush();
+    } catch {
+      flashSortNotice('定位排序请求失败');
+    } finally {
+      setIsLocatingSort(false);
+    }
+  };
+
+  // 根据当前选中的排序模式派生列表顺序（piles 原始顺序为后端组中心距离序或初始字母序，alphaRank 为严格字母序）
+  const orderedPiles = useMemo(() => {
+    if (sortBy === 'alphabetical') {
+      return piles
+        .slice()
+        .sort((a, b) => (a.alphaRank ?? 0) - (b.alphaRank ?? 0));
+    }
+    return piles;
+  }, [piles, sortBy]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredPiles = useMemo(() => {
-    if (!normalizedQuery) return piles;
-    return piles.filter(
+    if (!normalizedQuery) return orderedPiles;
+    return orderedPiles.filter(
       (p) =>
         p.name.toLowerCase().includes(normalizedQuery) ||
         p.regionName.toLowerCase().includes(normalizedQuery) ||
         p.suid.toLowerCase().includes(normalizedQuery)
     );
-  }, [piles, normalizedQuery]);
+  }, [orderedPiles, normalizedQuery]);
 
   const visiblePilesSlice = useMemo(() => {
     if (normalizedQuery) return filteredPiles;
@@ -293,13 +404,14 @@ export const App: React.FC = () => {
           trigger: 'heartbeat',
         });
         setStatuses((prev) => ({ ...prev, ...fresh }));
+        recordStatusTimestamp(fresh);
       } catch {
         // 心跳静默容错，不打断用户浏览
       }
     }, HEARTBEAT_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
-  }, [activePage, menuExpanded, expandedSuid]);
+  }, [activePage, menuExpanded, expandedSuid, recordStatusTimestamp]);
 
   const handleToggleExpand = useCallback(
     (suid: string) => {
@@ -345,7 +457,7 @@ export const App: React.FC = () => {
     void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false });
   };
 
-  // 右下角手动刷新：不改变列表排序与滚动相对位置，先将状态清屏消失再重新加载显现
+  // 右下角手动刷新：不改变列表排序与滚动相对位置，先将状态清屏消失再重新加载显现并更新时间
   const handleManualRefresh = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     if (isRefreshing || isInitialLoading) return;
@@ -387,6 +499,7 @@ export const App: React.FC = () => {
           i === 0 ? minVisualClearDelay : Promise.resolve(),
         ]);
         setStatuses((prev) => ({ ...prev, ...fresh }));
+        recordStatusTimestamp(fresh);
       }
     } catch {
       setErrorMsg('实时状态刷新失败，请稍后重试');
@@ -423,8 +536,8 @@ export const App: React.FC = () => {
           <MapPagePlaceholder onBackHome={() => setActivePage('home')} />
         ) : (
           <main className="w-full max-w-[640px] mx-auto px-4 flex-1 bg-white">
-            {/* 正文顶部：左侧搜索框 + 右侧纵向三态图例（可用 / 将满 / 占用） */}
-            <div className="py-2.5 flex items-center justify-between gap-3 bg-white">
+            {/* 正文顶部第一层：左侧搜索框 + 右侧纵向三态图例（可用 / 将满 / 占用） */}
+            <div className="pt-2.5 pb-1.5 flex items-center justify-between gap-3 bg-white">
               <div className="flex-1 min-w-0">
                 <div className="relative flex items-center h-9 px-3 rounded-lg border border-black/10 focus-within:border-[#161617]/35 bg-white transition-colors">
                   <svg
@@ -481,6 +594,51 @@ export const App: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            {/* 正文顶部第二层（搜索框下）：左对齐排序选项 + 右对齐数据更新时间 */}
+            <div className="pb-2.5 pt-0.5 flex items-center justify-between gap-2 bg-white select-none">
+              <div className="flex items-center gap-3.5 text-[12px]">
+                <button
+                  type="button"
+                  onClick={() => void handleSelectSort('distance')}
+                  className={`relative py-0.5 transition-colors focus:outline-none ${
+                    sortBy === 'distance'
+                      ? 'text-[#161617] font-medium'
+                      : 'text-[#8E8E93] hover:text-[#161617]'
+                  }`}
+                >
+                  {isLocatingSort ? '定位中...' : '按距离'}
+                  {sortBy === 'distance' && (
+                    <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] rounded-full bg-[#428675]" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSelectSort('alphabetical')}
+                  className={`relative py-0.5 transition-colors focus:outline-none ${
+                    sortBy === 'alphabetical'
+                      ? 'text-[#161617] font-medium'
+                      : 'text-[#8E8E93] hover:text-[#161617]'
+                  }`}
+                >
+                  按字母
+                  {sortBy === 'alphabetical' && (
+                    <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] rounded-full bg-[#428675]" />
+                  )}
+                </button>
+                {sortNotice && (
+                  <span className="text-[11px] text-[#AB372F]">{sortNotice}</span>
+                )}
+              </div>
+
+              <div className="text-[11.5px] text-[#8E8E93] tabular-nums text-right shrink-0">
+                {isRefreshing || (lastUpdatedAt === null && isInitialLoading)
+                  ? '更新中...'
+                  : lastUpdatedAt !== null
+                  ? `更新于 ${formatUpdateClock(lastUpdatedAt)}`
+                  : '等待加载'}
+              </div>
+            </div>
             <div className="pile-divider" />
 
             {errorMsg && (
@@ -494,14 +652,10 @@ export const App: React.FC = () => {
                   <React.Fragment key={i}>
                     <div className="py-4 animate-pulse bg-white">
                       <div className="h-4 w-32 bg-black/[0.06] rounded" />
-                      <div className="mt-3 flex items-center justify-between">
-                        <span className="w-4 h-3 bg-black/[0.05] rounded" />
-                        <div className="flex-1 flex justify-between px-3">
-                          {Array.from({ length: 12 }, (__, j) => (
-                            <span key={j} className="w-[4px] h-[20px] rounded-full bg-[#E5E5EA]" />
-                          ))}
-                        </div>
-                        <span className="w-4 h-3 bg-black/[0.05] rounded" />
+                      <div className="mt-3.5 flex justify-between px-1">
+                        {Array.from({ length: 12 }, (__, j) => (
+                          <span key={j} className="w-[6px] sm:w-[6.5px] h-[20px] rounded-full bg-[#E5E5EA]" />
+                        ))}
                       </div>
                     </div>
                     <div className="pile-divider" />
