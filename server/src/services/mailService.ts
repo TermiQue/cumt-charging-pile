@@ -41,15 +41,21 @@ class MailService {
     return Boolean(config.smtp.host && config.smtp.user && config.smtp.pass);
   }
 
-  async sendVerificationCode(toEmail: string, code: string): Promise<void> {
+  async sendVerificationCode(
+    toEmail: string,
+    code: string,
+    purpose: 'register' | 'reset' = 'register'
+  ): Promise<void> {
     const transporter = this.getTransporter();
     const expireMin = config.auth.rateLimit.codeExpireMinutes;
+    const actionLabel = purpose === 'reset' ? '重置登录密码' : '注册账号';
+    const shortTag = purpose === 'reset' ? '重置密码验证码' : '注册验证码';
 
-    const subject = `【${config.smtp.fromName}】注册验证码：${code}`;
+    const subject = `【${config.smtp.fromName}】${shortTag}：${code}`;
     const textBody = [
       `您好，`,
       ``,
-      `您正在注册 ${config.smtp.fromName} 账号，本次邮箱验证码为：${code}`,
+      `您正在 ${config.smtp.fromName} 进行${actionLabel}，本次邮箱验证码为：${code}`,
       `验证码将在 ${expireMin} 分钟后失效，请勿向他人泄露。`,
       ``,
       `如非本人操作，请忽略此邮件。`,
@@ -61,7 +67,7 @@ class MailService {
 <body style="margin:0;padding:24px 16px;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',Arial,sans-serif;color:#161617;">
   <div style="max-width:440px;margin:0 auto;border:1px solid rgba(22,22,23,0.10);border-radius:12px;padding:28px 24px;background-color:#ffffff;">
     <div style="font-size:15px;font-weight:600;color:#161617;margin-bottom:18px;">${config.smtp.fromName}</div>
-    <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#3a3a3c;">您正在进行邮箱注册验证，请在页面输入以下 6 位验证码：</p>
+    <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#3a3a3c;">您正在进行${actionLabel}验证，请在页面输入以下 6 位验证码：</p>
     <div style="margin:20px 0;padding:14px 16px;border-radius:8px;background-color:#f5f7f6;text-align:center;font-size:26px;font-weight:700;letter-spacing:6px;color:#428675;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
       ${code}
     </div>
@@ -80,7 +86,8 @@ class MailService {
       html: htmlBody,
     });
 
-    log.info('注册验证码邮件发送成功', {
+    log.info('验证码邮件发送成功', {
+      purpose,
       to: maskEmail(toEmail),
       messageId: info.messageId,
       durationMs: Date.now() - t0,

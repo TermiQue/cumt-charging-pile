@@ -225,6 +225,30 @@ export async function registerAccount(
   return parseJsonOrThrow<AuthSessionResponse>(res, '注册失败');
 }
 
+export async function sendPasswordResetCode(
+  email: string
+): Promise<{ ok: boolean; cooldownSeconds: number; expireMinutes: number }> {
+  const res = await fetch('/api/auth/send-reset-code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  return parseJsonOrThrow(res, '验证码发送失败');
+}
+
+export async function resetAccountPassword(
+  email: string,
+  code: string,
+  newPassword: string
+): Promise<AuthSessionResponse> {
+  const res = await fetch('/api/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code, newPassword }),
+  });
+  return parseJsonOrThrow<AuthSessionResponse>(res, '重置密码失败');
+}
+
 export async function loginAccount(
   email: string,
   password: string
@@ -362,6 +386,26 @@ export async function reportPileUsage(
     '同步查询频率失败'
   );
   return data.frequencyScores;
+}
+
+export async function clearSearchHistoryOnlyApi(
+  token: string
+): Promise<{ searchHistory: CampusSearchHistory }> {
+  const res = await fetch('/api/user/search-history/all', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonOrThrow(res, '清空搜索记录失败');
+}
+
+export async function clearFrequencyRecordsOnlyApi(
+  token: string
+): Promise<{ frequencyScores: Record<string, number> }> {
+  const res = await fetch('/api/user/frequency', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonOrThrow(res, '清空频率记录失败');
 }
 
 export async function clearAccountHistory(token: string): Promise<{

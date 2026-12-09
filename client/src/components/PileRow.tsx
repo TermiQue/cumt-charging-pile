@@ -9,6 +9,7 @@ interface PileRowProps {
   isLoggedIn: boolean;
   isPinned: boolean;
   pinBusy: boolean;
+  hideMiniMap?: boolean;
   onToggleExpand: (suid: string) => void;
   onObserveChange: (suid: string, isNear: boolean, isStrictlyVisible: boolean) => void;
   onRequireAuthForPin: () => void;
@@ -54,6 +55,7 @@ export const PileRow: React.FC<PileRowProps> = ({
   isLoggedIn,
   isPinned,
   pinBusy,
+  hideMiniMap = false,
   onToggleExpand,
   onObserveChange,
   onRequireAuthForPin,
@@ -238,33 +240,23 @@ export const PileRow: React.FC<PileRowProps> = ({
       : null;
 
   const distTag = formatDistanceTag(pile.distanceMeters);
+  const showPinSlot = expanded || (isLoggedIn && isPinned);
+  const hasCounts = Boolean(status?.ports?.length);
 
   return (
     <div ref={rowRef} className="w-full bg-white" data-suid={pile.suid}>
       <div className="py-3 bg-white">
-        {/* 第一行：左起【充电桩名 + 置顶图标】，中间【01 状态[ 2.0 W]】，右侧【(展开时)置顶按钮 + 距离 + 三个点】 */}
+        {/* 第一行：左起【充电桩名 + 选口提示】，右侧始终保持【置顶图标（距离左侧） + 距离 + 三个点】统一布局 */}
         <div className="flex items-center justify-between gap-2 min-h-[28px]">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-baseline gap-2.5 min-w-0">
             <h2 className="text-[15.5px] font-medium text-[#161617] truncate min-w-0">{pile.name}</h2>
-
-            {isPinned && !expanded && (
-              <span
-                className="shrink-0 text-[#428675] inline-flex items-center"
-                title="已置顶"
-                aria-label="已置顶"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M16 3a1 1 0 0 1 .7 1.7l-1.8 1.8 1.4 5.6 2.1 2.1a1 1 0 0 1-.7 1.7H13v6a1 1 0 1 1-2 0v-6H6.3a1 1 0 0 1-.7-1.7l2.1-2.1 1.4-5.6-1.8-1.8A1 1 0 0 1 8 3h8z" />
-                </svg>
-              </span>
-            )}
 
             {selectedPort !== null && (
               <button
                 type="button"
                 onClick={() => setSelectedPort(null)}
                 title="点击收起选中端口"
-                className={`ml-1 shrink-0 inline-flex items-baseline text-[12px] tabular-nums leading-none select-none focus:outline-none transition-opacity duration-200 ${
+                className={`shrink-0 inline-flex items-baseline text-[12px] tabular-nums leading-none select-none focus:outline-none transition-opacity duration-200 ${
                   expanded ? 'opacity-0 pointer-events-none' : 'opacity-100'
                 }`}
               >
@@ -283,42 +275,63 @@ export const PileRow: React.FC<PileRowProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            {/* 展开详细信息时，置顶按钮置于距离的左侧 */}
-            {expanded && (
-              <button
-                type="button"
-                disabled={pinBusy}
-                aria-label={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
-                title={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
-                onClick={() => {
-                  if (!isLoggedIn) {
-                    onRequireAuthForPin();
-                    return;
-                  }
-                  onPinToggle(pile.suid, isPinned);
-                }}
-                className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors disabled:opacity-45 ${
-                  isLoggedIn && isPinned
-                    ? 'text-[#428675]'
-                    : 'text-[#8E8E93] hover:text-[#161617] active:text-[#161617]'
-                }`}
-              >
-                <svg
-                  width="14.5"
-                  height="14.5"
-                  viewBox="0 0 24 24"
-                  fill={isLoggedIn && isPinned ? 'currentColor' : 'none'}
-                  stroke="currentColor"
-                  strokeWidth={isLoggedIn && isPinned ? '1.5' : '1.9'}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* 置顶图标统一固定在距离的左侧（收起时展示已置顶图标，展开时作为置顶/取消置顶按钮，略微放大至 16.5px） */}
+            {showPinSlot &&
+              (expanded ? (
+                <button
+                  type="button"
+                  disabled={pinBusy}
+                  aria-label={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
+                  title={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
+                  onClick={() => {
+                    if (!isLoggedIn) {
+                      onRequireAuthForPin();
+                      return;
+                    }
+                    onPinToggle(pile.suid, isPinned);
+                  }}
+                  className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors disabled:opacity-45 ${
+                    isLoggedIn && isPinned
+                      ? 'text-[#428675]'
+                      : 'text-[#8E8E93] hover:text-[#161617] active:text-[#161617]'
+                  }`}
                 >
-                  <path d="M16 3l-1.8 1.8 1.4 5.6 2.1 2.1H6.3l2.1-2.1 1.4-5.6L8 3h8z" />
-                  <line x1="12" y1="14.5" x2="12" y2="21" />
-                </svg>
-              </button>
-            )}
+                  <svg
+                    width="16.5"
+                    height="16.5"
+                    viewBox="0 0 24 24"
+                    fill={isLoggedIn && isPinned ? 'currentColor' : 'none'}
+                    stroke="currentColor"
+                    strokeWidth={isLoggedIn && isPinned ? '1.5' : '1.85'}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M16 3l-1.8 1.8 1.4 5.6 2.1 2.1H6.3l2.1-2.1 1.4-5.6L8 3h8z" />
+                    <line x1="12" y1="14.5" x2="12" y2="21" />
+                  </svg>
+                </button>
+              ) : (
+                <span
+                  className="w-7 h-7 flex items-center justify-center text-[#428675] select-none"
+                  title="已置顶"
+                  aria-label="已置顶"
+                >
+                  <svg
+                    width="16.5"
+                    height="16.5"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M16 3l-1.8 1.8 1.4 5.6 2.1 2.1H6.3l2.1-2.1 1.4-5.6L8 3h8z" />
+                    <line x1="12" y1="14.5" x2="12" y2="21" />
+                  </svg>
+                </span>
+              ))}
 
             {distTag && (
               <span className="text-[12px] text-[#8E8E93] tabular-nums select-none">{distTag}</span>
@@ -407,7 +420,7 @@ export const PileRow: React.FC<PileRowProps> = ({
         </div>
       </div>
 
-      {/* 点击右侧竖向三点进入与退出详细界面（仅展示小地图与四列表格，置顶排序统一在菜单管理） */}
+      {/* 点击右侧竖向三点进入与退出详细界面（地图模式下 hideMiniMap=true 不再重复提供小地图） */}
       {renderDetail && (
         <div
           className="grid transition-[grid-template-rows,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] bg-white"
@@ -418,11 +431,31 @@ export const PileRow: React.FC<PileRowProps> = ({
         >
           <div className="overflow-hidden">
             <div
-              className={`pb-3.5 pt-0.5 space-y-3 bg-white transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+              className={`pb-3.5 pt-0.5 space-y-2.5 bg-white transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
                 detailVisible ? 'translate-y-0' : '-translate-y-1'
               }`}
             >
-              <SplitMiniMap pile={pile} status={status} />
+              {hideMiniMap ? (
+                <div className="py-2 px-1 flex items-center justify-between border-t border-b border-black/[0.06] text-xs tabular-nums bg-white">
+                  <div className="flex items-center gap-3.5">
+                    <span>
+                      <span className="text-[#428675] font-medium">可用 </span>
+                      <strong className="text-[#161617] font-semibold">
+                        {hasCounts ? status!.availableCount : '—'}/{portCount}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-[#007AFF] font-medium">将满 </span>
+                      <strong className="text-[#161617] font-semibold">
+                        {hasCounts ? status!.almostFullCount : '—'}/{portCount}
+                      </strong>
+                    </span>
+                  </div>
+                  <span className="text-[10.5px] text-[#8E8E93] font-mono">{pile.suid}</span>
+                </div>
+              ) : (
+                <SplitMiniMap pile={pile} status={status} />
+              )}
 
               <div className="overflow-x-auto bg-white">
                 <table className="w-full table-fixed text-left border-collapse text-[12.5px] tabular-nums">

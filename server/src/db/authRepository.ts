@@ -146,11 +146,19 @@ class AuthRepository {
     await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [newPasswordHash, userId]);
   }
 
-  async checkRateLimitAndCreateCode(email: string, ip: string, code: string): Promise<number> {
+  async checkRateLimitAndCreateCode(
+    email: string,
+    ip: string,
+    code: string,
+    purpose: 'register' | 'reset' = 'register'
+  ): Promise<number> {
     const rl = config.auth.rateLimit;
     const existingUser = await this.findUserByEmail(email);
-    if (existingUser) {
+    if (purpose === 'register' && existingUser) {
       throw new AppHttpError(409, '该邮箱已注册，请直接登录');
+    }
+    if (purpose === 'reset' && (!existingUser || existingUser.status !== 1)) {
+      throw new AppHttpError(404, '该邮箱尚未注册账号');
     }
 
     const pool = pileRepository.getPool();
@@ -342,6 +350,89 @@ class AuthRepository {
       await conn.commit();
       this.clearVerifyFailures(email);
       return { id: Number(insUser.insertId), email };
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
+  async resetPasswordWithVerificationCode(
+    email: string,
+    code: string,
+    newPasswordHash: string
+  ): Promise<{ id: number; email: string }> {
+    this.checkVerifyFailureGuard(email);
+
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const user = this.memUsers.find((u) => u.email === email && u.status === 1);
+      if (!user) {
+        throw new AppHttpError(404, '该邮箱尚未注册账号');
+      }
+      const latest = [...this.memCodes]
+        .reverse()
+        .find((c) => c.email === email && c.usedAt === null);
+      if (!latest || Date.now() > latest.expiresAt || !safeEqualText(latest.code, code)) {
+        this.recordVerifyFailure(email);
+        throw new AppHttpError(400, '验证码错误或已过期');
+      }
+      this.memCodes.forEach((c) => {
+        if (c.email === email && c.usedAt === null) c.usedAt = Date.now();
+      });
+      user.passwordHash = newPasswordHash;
+      this.clearVerifyFailures(email);
+      return { id: user.id, email: user.email };
+    }
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      const [userRows] = await conn.query<RowDataPacket[]>(
+        'SELECT id, email FROM users WHERE email = ? AND status = 1 LIMIT 1 FOR UPDATE',
+        [email]
+      );
+      if (userRows.length === 0) {
+        throw new AppHttpError(404, '该邮箱尚未注册账号');
+      }
+
+      const [codeRows] = await conn.query<RowDataPacket[]>(
+        `SELECT id, code, (expires_at > NOW()) AS is_valid
+         FROM email_verification_codes
+         WHERE email = ? AND used_at IS NULL
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [email]
+      );
+
+      if (codeRows.length === 0) {
+        this.recordVerifyFailure(email);
+        throw new AppHttpError(400, '请先获取邮箱验证码');
+      }
+
+      const latest = codeRows[0];
+      if (!Number(latest.is_valid) || !safeEqualText(String(latest.code), code)) {
+        this.recordVerifyFailure(email);
+        throw new AppHttpError(400, '验证码错误或已过期');
+      }
+
+      await conn.query(
+        'UPDATE email_verification_codes SET used_at = NOW() WHERE email = ? AND used_at IS NULL',
+        [email]
+      );
+
+      const userId = Number(userRows[0].id);
+      await conn.query('UPDATE users SET password_hash = ? WHERE id = ?', [
+        newPasswordHash,
+        userId,
+      ]);
+
+      await conn.commit();
+      this.clearVerifyFailures(email);
+      return { id: userId, email: String(userRows[0].email) };
     } catch (err) {
       await conn.rollback();
       throw err;
@@ -726,7 +817,31 @@ class AuthRepository {
   }
 
   /**
-   * 清空账号历史数据（包含双校区搜索记录与查询频率统计）
+   * 仅清空双校区搜索历史记录
+   */
+  async clearSearchHistoryOnly(userId: number): Promise<void> {
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      this.memSearchHistory.delete(userId);
+      return;
+    }
+    await pool.query('DELETE FROM user_search_history WHERE user_id = ?', [userId]);
+  }
+
+  /**
+   * 仅清空查询频率统计记录
+   */
+  async clearFrequencyStatsOnly(userId: number): Promise<void> {
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      this.memPileStats.delete(userId);
+      return;
+    }
+    await pool.query('DELETE FROM user_pile_stats WHERE user_id = ?', [userId]);
+  }
+
+  /**
+   * 清空账号全部历史数据（搜索记录 + 查询频率统计）
    */
   async clearUserHistory(userId: number): Promise<void> {
     const pool = pileRepository.getPool();

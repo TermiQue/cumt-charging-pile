@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addRemoteSearchHistory,
   ApiRequestError,
-  clearAccountHistory,
+  clearFrequencyRecordsOnlyApi,
+  clearSearchHistoryOnlyApi,
   fetchCurrentSession,
   fetchLazyPileStatuses,
   fetchPileNodes,
@@ -18,7 +19,7 @@ import {
   unpinChargingPile,
   UserCoordinates,
 } from './api';
-import { MapPagePlaceholder } from './components/MapPagePlaceholder';
+import { CampusMapMode } from './components/CampusMapMode';
 import { PileRow } from './components/PileRow';
 import { TopNav } from './components/TopNav';
 import miniMapData from './data/campusMiniMap.json';
@@ -116,6 +117,8 @@ export const App: React.FC = () => {
   // 频率排序快照：在切入“按频率”或切校区时锁定排序快照，避免点击展开某桩瞬间该桩跳位打断阅读
   const [freqSortSnapshot, setFreqSortSnapshot] = useState<Record<string, number>>({});
   const [pinBusy, setPinBusy] = useState(false);
+  const [clearingFreq, setClearingFreq] = useState(false);
+  const [freqClearedFlash, setFreqClearedFlash] = useState(false);
 
   const [campus, setCampus] = useState<CampusCode>('nh');
   const [sortBy, setSortBy] = useState<SortMode>('alphabetical');
@@ -257,21 +260,40 @@ export const App: React.FC = () => {
     [authToken, currentUser]
   );
 
-  const handleClearAllHistory = useCallback(async () => {
+  const handleClearSearchHistory = useCallback(async () => {
     const empty: CampusSearchHistory = { nh: [], wc: [] };
     setSearchHistory(empty);
     saveLocalSearchHistory(empty);
-    setFrequencyScores({});
-    setFreqSortSnapshot({});
 
     if (authToken && currentUser) {
       try {
-        await clearAccountHistory(authToken);
+        await clearSearchHistoryOnlyApi(authToken);
       } catch {
         // ignore
       }
     }
   }, [authToken, currentUser]);
+
+  const handleClearFrequencyRecords = useCallback(async () => {
+    if (clearingFreq) return;
+    setClearingFreq(true);
+    setFrequencyScores({});
+    setFreqSortSnapshot({});
+    frequencyScoresRef.current = {};
+    lastInspectReportMapRef.current.clear();
+
+    try {
+      if (authToken && currentUser) {
+        await clearFrequencyRecordsOnlyApi(authToken);
+      }
+      setFreqClearedFlash(true);
+      window.setTimeout(() => setFreqClearedFlash(false), 1400);
+    } catch {
+      // ignore
+    } finally {
+      setClearingFreq(false);
+    }
+  }, [authToken, currentUser, clearingFreq]);
 
   const smoothScrollRowToTop = useCallback((rowEl: HTMLElement, initialViewportTop: number) => {
     scrollAnimCleanupRef.current?.();
@@ -694,13 +716,34 @@ export const App: React.FC = () => {
     return () => obs.disconnect();
   }, [normalizedQuery, effectiveRenderLimit, filteredPiles.length]);
 
+  // 进入地图模式或地图模式下切换校区时，分批拉取当前校区全部充电桩状态以点亮各组实时颜色
+  useEffect(() => {
+    if (activePage !== 'map' || piles.length === 0 || isInitialLoading || isRefreshing) {
+      return;
+    }
+    let added = false;
+    for (const p of piles) {
+      nearSuidsRef.current.add(p.suid);
+      if (!queriedSuidsRef.current.has(p.suid) && !inflightSuidsRef.current.has(p.suid)) {
+        added = true;
+      }
+    }
+    if (added) {
+      scheduleLazyFlush();
+    }
+  }, [activePage, piles, isInitialLoading, isRefreshing, scheduleLazyFlush]);
+
   useEffect(() => {
     const timer = window.setInterval(async () => {
-      if (document.visibilityState !== 'visible' || activePage !== 'home' || menuExpanded) {
+      if (
+        document.visibilityState !== 'visible' ||
+        (activePage !== 'home' && activePage !== 'map') ||
+        menuExpanded
+      ) {
         return;
       }
       const combined = new Set<string>(Array.from(visibleSuidsRef.current));
-      if (expandedSuid) combined.add(expandedSuid);
+      if (activePage === 'home' && expandedSuid) combined.add(expandedSuid);
       const activeTargets = Array.from(combined).slice(0, LAZY_BATCH_MAX);
 
       if (activeTargets.length === 0) return;
@@ -786,7 +829,7 @@ export const App: React.FC = () => {
         setPinnedSuids(nextPinned);
         scheduleLazyFlush();
 
-        if (expandedSuid === suid && !menuExpanded) {
+        if (activePage === 'home' && expandedSuid === suid && !menuExpanded) {
           window.requestAnimationFrame(() => {
             const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
             if (rowEl) {
@@ -806,6 +849,7 @@ export const App: React.FC = () => {
       }
     },
     [
+      activePage,
       authToken,
       currentUser,
       pinBusy,
@@ -893,13 +937,17 @@ export const App: React.FC = () => {
     setErrorMsg(null);
 
     try {
-      const activeSet = new Set<string>(Array.from(visibleSuidsRef.current));
-      if (expandedSuid) activeSet.add(expandedSuid);
-      nearSuidsRef.current.forEach((s) => activeSet.add(s));
-
-      let targets = Array.from(activeSet);
-      if (targets.length === 0) {
-        targets = visiblePilesSlice.slice(0, LAZY_BATCH_MAX).map((p) => p.suid);
+      let targets: string[];
+      if (activePage === 'map') {
+        targets = piles.map((p) => p.suid);
+      } else {
+        const activeSet = new Set<string>(Array.from(visibleSuidsRef.current));
+        if (expandedSuid) activeSet.add(expandedSuid);
+        nearSuidsRef.current.forEach((s) => activeSet.add(s));
+        targets = Array.from(activeSet);
+        if (targets.length === 0) {
+          targets = visiblePilesSlice.slice(0, LAZY_BATCH_MAX).map((p) => p.suid);
+        }
       }
 
       queriedSuidsRef.current.clear();
@@ -959,7 +1007,7 @@ export const App: React.FC = () => {
         onMovePinnedPile={(suid, dir) => void handlePinMove(suid, dir)}
         onSelectHistoryKeyword={handleSelectHistoryFromMenu}
         onDeleteHistoryKeyword={handleDeleteSearchKeyword}
-        onClearAllHistory={handleClearAllHistory}
+        onClearSearchHistory={handleClearSearchHistory}
       />
 
       {/* 顶部 48px 导航占位、主体内容与页面底部署名 */}
@@ -971,7 +1019,19 @@ export const App: React.FC = () => {
         )}
 
         {activePage === 'map' ? (
-          <MapPagePlaceholder onBackHome={() => setActivePage('home')} />
+          <CampusMapMode
+            campus={campus}
+            piles={orderedPiles}
+            statuses={statuses}
+            isLoggedIn={Boolean(currentUser)}
+            pinnedSet={pinnedSet}
+            pinBusy={pinBusy}
+            onObserveChange={handleObserveChange}
+            onRequireAuthForPin={() => setMenuExpanded(true)}
+            onPinToggle={(suid, pinned) => void handlePinToggle(suid, pinned)}
+            onInspectPort={handleInspectPort}
+            onTrackExpand={(suid) => trackUsage([suid], 'expand')}
+          />
         ) : (
           <main className="w-full max-w-[640px] mx-auto px-4 flex-1 bg-white">
             {/* 正文顶部第一层：左侧防填充搜索框 + 右侧可点击展开说明的纵向三态图例 */}
@@ -1142,6 +1202,16 @@ export const App: React.FC = () => {
                     <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] rounded-full bg-[#428675]" />
                   )}
                 </button>
+                {sortBy === 'frequency' && currentUser && (
+                  <button
+                    type="button"
+                    disabled={clearingFreq}
+                    onClick={() => void handleClearFrequencyRecords()}
+                    className="py-0.5 text-[#8E8E93] hover:text-[#161617] active:text-[#161617] transition-colors focus:outline-none disabled:opacity-50"
+                  >
+                    {freqClearedFlash ? '已清空' : '清空频率记录'}
+                  </button>
+                )}
                 {sortNotice && (
                   <span className="text-[11px] text-[#AB372F]">{sortNotice}</span>
                 )}
@@ -1171,15 +1241,15 @@ export const App: React.FC = () => {
                 <div className="pb-3 pt-1 space-y-1.5 text-[12px] leading-relaxed text-[#6E6E73] border-t border-black/[0.05]">
                   <div className="flex items-baseline gap-2">
                     <span className="shrink-0 font-medium text-[#428675]">可用</span>
-                    <span>插座在线且空闲，可直接插电扫码开启充电。</span>
+                    <span>充电端口在线且空闲，可直接扫码开始充电</span>
                   </div>
                   <div className="flex items-baseline gap-2">
                     <span className="shrink-0 font-medium text-[#007AFF]">将满</span>
-                    <span>已进入涓流浮充阶段（功率 &lt; 35 W 且已充 ≥ 30m，或功率 &lt; 15 W），预计即将充满。</span>
+                    <span>充电端口可能进入涓流浮充阶段，请结合实际情况判断是否可拔下使用</span>
                   </div>
                   <div className="flex items-baseline gap-2">
                     <span className="shrink-0 font-medium text-[#AB372F]">占用</span>
-                    <span>插座正在正常大功率供电，或设备当前处于离线 / 过载保护状态。</span>
+                    <span>充电端口正在正常供电，勿拔</span>
                   </div>
                 </div>
               </div>
@@ -1248,18 +1318,20 @@ export const App: React.FC = () => {
           </main>
         )}
 
-        {/* 页面底部居中署名 */}
-        <footer
-          style={{ paddingBottom: 'max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px))' }}
-          className="w-full max-w-[640px] mx-auto px-4 mt-auto pt-8 bg-white text-center select-none"
-        >
-          <div className="pile-divider mb-5" />
-          <p className="text-[12px] text-[#8E8E93] tracking-wide">由 TermiQue 开发</p>
-        </footer>
+        {/* 页面底部居中署名（全屏地图模式下隐藏） */}
+        {activePage === 'home' && (
+          <footer
+            style={{ paddingBottom: 'max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px))' }}
+            className="w-full max-w-[640px] mx-auto px-4 mt-auto pt-8 bg-white text-center select-none"
+          >
+            <div className="pile-divider mb-5" />
+            <p className="text-[12px] text-[#8E8E93] tracking-wide">由 TermiQue 开发</p>
+          </footer>
+        )}
       </div>
 
-      {/* 左下角：切换图标按钮；右下角：上方返回顶部按钮 + 下方刷新按钮 */}
-      {activePage === 'home' && !menuExpanded && (
+      {/* 左下角：切换校区按钮；右下角：列表页含返回顶部按钮 + 刷新按钮，地图模式保留切换校区与刷新按钮 */}
+      {(activePage === 'home' || activePage === 'map') && !menuExpanded && (
         <>
           <button
             type="button"
@@ -1289,29 +1361,31 @@ export const App: React.FC = () => {
             </svg>
           </button>
 
-          <button
-            type="button"
-            onClick={handleScrollToTop}
-            aria-label="返回顶部"
-            title="返回页面顶部"
-            style={FLOATING_ABOVE_REFRESH_STYLE}
-            className="floating-glass-btn fixed right-4 z-30 w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm select-none focus:outline-none"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {activePage === 'home' && (
+            <button
+              type="button"
+              onClick={handleScrollToTop}
+              aria-label="返回顶部"
+              title="返回页面顶部"
+              style={FLOATING_ABOVE_REFRESH_STYLE}
+              className="floating-glass-btn fixed right-4 z-30 w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm select-none focus:outline-none"
             >
-              <line x1="5" y1="4" x2="19" y2="4" />
-              <polyline points="6 14 12 8 18 14" />
-              <line x1="12" y1="8" x2="12" y2="20" />
-            </svg>
-          </button>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="5" y1="4" x2="19" y2="4" />
+                <polyline points="6 14 12 8 18 14" />
+                <line x1="12" y1="8" x2="12" y2="20" />
+              </svg>
+            </button>
+          )}
 
           <button
             type="button"

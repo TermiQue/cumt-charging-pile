@@ -144,6 +144,86 @@ authRouter.post('/auth/register', async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * 忘记密码：发送重置密码邮箱验证码
+ */
+authRouter.post('/auth/send-reset-code', async (req: Request, res: Response) => {
+  const email = normalizeEmail((req.body as { email?: unknown })?.email);
+  if (!validateEmail(email)) {
+    res.status(400).json({ error: '请输入有效的邮箱地址' });
+    return;
+  }
+
+  if (!mailService.isConfigured()) {
+    res.status(503).json({ error: '邮件服务暂未就绪，请稍后再试' });
+    return;
+  }
+
+  const clientIp = req.ip || req.socket.remoteAddress || '';
+  const code = String(crypto.randomInt(100000, 1000000));
+  let codeId: number | null = null;
+
+  try {
+    codeId = await authRepository.checkRateLimitAndCreateCode(email, clientIp, code, 'reset');
+    await mailService.sendVerificationCode(email, code, 'reset');
+    res.json({
+      ok: true,
+      cooldownSeconds: config.auth.rateLimit.cooldownSeconds,
+      expireMinutes: config.auth.rateLimit.codeExpireMinutes,
+    });
+  } catch (err) {
+    if (codeId !== null && !(err instanceof AppHttpError)) {
+      await authRepository.deleteVerificationCode(codeId).catch(() => {});
+    }
+    handleRouteError(res, err, '验证码邮件发送失败，请检查邮箱地址是否正确');
+  }
+});
+
+/**
+ * 忘记密码：校验邮箱验证码并设置新密码（自动登录返回会话）
+ */
+authRouter.post('/auth/reset-password', async (req: Request, res: Response) => {
+  try {
+    const body = req.body as { email?: unknown; code?: unknown; newPassword?: unknown };
+    const email = normalizeEmail(body?.email);
+    const code = typeof body?.code === 'string' ? body.code.trim() : '';
+    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+
+    if (!validateEmail(email)) {
+      res.status(400).json({ error: '请输入有效的邮箱地址' });
+      return;
+    }
+    if (!/^\d{6}$/.test(code)) {
+      res.status(400).json({ error: '请输入 6 位数字验证码' });
+      return;
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      res.status(400).json({ error: '新密码长度需在 8 到 72 位之间' });
+      return;
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    const user = await authRepository.resetPasswordWithVerificationCode(email, code, passwordHash);
+    const [pinnedSuids, searchHistory, frequencyScores] = await Promise.all([
+      authRepository.listPinnedSuids(user.id),
+      authRepository.getSearchHistory(user.id),
+      authRepository.getFrequencyScores(user.id),
+    ]);
+    const token = signAuthToken(user);
+
+    log.info('用户通过邮箱验证码重置密码成功', { userId: user.id });
+    res.json({
+      token,
+      user,
+      pinnedSuids,
+      searchHistory,
+      frequencyScores,
+    });
+  } catch (err) {
+    handleRouteError(res, err, '重置密码失败，请稍后重试');
+  }
+});
+
 authRouter.post('/auth/login', async (req: Request, res: Response) => {
   try {
     const body = req.body as { email?: unknown; password?: unknown };
@@ -357,6 +437,36 @@ authRouter.post('/user/usage', requireAuth, async (req: AuthenticatedRequest, re
     res.json({ frequencyScores });
   } catch (err) {
     handleRouteError(res, err, '更新查询频率失败');
+  }
+});
+
+/**
+ * 仅清空双校区搜索历史记录（菜单历史记录右侧“清空历史”）
+ */
+authRouter.delete('/user/search-history/all', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await authRepository.clearSearchHistoryOnly(req.authUser!.id);
+    res.json({
+      ok: true,
+      searchHistory: { nh: [], wc: [] },
+    });
+  } catch (err) {
+    handleRouteError(res, err, '清空搜索历史失败');
+  }
+});
+
+/**
+ * 仅清空查询频率统计记录（进入按频率排序后右侧“清空频率记录”）
+ */
+authRouter.delete('/user/frequency', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await authRepository.clearFrequencyStatsOnly(req.authUser!.id);
+    res.json({
+      ok: true,
+      frequencyScores: {},
+    });
+  } catch (err) {
+    handleRouteError(res, err, '清空频率记录失败');
   }
 });
 

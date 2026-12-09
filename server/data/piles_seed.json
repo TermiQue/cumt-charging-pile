@@ -16,13 +16,13 @@
     "station_id": 37257,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13316,
-    "latitude": 34.20983,
+    "longitude": 117.13322,
+    "latitude": 34.20987,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0043_兰3北（西）",
-    "map_x": 337.1,
-    "map_y": 1421.9
+    "map_x": 342.3,
+    "map_y": 1417.7
   },
   {
     "suid": "401011062900001",
@@ -41,13 +41,13 @@
     "station_id": 37232,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13346,
-    "latitude": 34.20983,
+    "longitude": 117.13348,
+    "latitude": 34.20987,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0045_兰3北（中西）",
-    "map_x": 363.2,
-    "map_y": 1421.9
+    "map_x": 365.0,
+    "map_y": 1417.7
   },
   {
     "suid": "401011062900468",
@@ -66,13 +66,13 @@
     "station_id": 41094,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13376,
-    "latitude": 34.20983,
+    "longitude": 117.13374,
+    "latitude": 34.20987,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0044_兰3北（中东）",
-    "map_x": 389.4,
-    "map_y": 1421.9
+    "map_x": 387.7,
+    "map_y": 1417.7
   },
   {
     "suid": "401011062900462",
@@ -91,13 +91,13 @@
     "station_id": 41095,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13406,
-    "latitude": 34.20983,
+    "longitude": 117.134,
+    "latitude": 34.20987,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0042_兰3北（东）",
-    "map_x": 415.6,
-    "map_y": 1421.9
+    "map_x": 410.4,
+    "map_y": 1417.7
   },
   {
     "suid": "401013031410773",
@@ -116,13 +116,13 @@
     "station_id": 88270,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13334,
-    "latitude": 34.21001,
+    "longitude": 117.13336,
+    "latitude": 34.21004,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0047_兰3车棚北（西）",
-    "map_x": 352.8,
-    "map_y": 1402.9
+    "map_x": 354.5,
+    "map_y": 1399.7
   },
   {
     "suid": "401013031410760",
@@ -141,13 +141,13 @@
     "station_id": 88271,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13365,
-    "latitude": 34.21001,
+    "longitude": 117.13364,
+    "latitude": 34.21004,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0048_兰3车棚北（中）",
-    "map_x": 379.8,
-    "map_y": 1402.9
+    "map_x": 379.0,
+    "map_y": 1399.7
   },
   {
     "suid": "401013031410774",
@@ -166,13 +166,13 @@
     "station_id": 88274,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13396,
-    "latitude": 34.21001,
+    "longitude": 117.13392,
+    "latitude": 34.21004,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0046_兰3车棚北（东）",
-    "map_x": 406.9,
-    "map_y": 1402.9
+    "map_x": 403.4,
+    "map_y": 1399.7
   },
   {
     "suid": "401011062900478",
@@ -191,13 +191,13 @@
     "station_id": 41484,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13398,
-    "latitude": 34.21343,
+    "longitude": 117.13402,
+    "latitude": 34.21344,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0102_竹3北（西）",
-    "map_x": 408.6,
-    "map_y": 1042.2
+    "map_x": 412.1,
+    "map_y": 1041.1
   },
   {
     "suid": "401014031100426",
@@ -216,13 +216,13 @@
     "station_id": 60665,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.13426,
-    "latitude": 34.21343,
+    "longitude": 117.13427,
+    "latitude": 34.21344,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0103_竹3北（中东）",
-    "map_x": 433,
-    "map_y": 1042.2
+    "map_x": 433.9,
+    "map_y": 1041.1
   },
   {
     "suid": "401014031100498",
@@ -241,13 +241,13 @@
     "station_id": 60665,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.13454,
-    "latitude": 34.21343,
+    "longitude": 117.13452,
+    "latitude": 34.21344,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0101_竹3北（东）",
-    "map_x": 457.5,
-    "map_y": 1042.2
+    "map_x": 455.7,
+    "map_y": 1041.1
   },
   {
     "suid": "401011062900458",
@@ -266,13 +266,13 @@
     "station_id": 48208,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.13332,
-    "latitude": 34.21536,
+    "longitude": 117.13344,
+    "latitude": 34.21524,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0056_松4南/杏1东（西）",
-    "map_x": 351,
-    "map_y": 838.6
+    "map_x": 361.5,
+    "map_y": 851.2
   },
   {
     "suid": "401011082500300",
@@ -292,13 +292,13 @@
     "station_id": 60737,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13355,
-    "latitude": 34.21527,
+    "longitude": 117.13362,
+    "latitude": 34.21522,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0058_松4南/杏1东（中西）",
-    "map_x": 371.1,
-    "map_y": 848.1
+    "map_x": 377.2,
+    "map_y": 853.3
   },
   {
     "suid": "401015030700120",
@@ -317,13 +317,13 @@
     "station_id": 48208,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.13378,
-    "latitude": 34.21518,
+    "longitude": 117.1338,
+    "latitude": 34.2152,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0057_松4南/杏1东（中东）",
-    "map_x": 391.2,
-    "map_y": 857.6
+    "map_x": 392.9,
+    "map_y": 855.4
   },
   {
     "suid": "401015032100780",
@@ -342,13 +342,13 @@
     "station_id": 48208,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.13401,
-    "latitude": 34.21509,
+    "longitude": 117.13398,
+    "latitude": 34.21518,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0055_松4南/杏1东（东）",
-    "map_x": 411.2,
-    "map_y": 867.1
+    "map_x": 408.6,
+    "map_y": 857.6
   },
   {
     "suid": "401015030700117",
@@ -368,13 +368,13 @@
     "station_id": 154320,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.13768,
-    "latitude": 34.21818,
+    "longitude": 117.13756,
+    "latitude": 34.21839,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0059_桃2北（西）",
-    "map_x": 731.3,
-    "map_y": 541.1
+    "map_x": 720.9,
+    "map_y": 518.9
   },
   {
     "suid": "401012050600079",
@@ -393,12 +393,12 @@
     "station_id": 69869,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13744,
+    "longitude": 117.13767,
     "latitude": 34.21862,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0060_桃3东（北）",
-    "map_x": 710.4,
+    "map_x": 730.5,
     "map_y": 494.7
   },
   {
@@ -418,13 +418,13 @@
     "station_id": 50533,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13726,
-    "latitude": 34.21836,
+    "longitude": 117.13767,
+    "latitude": 34.21834,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0061_桃3东（南）",
-    "map_x": 694.7,
-    "map_y": 522.1
+    "map_x": 730.5,
+    "map_y": 524.2
   },
   {
     "suid": "401012011800024",
@@ -443,12 +443,12 @@
     "station_id": 50121,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.13646,
+    "longitude": 117.13657,
     "latitude": 34.21776,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0062_桃5东（北）",
-    "map_x": 624.9,
+    "map_x": 634.5,
     "map_y": 585.4
   },
   {
@@ -469,13 +469,13 @@
     "station_id": 50121,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.1363,
-    "latitude": 34.21744,
+    "longitude": 117.13657,
+    "latitude": 34.21742,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0063_桃5东（南）",
-    "map_x": 611,
-    "map_y": 619.2
+    "map_x": 634.5,
+    "map_y": 621.3
   },
   {
     "suid": "401011062900460",
@@ -495,12 +495,12 @@
     "station_device_count": 1,
     "port_count": 12,
     "longitude": 117.13448,
-    "latitude": 34.21143,
+    "latitude": 34.21142,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0054_三食堂南侧（西）",
     "map_x": 452.2,
-    "map_y": 1253.1
+    "map_y": 1254.2
   },
   {
     "suid": "401011062900472",
@@ -518,13 +518,13 @@
     "station_id": 48654,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13484,
-    "latitude": 34.21143,
+    "longitude": 117.13482,
+    "latitude": 34.21142,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0053_三食堂南侧（东）",
-    "map_x": 483.6,
-    "map_y": 1253.1
+    "map_x": 481.9,
+    "map_y": 1254.2
   },
   {
     "suid": "401011062900003",
@@ -543,13 +543,13 @@
     "station_id": 38566,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13166,
-    "latitude": 34.21389,
+    "longitude": 117.13168,
+    "latitude": 34.21386,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0086_校医院南（北）",
-    "map_x": 206.2,
-    "map_y": 993.6
+    "map_x": 208.0,
+    "map_y": 996.8
   },
   {
     "suid": "401011062900442",
@@ -568,13 +568,13 @@
     "station_id": 46510,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.13166,
-    "latitude": 34.21365,
+    "longitude": 117.13168,
+    "latitude": 34.21364,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0087_校医院南（南）",
-    "map_x": 206.2,
-    "map_y": 1018.9
+    "map_x": 208.0,
+    "map_y": 1020.0
   },
   {
     "suid": "401013040300598",
@@ -593,13 +593,13 @@
     "station_id": 103396,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.13808,
-    "latitude": 34.21241,
+    "longitude": 117.13806,
+    "latitude": 34.21242,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0001_博4南（东）",
-    "map_x": 766.2,
-    "map_y": 1149.7
+    "map_x": 764.5,
+    "map_y": 1148.7
   },
   {
     "suid": "401013040300520",
@@ -619,12 +619,12 @@
     "station_device_count": 2,
     "port_count": 12,
     "longitude": 117.13768,
-    "latitude": 34.21241,
+    "latitude": 34.21242,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0002_博4南（西）",
-    "map_x": 731.3,
-    "map_y": 1149.7
+    "map_x": 731.4,
+    "map_y": 1148.7
   },
   {
     "suid": "401011062900022",
@@ -643,13 +643,13 @@
     "station_id": 36542,
     "station_device_count": 4,
     "port_count": 12,
-    "longitude": 117.14415,
-    "latitude": 34.21412,
+    "longitude": 117.14446,
+    "latitude": 34.21401,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0089_行健楼东南侧",
-    "map_x": 1295.7,
-    "map_y": 969.4
+    "map_x": 1322.7,
+    "map_y": 981.0
   },
   {
     "suid": "401011062900440",
@@ -669,12 +669,12 @@
     "station_device_count": 1,
     "port_count": 12,
     "longitude": 117.14474,
-    "latitude": 34.21722,
+    "latitude": 34.2172,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0016_化工学院南",
-    "map_x": 1347.1,
-    "map_y": 642.4
+    "map_x": 1347.2,
+    "map_y": 644.5
   },
   {
     "suid": "401012011800016",
@@ -693,12 +693,12 @@
     "station_id": 50711,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.14275,
+    "longitude": 117.14273,
     "latitude": 34.21604,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0088_信控学院北门",
-    "map_x": 1173.6,
+    "map_x": 1171.8,
     "map_y": 766.8
   },
   {
@@ -717,13 +717,13 @@
     "station_id": 114841,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.14276,
-    "latitude": 34.21694,
+    "longitude": 117.14275,
+    "latitude": 34.21691,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0003_材料与物理学院",
-    "map_x": 1174.4,
-    "map_y": 671.9
+    "map_x": 1173.6,
+    "map_y": 675.1
   },
   {
     "suid": "401013040300610",
@@ -742,13 +742,13 @@
     "station_id": 103309,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.14355,
-    "latitude": 34.2163,
+    "longitude": 117.14358,
+    "latitude": 34.21628,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0019_机电学院1",
-    "map_x": 1243.3,
-    "map_y": 739.4
+    "map_x": 1246.0,
+    "map_y": 741.5
   },
   {
     "suid": "401013040300546",
@@ -768,12 +768,12 @@
     "station_device_count": 2,
     "port_count": 12,
     "longitude": 117.14388,
-    "latitude": 34.2163,
+    "latitude": 34.21628,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0020_机电学院2",
     "map_x": 1272.1,
-    "map_y": 739.4
+    "map_y": 741.5
   },
   {
     "suid": "401012011800010",
@@ -792,13 +792,13 @@
     "station_id": 50754,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.14421,
-    "latitude": 34.2163,
+    "longitude": 117.14418,
+    "latitude": 34.21628,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0021_机电学院南",
-    "map_x": 1300.9,
-    "map_y": 739.4
+    "map_x": 1298.3,
+    "map_y": 741.5
   },
   {
     "suid": "401012050600017",
@@ -818,13 +818,13 @@
     "station_id": 75916,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.14575,
-    "latitude": 34.21862,
+    "longitude": 117.14577,
+    "latitude": 34.2186,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0017_环测学院东（北）",
-    "map_x": 1435.2,
-    "map_y": 494.7
+    "map_x": 1437.0,
+    "map_y": 496.8
   },
   {
     "suid": "401013040300519",
@@ -844,13 +844,13 @@
     "station_id": 75916,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.14575,
-    "latitude": 34.21833,
+    "longitude": 117.14577,
+    "latitude": 34.21835,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0018_环测学院东（南）",
-    "map_x": 1435.2,
-    "map_y": 525.3
+    "map_x": 1437.0,
+    "map_y": 523.2
   },
   {
     "suid": "401012050600080",
@@ -869,13 +869,13 @@
     "station_id": 69880,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.14155,
-    "latitude": 34.21962,
+    "longitude": 117.14154,
+    "latitude": 34.2196,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0051_人文学院西（北）",
-    "map_x": 1068.9,
-    "map_y": 389.2
+    "map_x": 1068.0,
+    "map_y": 391.3
   },
   {
     "suid": "401012011800030",
@@ -894,13 +894,13 @@
     "station_id": 50522,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.14155,
-    "latitude": 34.2193,
+    "longitude": 117.14154,
+    "latitude": 34.21933,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0052_人文学院西（南）",
-    "map_x": 1068.9,
-    "map_y": 423
+    "map_x": 1068.0,
+    "map_y": 419.8
   },
   {
     "suid": "401015032100775",
@@ -920,12 +920,12 @@
     "station_id": 36542,
     "station_device_count": 4,
     "port_count": 12,
-    "longitude": 117.14375,
+    "longitude": 117.14376,
     "latitude": 34.21338,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0015_东门停车场（南2号）",
-    "map_x": 1260.8,
+    "map_x": 1261.7,
     "map_y": 1047.4
   },
   {
@@ -946,13 +946,13 @@
     "station_id": 36542,
     "station_device_count": 4,
     "port_count": 12,
-    "longitude": 117.1436,
-    "latitude": 34.21362,
+    "longitude": 117.14362,
+    "latitude": 34.21361,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0013_东门停车场（北3号）",
-    "map_x": 1247.7,
-    "map_y": 1022.1
+    "map_x": 1249.5,
+    "map_y": 1023.2
   },
   {
     "suid": "401015032100779",
@@ -972,12 +972,12 @@
     "station_device_count": 4,
     "port_count": 12,
     "longitude": 117.1439,
-    "latitude": 34.21362,
+    "latitude": 34.21361,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0014_东门停车场（北4号）",
     "map_x": 1273.9,
-    "map_y": 1022.1
+    "map_y": 1023.2
   },
   {
     "suid": "401011062900024",
@@ -996,13 +996,13 @@
     "station_id": 38733,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.1462,
-    "latitude": 34.21706,
+    "longitude": 117.14644,
+    "latitude": 34.21715,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0041_矿科中心广场（西）",
-    "map_x": 1474.5,
-    "map_y": 659.3
+    "map_x": 1495.4,
+    "map_y": 649.7
   },
   {
     "suid": "401012011800020",
@@ -1021,13 +1021,13 @@
     "station_id": 104945,
     "station_device_count": 5,
     "port_count": 12,
-    "longitude": 117.14655,
-    "latitude": 34.2179,
+    "longitude": 117.14666,
+    "latitude": 34.21732,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0040_矿科中心广场（北）",
-    "map_x": 1505,
-    "map_y": 570.7
+    "map_x": 1514.6,
+    "map_y": 631.8
   },
   {
     "suid": "401013091100131",
@@ -1046,13 +1046,13 @@
     "station_id": 104945,
     "station_device_count": 5,
     "port_count": 12,
-    "longitude": 117.14592,
-    "latitude": 34.21728,
+    "longitude": 117.14602,
+    "latitude": 34.21712,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0037_矿科西停车场（南）",
-    "map_x": 1450.1,
-    "map_y": 636.1
+    "map_x": 1458.8,
+    "map_y": 652.9
   },
   {
     "suid": "401013091100132",
@@ -1071,13 +1071,13 @@
     "station_id": 104945,
     "station_device_count": 5,
     "port_count": 12,
-    "longitude": 117.14592,
-    "latitude": 34.21748,
+    "longitude": 117.14602,
+    "latitude": 34.21734,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0039_矿科西停车场（中南）",
-    "map_x": 1450.1,
-    "map_y": 615
+    "map_x": 1458.8,
+    "map_y": 629.7
   },
   {
     "suid": "401013091100155",
@@ -1096,13 +1096,13 @@
     "station_id": 104945,
     "station_device_count": 5,
     "port_count": 12,
-    "longitude": 117.14592,
-    "latitude": 34.21788,
+    "longitude": 117.14602,
+    "latitude": 34.21778,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0036_矿科西停车场（北）",
-    "map_x": 1450.1,
-    "map_y": 572.8
+    "map_x": 1458.8,
+    "map_y": 583.3
   },
   {
     "suid": "401013091100144",
@@ -1121,13 +1121,13 @@
     "station_id": 104945,
     "station_device_count": 5,
     "port_count": 12,
-    "longitude": 117.14592,
-    "latitude": 34.21768,
+    "longitude": 117.14602,
+    "latitude": 34.21756,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0038_矿科西停车场（中北）",
-    "map_x": 1450.1,
-    "map_y": 593.9
+    "map_x": 1458.8,
+    "map_y": 606.5
   },
   {
     "suid": "401014031100078",
@@ -1146,13 +1146,13 @@
     "station_id": 133297,
     "station_device_count": 6,
     "port_count": 12,
-    "longitude": 117.14755,
-    "latitude": 34.21822,
+    "longitude": 117.14748,
+    "latitude": 34.21824,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0031_矿科北（东东）",
-    "map_x": 1592.2,
-    "map_y": 536.9
+    "map_x": 1586.2,
+    "map_y": 534.8
   },
   {
     "suid": "401014031100425",
@@ -1171,13 +1171,13 @@
     "station_id": 133297,
     "station_device_count": 6,
     "port_count": 12,
-    "longitude": 117.14733,
-    "latitude": 34.21822,
+    "longitude": 117.14728,
+    "latitude": 34.21824,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0030_矿科北（东）",
-    "map_x": 1573.1,
-    "map_y": 536.9
+    "map_x": 1568.7,
+    "map_y": 534.8
   },
   {
     "suid": "401014031100047",
@@ -1196,13 +1196,13 @@
     "station_id": 133297,
     "station_device_count": 6,
     "port_count": 12,
-    "longitude": 117.14711,
-    "latitude": 34.21822,
+    "longitude": 117.14708,
+    "latitude": 34.21824,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0034_矿科北（中东）",
-    "map_x": 1553.9,
-    "map_y": 536.9
+    "map_x": 1551.3,
+    "map_y": 534.8
   },
   {
     "suid": "401014031100061",
@@ -1221,13 +1221,13 @@
     "station_id": 133297,
     "station_device_count": 6,
     "port_count": 12,
-    "longitude": 117.14689,
-    "latitude": 34.21822,
+    "longitude": 117.14688,
+    "latitude": 34.21824,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0035_矿科北（中西）",
-    "map_x": 1534.7,
-    "map_y": 536.9
+    "map_x": 1533.8,
+    "map_y": 534.8
   },
   {
     "suid": "401014031100264",
@@ -1246,13 +1246,13 @@
     "station_id": 133297,
     "station_device_count": 6,
     "port_count": 12,
-    "longitude": 117.14667,
-    "latitude": 34.21822,
+    "longitude": 117.14668,
+    "latitude": 34.21824,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0032_矿科北（西）",
-    "map_x": 1515.5,
-    "map_y": 536.9
+    "map_x": 1516.4,
+    "map_y": 534.8
   },
   {
     "suid": "401014031100077",
@@ -1271,13 +1271,13 @@
     "station_id": 133297,
     "station_device_count": 6,
     "port_count": 12,
-    "longitude": 117.14645,
-    "latitude": 34.21822,
+    "longitude": 117.14648,
+    "latitude": 34.21824,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0033_矿科北（西西）",
-    "map_x": 1496.3,
-    "map_y": 536.9
+    "map_x": 1498.9,
+    "map_y": 534.8
   },
   {
     "suid": "401013031411401",
@@ -1296,13 +1296,13 @@
     "station_id": 90309,
     "station_device_count": 4,
     "port_count": 12,
-    "longitude": 117.191636,
-    "latitude": 34.221698,
+    "longitude": 117.19199,
+    "latitude": 34.22168,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0023_教4南（东）",
-    "map_x": 433.7,
-    "map_y": 482.6
+    "map_x": 459.5,
+    "map_y": 484.2
   },
   {
     "suid": "401013031411150",
@@ -1321,13 +1321,13 @@
     "station_id": 90309,
     "station_device_count": 4,
     "port_count": 12,
-    "longitude": 117.191706,
-    "latitude": 34.221698,
+    "longitude": 117.19181,
+    "latitude": 34.22168,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0025_教4南（中东）",
-    "map_x": 438.8,
-    "map_y": 482.6
+    "map_x": 446.4,
+    "map_y": 484.2
   },
   {
     "suid": "401013031411402",
@@ -1346,13 +1346,13 @@
     "station_id": 90309,
     "station_device_count": 4,
     "port_count": 12,
-    "longitude": 117.191776,
-    "latitude": 34.221698,
+    "longitude": 117.19163,
+    "latitude": 34.22168,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0026_教4南（中西）",
-    "map_x": 443.9,
-    "map_y": 482.6
+    "map_x": 433.3,
+    "map_y": 484.2
   },
   {
     "suid": "401013031411250",
@@ -1371,13 +1371,13 @@
     "station_id": 90309,
     "station_device_count": 4,
     "port_count": 12,
-    "longitude": 117.191847,
-    "latitude": 34.221698,
+    "longitude": 117.19145,
+    "latitude": 34.22168,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0024_教4南（西）",
-    "map_x": 449.1,
-    "map_y": 482.6
+    "map_x": 420.2,
+    "map_y": 484.2
   },
   {
     "suid": "401013040300042",
@@ -1396,13 +1396,13 @@
     "station_id": 95328,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.194822,
-    "latitude": 34.221536,
+    "longitude": 117.19492,
+    "latitude": 34.22168,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0027_教5东侧（北）",
-    "map_x": 665.6,
-    "map_y": 496.8
+    "map_x": 672.6,
+    "map_y": 484.2
   },
   {
     "suid": "401013031411443",
@@ -1421,13 +1421,13 @@
     "station_id": 95328,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.194892,
-    "latitude": 34.221536,
+    "longitude": 117.19492,
+    "latitude": 34.22154,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0029_教5东侧（中）",
-    "map_x": 670.7,
-    "map_y": 496.8
+    "map_x": 672.6,
+    "map_y": 496.5
   },
   {
     "suid": "401013040300163",
@@ -1446,13 +1446,13 @@
     "station_id": 95328,
     "station_device_count": 3,
     "port_count": 12,
-    "longitude": 117.194962,
-    "latitude": 34.221536,
+    "longitude": 117.19492,
+    "latitude": 34.2214,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0028_教5东侧（南）",
-    "map_x": 675.7,
-    "map_y": 496.8
+    "map_x": 672.6,
+    "map_y": 508.8
   },
   {
     "suid": "401013040300200",
@@ -1499,7 +1499,7 @@
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0091_学1前",
-    "map_x": 825.8,
+    "map_x": 825.7,
     "map_y": 300.5
   },
   {
@@ -1523,8 +1523,8 @@
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0092_学7西侧",
-    "map_x": 956.9,
-    "map_y": 291.4
+    "map_x": 956.8,
+    "map_y": 291.5
   },
   {
     "suid": "401013091100156",
@@ -1591,13 +1591,13 @@
     "station_id": 95240,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.196423,
-    "latitude": 34.220917,
+    "longitude": 117.19638,
+    "latitude": 34.22094,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0095_学13北（1号机）",
-    "map_x": 782.1,
-    "map_y": 551.3
+    "map_x": 778.9,
+    "map_y": 549.3
   },
   {
     "suid": "401013031411391",
@@ -1616,13 +1616,13 @@
     "station_id": 95240,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.196644,
-    "latitude": 34.220918,
+    "longitude": 117.19666,
+    "latitude": 34.22094,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0096_学13北（2号机）",
-    "map_x": 798.1,
-    "map_y": 551.2
+    "map_x": 799.2,
+    "map_y": 549.3
   },
   {
     "suid": "401013040300164",
@@ -1640,13 +1640,13 @@
     "station_id": 95923,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.196035,
-    "latitude": 34.220622,
+    "longitude": 117.19596,
+    "latitude": 34.22063,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0097_学15车棚",
-    "map_x": 753.8,
-    "map_y": 577.3
+    "map_x": 748.3,
+    "map_y": 576.6
   },
   {
     "suid": "401013040300612",
@@ -1665,13 +1665,13 @@
     "station_id": 95923,
     "station_device_count": 2,
     "port_count": 12,
-    "longitude": 117.196105,
-    "latitude": 34.220622,
+    "longitude": 117.19618,
+    "latitude": 34.22063,
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0098_学15西侧",
-    "map_x": 758.9,
-    "map_y": 577.3
+    "map_x": 764.3,
+    "map_y": 576.6
   },
   {
     "suid": "401013040300625",
@@ -1694,7 +1694,7 @@
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0099_学16",
-    "map_x": 734.7,
+    "map_x": 734.6,
     "map_y": 599.7
   },
   {
@@ -1718,7 +1718,7 @@
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0100_学21",
-    "map_x": 993.4,
+    "map_x": 993.3,
     "map_y": 379.4
   },
   {
@@ -1738,13 +1738,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200191,
-    "latitude": 34.223555,
+    "longitude": 117.2001,
+    "latitude": 34.22349,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0072_文昌篮球场（西南）",
-    "map_x": 1056.2,
-    "map_y": 319.2
+    "map_x": 1049.5,
+    "map_y": 324.9
   },
   {
     "suid": "401013032700049",
@@ -1763,13 +1763,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200261,
-    "latitude": 34.223555,
+    "longitude": 117.20026,
+    "latitude": 34.22361,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0075_文昌篮球场（中西北）",
-    "map_x": 1061.3,
-    "map_y": 319.2
+    "map_x": 1061.2,
+    "map_y": 314.3
   },
   {
     "suid": "401013032700036",
@@ -1788,13 +1788,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200331,
-    "latitude": 34.223555,
+    "longitude": 117.20042,
+    "latitude": 34.22349,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0074_文昌篮球场（中东南）",
-    "map_x": 1066.4,
-    "map_y": 319.2
+    "map_x": 1072.8,
+    "map_y": 324.9
   },
   {
     "suid": "401013032700050",
@@ -1813,13 +1813,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200401,
-    "latitude": 34.223555,
+    "longitude": 117.20058,
+    "latitude": 34.22349,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0070_文昌篮球场（东南）",
-    "map_x": 1071.5,
-    "map_y": 319.2
+    "map_x": 1084.5,
+    "map_y": 324.9
   },
   {
     "suid": "401013032700007",
@@ -1838,13 +1838,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200471,
-    "latitude": 34.223555,
+    "longitude": 117.20042,
+    "latitude": 34.22361,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0073_文昌篮球场（中东北）",
-    "map_x": 1076.6,
-    "map_y": 319.2
+    "map_x": 1072.8,
+    "map_y": 314.3
   },
   {
     "suid": "401013040300004",
@@ -1863,13 +1863,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200541,
-    "latitude": 34.223555,
+    "longitude": 117.20058,
+    "latitude": 34.22361,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0069_文昌篮球场（东北）",
-    "map_x": 1081.7,
-    "map_y": 319.2
+    "map_x": 1084.5,
+    "map_y": 314.3
   },
   {
     "suid": "401013040300611",
@@ -1888,13 +1888,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200611,
-    "latitude": 34.223555,
+    "longitude": 117.2001,
+    "latitude": 34.22361,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0071_文昌篮球场（西北）",
-    "map_x": 1086.8,
-    "map_y": 319.2
+    "map_x": 1049.5,
+    "map_y": 314.3
   },
   {
     "suid": "401013040300601",
@@ -1913,13 +1913,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200681,
-    "latitude": 34.223555,
+    "longitude": 117.20026,
+    "latitude": 34.22349,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0076_文昌篮球场（中西南）",
-    "map_x": 1091.9,
-    "map_y": 319.2
+    "map_x": 1061.2,
+    "map_y": 324.9
   },
   {
     "suid": "401011062900465",
@@ -1938,13 +1938,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200751,
-    "latitude": 34.223555,
+    "longitude": 117.20074,
+    "latitude": 34.22361,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0066_文昌篮球场（9号机）",
-    "map_x": 1097,
-    "map_y": 319.2
+    "map_x": 1096.1,
+    "map_y": 314.3
   },
   {
     "suid": "401014031100036",
@@ -1963,13 +1963,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200822,
-    "latitude": 34.223555,
+    "longitude": 117.20074,
+    "latitude": 34.22349,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0067_文昌篮球场（10号机）",
-    "map_x": 1102.2,
-    "map_y": 319.2
+    "map_x": 1096.1,
+    "map_y": 324.9
   },
   {
     "suid": "401014031100018",
@@ -1988,13 +1988,13 @@
     "station_id": 99445,
     "station_device_count": 11,
     "port_count": 12,
-    "longitude": 117.200892,
-    "latitude": 34.223556,
+    "longitude": 117.2009,
+    "latitude": 34.22355,
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0068_文昌篮球场（11号机）",
-    "map_x": 1107.2,
-    "map_y": 319.1
+    "map_x": 1107.8,
+    "map_y": 319.6
   },
   {
     "suid": "401014010200501",
@@ -2017,7 +2017,7 @@
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0064_体育馆南停车场",
-    "map_x": 808.5,
+    "map_x": 808.4,
     "map_y": 110.4
   },
   {
@@ -2041,8 +2041,8 @@
     "model_code": "BL12-KGN",
     "org_name": "徐海学院",
     "pinyin_sort_key": "0090_徐海学院北广场",
-    "map_x": 884.1,
-    "map_y": 361.9
+    "map_x": 884.0,
+    "map_y": 362.0
   },
   {
     "suid": "401011062900020",
@@ -2065,7 +2065,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0022_家属区育超市西侧",
-    "map_x": 738.4,
+    "map_x": 738.3,
     "map_y": 731.7
   },
   {
@@ -2089,7 +2089,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0085_小高层5号楼北侧",
-    "map_x": 997.1,
+    "map_x": 997.0,
     "map_y": 854.4
   },
   {
@@ -2114,7 +2114,7 @@
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0004_单3车棚",
     "map_x": 505.2,
-    "map_y": 644.1
+    "map_y": 644.2
   },
   {
     "suid": "401011062900456",
@@ -2137,7 +2137,7 @@
     "model_code": "BL12-KGN",
     "org_name": "中国矿业大学",
     "pinyin_sort_key": "0049_青4楼南侧",
-    "map_x": 636.4,
+    "map_x": 636.3,
     "map_y": 679.1
   },
   {
@@ -2185,7 +2185,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0104_G4楼",
-    "map_x": 980.5,
+    "map_x": 980.4,
     "map_y": 933.5
   },
   {
@@ -2210,7 +2210,7 @@
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0105_G6楼",
     "map_x": 403.2,
-    "map_y": 579.7
+    "map_y": 579.8
   },
   {
     "suid": "401014031100217",
@@ -2281,7 +2281,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0005_东2楼",
-    "map_x": 802,
+    "map_x": 801.9,
     "map_y": 788.3
   },
   {
@@ -2300,13 +2300,13 @@
     "station_id": 92395,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.191076,
-    "latitude": 34.220724,
+    "longitude": 117.19108,
+    "latitude": 34.22072,
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0006_东6楼",
-    "map_x": 393,
-    "map_y": 568.3
+    "map_x": 393.2,
+    "map_y": 568.7
   },
   {
     "suid": "401013031411111",
@@ -2324,12 +2324,12 @@
     "station_id": 92396,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.191316,
-    "latitude": 34.220719,
+    "longitude": 117.19136,
+    "latitude": 34.22072,
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0007_东8楼",
-    "map_x": 410.4,
+    "map_x": 413.6,
     "map_y": 568.7
   },
   {
@@ -2348,13 +2348,13 @@
     "station_id": 92397,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.191089,
-    "latitude": 34.220721,
+    "longitude": 117.19162,
+    "latitude": 34.22072,
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0008_东10楼",
-    "map_x": 393.9,
-    "map_y": 568.6
+    "map_x": 432.5,
+    "map_y": 568.7
   },
   {
     "suid": "401014031100263",
@@ -2377,7 +2377,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0009_东28",
-    "map_x": 621.8,
+    "map_x": 621.7,
     "map_y": 788.3
   },
   {
@@ -2401,8 +2401,8 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0010_东29",
-    "map_x": 921.5,
-    "map_y": 562.1
+    "map_x": 921.4,
+    "map_y": 562.2
   },
   {
     "suid": "401014031100146",
@@ -2425,7 +2425,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0011_东30",
-    "map_x": 938,
+    "map_x": 937.9,
     "map_y": 548.7
   },
   {
@@ -2449,7 +2449,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0012_东31",
-    "map_x": 953.3,
+    "map_x": 953.2,
     "map_y": 542.2
   },
   {
@@ -2474,7 +2474,7 @@
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0077_西3",
     "map_x": 691.9,
-    "map_y": 794.4
+    "map_y": 794.5
   },
   {
     "suid": "401011062900452",
@@ -2516,13 +2516,13 @@
     "station_id": 118017,
     "station_device_count": 1,
     "port_count": 12,
-    "longitude": 117.191148,
-    "latitude": 34.220739,
+    "longitude": 117.19105,
+    "latitude": 34.22092,
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0079_西9",
-    "map_x": 398.2,
-    "map_y": 567
+    "map_x": 391.1,
+    "map_y": 551.1
   },
   {
     "suid": "401014031100239",
@@ -2569,8 +2569,8 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0081_西19",
-    "map_x": 807.2,
-    "map_y": 973.5
+    "map_x": 807.1,
+    "map_y": 973.6
   },
   {
     "suid": "401014010200656",
@@ -2593,7 +2593,7 @@
     "model_code": "BL12-KGN",
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0082_西20",
-    "map_x": 748.1,
+    "map_x": 748.0,
     "map_y": 977.2
   },
   {
@@ -2642,6 +2642,6 @@
     "org_name": "文昌家属区",
     "pinyin_sort_key": "0084_西28",
     "map_x": 140.8,
-    "map_y": 825.2
+    "map_y": 825.3
   }
 ]
