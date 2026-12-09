@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import { ChargingPileItem } from '../types';
 import {
   buildAlipayJumpTarget,
-  generatePileQrDataUrl,
+  buildPileQrImageUrl,
   isWeChatBrowser,
+  preloadPileQrImage,
 } from '../utils/miniProgramJump';
 
 interface MiniProgramActionsProps {
@@ -16,36 +17,24 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
   ({ pile, layout = 'stacked' }) => {
     const inWeChat = useMemo(() => isWeChatBrowser(), []);
     const alipayTarget = useMemo(() => buildAlipayJumpTarget(pile.suid), [pile.suid]);
+    const qrImageUrl = useMemo(() => buildPileQrImageUrl(pile.suid), [pile.suid]);
 
     const [qrOpen, setQrOpen] = useState(false);
-    const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+    const [qrLoaded, setQrLoaded] = useState(false);
     const [qrError, setQrError] = useState(false);
 
-    // 微信环境下提前预热该桩二维码，点击「前往微信小程序」时零延迟呈现
+    // 微信环境下提前预加载真实 HTTPS PNG 二维码到浏览器缓存，打开弹窗零延迟呈现
     useEffect(() => {
-      if (!inWeChat && !qrOpen) return;
-      let cancelled = false;
+      setQrLoaded(false);
       setQrError(false);
-
-      generatePileQrDataUrl(pile.suid)
-        .then((url) => {
-          if (!cancelled) {
-            setQrDataUrl(url);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setQrError(true);
-          }
-        });
-
-      return () => {
-        cancelled = true;
-      };
-    }, [inWeChat, qrOpen, pile.suid]);
+      if (inWeChat) {
+        preloadPileQrImage(pile.suid);
+      }
+    }, [inWeChat, pile.suid]);
 
     useEffect(() => {
       if (!qrOpen) return;
+      setQrError(false);
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
           setQrOpen(false);
@@ -53,7 +42,7 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [qrOpen]);
+    }, [qrOpen, pile.suid]);
 
     const textBtnClass =
       'group inline-flex items-center gap-0.5 text-left text-[12px] leading-snug text-[#161617]/85 hover:text-[#161617] active:opacity-60 transition-opacity whitespace-nowrap focus:outline-none';
@@ -112,15 +101,17 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
               role="dialog"
               aria-modal="true"
               aria-label={`${pile.name} 微信小程序二维码`}
-              onClick={() => setQrOpen(false)}
-              className="fixed inset-0 z-[75] bg-black/45 backdrop-blur-[2px] flex items-center justify-center px-6 animate-[fadeIn_160ms_ease-out]"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setQrOpen(false);
+                }
+              }}
+              className="fixed inset-0 z-[75] bg-black/50 flex items-center justify-center px-6 select-none animate-[fadeIn_140ms_ease-out]"
             >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[276px] bg-white rounded-xl px-5 pt-4 pb-5 shadow-[0_16px_42px_rgba(0,0,0,0.2)] text-center animate-[modalPop_180ms_cubic-bezier(0.32,0.72,0,1)]"
-              >
+              {/* 卡片容器不绑定 stopPropagation、不附加 transform / backdrop-filter，保证微信 WKWebView 原生手势命中 */}
+              <div className="w-full max-w-[280px] bg-white rounded-xl px-5 pt-4 pb-5 shadow-[0_16px_42px_rgba(0,0,0,0.22)] text-center select-none">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06]">
-                  <span className="text-[14.5px] font-medium text-[#161617] truncate text-left">
+                  <span className="text-[14.5px] font-medium text-[#161617] truncate text-left select-none pointer-events-none">
                     {pile.name}
                   </span>
                   <button
@@ -143,30 +134,57 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
                   </button>
                 </div>
 
-                <div className="pt-3.5 pb-2.5 flex items-center justify-center">
-                  {qrDataUrl ? (
-                    <img
-                      src={qrDataUrl}
-                      alt={`${pile.name} 微信充电二维码`}
-                      style={{
-                        WebkitTouchCallout: 'default',
-                        userSelect: 'auto',
-                      }}
-                      className="w-[196px] h-[196px] block mx-auto bg-white rounded"
-                    />
-                  ) : qrError ? (
-                    <div className="w-[196px] h-[196px] flex items-center justify-center text-[12.5px] text-[#AB372F]">
-                      二维码生成失败，请重试
+                <div className="py-4 flex items-center justify-center">
+                  {qrError ? (
+                    <div className="w-[216px] h-[216px] flex items-center justify-center text-[12.5px] text-[#AB372F] select-none">
+                      二维码加载失败，请重试
                     </div>
                   ) : (
-                    <div className="w-[196px] h-[196px] rounded bg-[#F3F5F3] animate-pulse" />
+                    <div className="relative w-[216px] h-[216px] mx-auto">
+                      {!qrLoaded && (
+                        <div className="absolute inset-0 rounded bg-[#F3F5F3] animate-pulse pointer-events-none" />
+                      )}
+                      <img
+                        ref={(el) => {
+                          if (el && el.complete && el.naturalWidth > 0 && !qrLoaded) {
+                            setQrLoaded(true);
+                          }
+                        }}
+                        src={qrImageUrl}
+                        alt=""
+                        draggable={false}
+                        onLoad={() => setQrLoaded(true)}
+                        onError={() => setQrError(true)}
+                        onClick={() => {
+                          const bridge = (
+                            window as unknown as {
+                              WeixinJSBridge?: {
+                                invoke?: (
+                                  api: string,
+                                  params: { current: string; urls: string[] }
+                                ) => void;
+                              };
+                            }
+                          ).WeixinJSBridge;
+                          if (bridge && typeof bridge.invoke === 'function') {
+                            bridge.invoke('imagePreview', {
+                              current: qrImageUrl,
+                              urls: [qrImageUrl],
+                            });
+                          }
+                        }}
+                        className={`wechat-qr-img w-[216px] h-[216px] block bg-white rounded transition-opacity duration-150 ${
+                          qrLoaded ? 'opacity-100' : 'opacity-0'
+                        }`}
+                      />
+                    </div>
                   )}
                 </div>
 
-                <p className="text-[13px] font-medium text-[#161617] leading-snug select-none">
+                <p className="text-[13px] font-medium text-[#161617] leading-snug select-none pointer-events-none">
                   长按二维码扫描前往微信小程序
                 </p>
-                <p className="mt-1 text-[11px] text-[#8E8E93] font-mono leading-tight select-none">
+                <p className="mt-1 text-[11px] text-[#8E8E93] font-mono leading-tight select-none pointer-events-none">
                   {pile.suid}
                 </p>
               </div>

@@ -1,6 +1,6 @@
 const PILE_QR_BASE_URL = 'http://iot.rebuildware.com/p/';
 
-const qrDataUrlCache = new Map<string, Promise<string>>();
+const preloadedQrUrls = new Set<string>();
 
 /**
  * 判断当前是否处于微信内置浏览器环境（MicroMessenger）
@@ -46,6 +46,30 @@ export function buildPileQrPayloadUrl(suid: string): string {
 }
 
 /**
+ * 生成服务端真实 HTTPS PNG 二维码地址（如 https://cdz.termique.top/api/piles/{suid}/qrcode.png）
+ * 避免使用 data:image Base64 导致 iOS 微信放弃接管而回退触发 iPhone 系统「共享/拷贝/查询」菜单
+ */
+export function buildPileQrImageUrl(suid: string): string {
+  const pathPart = `/api/piles/${encodeURIComponent(suid.trim())}/qrcode.png`;
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}${pathPart}`;
+  }
+  return pathPart;
+}
+
+/**
+ * 在微信环境下静默预热该桩 HTTPS PNG 二维码到浏览器缓存，点击弹窗时零等待呈现
+ */
+export function preloadPileQrImage(suid: string): void {
+  if (typeof Image === 'undefined') return;
+  const url = buildPileQrImageUrl(suid);
+  if (preloadedQrUrls.has(url)) return;
+  preloadedQrUrls.add(url);
+  const img = new Image();
+  img.src = url;
+}
+
+/**
  * 生成支付宝小程序跳转目标：
  * - 手机外部浏览器（Safari / Chrome 等）：直接调用 alipays:// 扫码路由协议一步唤起支付宝对应充电桩，不离开当前页面
  * - 微信内置浏览器 / PC 桌面浏览器：使用支付宝官方 https://ds.alipay.com/?scheme=... 中转页，避免协议被静默拦截或桌面弹窗报错
@@ -72,40 +96,4 @@ export function buildAlipayJumpTarget(suid: string): {
     href: `https://ds.alipay.com/?scheme=${encodeURIComponent(alipayScheme)}`,
     openInNewTab: !isMobile && !inWeChat,
   };
-}
-
-/**
- * 按需加载 qrcode 库并在本地生成高清 PNG DataURL（必须为真实 PNG <img> 才可触发微信长按识别二维码）
- */
-export function generatePileQrDataUrl(suid: string): Promise<string> {
-  const normalized = suid.trim();
-  const cached = qrDataUrlCache.get(normalized);
-  if (cached) {
-    return cached;
-  }
-
-  const task = import('qrcode')
-    .then((mod) => {
-      const toDataURL = mod.toDataURL ?? mod.default?.toDataURL;
-      if (typeof toDataURL !== 'function') {
-        throw new Error('QRCode.toDataURL unavailable');
-      }
-      return toDataURL(buildPileQrPayloadUrl(normalized), {
-        type: 'image/png',
-        width: 360,
-        margin: 3,
-        errorCorrectionLevel: 'M',
-        color: {
-          dark: '#161617',
-          light: '#FFFFFF',
-        },
-      });
-    })
-    .catch((err) => {
-      qrDataUrlCache.delete(normalized);
-      throw err;
-    });
-
-  qrDataUrlCache.set(normalized, task);
-  return task;
 }

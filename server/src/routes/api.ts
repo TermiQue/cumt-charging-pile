@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Request, Response, Router } from 'express';
 import fs from 'fs';
 import path from 'path';
+import QRCode from 'qrcode';
 import { config } from '../config';
 import { database } from '../db/database';
 import { pileRepository } from '../db/pileRepository';
@@ -35,6 +36,9 @@ const adminStatsLimiter = createIpRateLimiter({
 
 // 基于文件 mtime 的零磁盘开销热加载缓存：替换 server/data/help.md 后无需重启自动生效
 let cachedHelpDoc: { mtimeMs: number; markdown: string } | null = null;
+
+// 充电桩微信扫码 PNG 二维码内存缓存（107 台桩总计不足 300KB，零磁盘 I/O）
+const pileQrPngCache = new Map<string, Buffer>();
 
 function resolveHelpMarkdownPath(): string {
   const candidates = [
@@ -151,6 +155,46 @@ apiRouter.get('/admin/stats', adminStatsLimiter, async (req: Request, res: Respo
       error: err instanceof Error ? err.message : String(err),
     });
     res.status(500).json({ error: '获取统计数据失败' });
+  }
+});
+
+/**
+ * 获取单座充电桩真实 HTTPS PNG 二维码图片
+ * （iOS 微信 WKWebView 仅对真实 http/https 图片 URL 稳定唤起微信原生「识别图中二维码」菜单，data:image Base64 会降级触发 iOS 系统「共享/拷贝/查询」菜单）
+ */
+apiRouter.get('/piles/:suid/qrcode.png', statusQueryLimiter, async (req: Request, res: Response) => {
+  try {
+    const suid = String(req.params.suid || '').trim();
+    if (!pileRepository.isValidSuid(suid)) {
+      res.status(404).end();
+      return;
+    }
+
+    let pngBuffer = pileQrPngCache.get(suid);
+    if (!pngBuffer) {
+      const payloadUrl = `http://iot.rebuildware.com/p/${encodeURIComponent(suid)}`;
+      pngBuffer = await QRCode.toBuffer(payloadUrl, {
+        type: 'png',
+        width: 440,
+        margin: 4,
+        errorCorrectionLevel: 'M',
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF',
+        },
+      });
+      pileQrPngCache.set(suid, pngBuffer);
+    }
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', String(pngBuffer.length));
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.status(200).send(pngBuffer);
+  } catch (err) {
+    log.error('生成充电桩二维码 PNG 失败', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    res.status(500).end();
   }
 });
 
