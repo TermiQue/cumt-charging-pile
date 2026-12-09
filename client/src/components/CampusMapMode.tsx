@@ -189,6 +189,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   const sheetScrollAnimRafRef = useRef<number>(0);
   const preFocusCameraRef = useRef<CameraState | null>(null);
   const preDetailSheetRatioRef = useRef<number | null>(null);
+  const preDetailCameraScaleRef = useRef<number | null>(null);
   const userAdjustedMapInSheetRef = useRef<boolean>(false);
   const initializedCampusRef = useRef<CampusCode | null>(null);
 
@@ -409,8 +410,8 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     (next: CameraState, visibleW: number, visibleH: number): CameraState => {
       const b = CAMPUS_VIEW_BOUNDS[campus];
       const s = clamp(next.scale, minScale, maxScale);
-      const padX = Math.max(120, visibleW * 0.44);
-      const padY = Math.max(90, visibleH * 0.45);
+      const padX = visibleW * 0.5;
+      const padY = visibleH * 0.5;
 
       const minTx = padX - b.maxX * s;
       const maxTx = visibleW - padX - b.minX * s;
@@ -482,6 +483,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       setSheetExpandedSuid(null);
       preFocusCameraRef.current = null;
       preDetailSheetRatioRef.current = null;
+      preDetailCameraScaleRef.current = null;
       userAdjustedMapInSheetRef.current = false;
       setCamera(computeOverviewCamera(campus, containerSize.w, containerSize.h));
     }
@@ -497,6 +499,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     setSheetExpandedSuid(null);
     setSelectedGroupKey(null);
     preDetailSheetRatioRef.current = null;
+    preDetailCameraScaleRef.current = null;
 
     if (preFocusCameraRef.current && !userAdjustedMapInSheetRef.current) {
       animateCameraTo(
@@ -537,23 +540,79 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     userAdjustedMapInSheetRef.current = false;
   }, [containerSize.w, containerSize.h, clampCamera, animateCameraTo]);
 
-  // PC 端键盘 Esc 逐级关闭展开详情或组团侧栏
+  const collapseExpandedPileToGroup = useCallback(() => {
+    const desktopMode = isDesktopRef.current;
+    const restoredScale = preDetailCameraScaleRef.current ?? cameraRef.current.scale;
+    preDetailCameraScaleRef.current = null;
+    setSheetExpandedSuid(null);
+
+    if (!desktopMode) {
+      const restoredRatio = clamp(
+        Math.min(
+          sheetRatioRef.current,
+          preDetailSheetRatioRef.current ?? DEFAULT_SHEET_RATIO
+        ),
+        MIN_OPEN_SHEET_RATIO,
+        MAX_OPEN_SHEET_RATIO
+      );
+      preDetailSheetRatioRef.current = null;
+      setSheetRatio(restoredRatio);
+
+      if (selectedGroup) {
+        const restoredUpperH = Math.max(
+          110,
+          containerSize.h * (1 - restoredRatio)
+        );
+        animateCameraTo(
+          clampCamera(
+            {
+              scale: restoredScale,
+              tx: containerSize.w * 0.5 - selectedGroup.x * restoredScale,
+              ty: restoredUpperH * 0.5 - selectedGroup.y * restoredScale,
+            },
+            containerSize.w,
+            restoredUpperH
+          ),
+          300
+        );
+      }
+    } else if (selectedGroup) {
+      const box = getVisibleMapBox(undefined, drawerWidthRef.current);
+      animateCameraTo(
+        clampCamera(
+          {
+            scale: restoredScale,
+            tx: box.w * 0.5 - selectedGroup.x * restoredScale,
+            ty: box.h * 0.5 - selectedGroup.y * restoredScale,
+          },
+          box.w,
+          box.h
+        ),
+        300
+      );
+    }
+  }, [
+    selectedGroup,
+    containerSize.w,
+    containerSize.h,
+    getVisibleMapBox,
+    clampCamera,
+    animateCameraTo,
+  ]);
+
+  // PC 端键盘 Esc 逐级关闭展开详情（回退至桩组聚焦）或关闭组团侧栏
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (sheetExpandedSuid !== null) {
-        setSheetExpandedSuid(null);
-        if (!isDesktopRef.current && preDetailSheetRatioRef.current !== null) {
-          setSheetRatio(preDetailSheetRatioRef.current);
-          preDetailSheetRatioRef.current = null;
-        }
+        collapseExpandedPileToGroup();
       } else if (selectedGroupKey !== null) {
         closeGroupPanel();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [sheetExpandedSuid, selectedGroupKey, closeGroupPanel]);
+  }, [sheetExpandedSuid, selectedGroupKey, collapseExpandedPileToGroup, closeGroupPanel]);
 
   const focusOnGroup = useCallback(
     (group: PileGroupCluster) => {
@@ -596,6 +655,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
         setSelectedGroupKey((prevKey) => {
           if (prevKey !== group.key) {
             setSheetExpandedSuid(null);
+            preDetailCameraScaleRef.current = null;
             if (sheetScrollRef.current) sheetScrollRef.current.scrollTop = 0;
           }
           return group.key;
@@ -639,6 +699,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       setSelectedGroupKey((prevKey) => {
         if (prevKey !== group.key) {
           setSheetExpandedSuid(null);
+          preDetailCameraScaleRef.current = null;
           if (sheetScrollRef.current) {
             sheetScrollRef.current.scrollTop = 0;
           }
@@ -751,6 +812,40 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     clampCamera,
     cancelCameraAnimation,
   ]);
+
+  const resolveTappedSiblingPile = useCallback(
+    (clientX: number, clientY: number, targetEl: EventTarget | null): ChargingPileItem | null => {
+      if (!selectedGroup) return null;
+      if (targetEl instanceof Element) {
+        const pileNode = targetEl.closest('[data-pile-suid]');
+        const pSuid = pileNode?.getAttribute('data-pile-suid');
+        if (pSuid) {
+          return selectedGroup.piles.find((p) => p.suid === pSuid) || null;
+        }
+      }
+
+      const stage = mapStageRef.current;
+      if (!stage) return null;
+      const rect = stage.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const cur = cameraRef.current;
+
+      let bestPile: ChargingPileItem | null = null;
+      let bestDist = 22;
+      for (const p of selectedGroup.piles) {
+        const pxScreen = p.mapX * cur.scale + cur.tx;
+        const pyScreen = p.mapY * cur.scale + cur.ty;
+        const d = Math.hypot(pxScreen - sx, pyScreen - sy);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestPile = p;
+        }
+      }
+      return bestPile;
+    },
+    [selectedGroup]
+  );
 
   const resolveTappedGroup = useCallback(
     (clientX: number, clientY: number, targetEl: EventTarget | null): PileGroupCluster | null => {
@@ -919,10 +1014,22 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       pointers.size === 0 &&
       performance.now() - tap.startTime < 480
     ) {
-      const hitGroup = resolveTappedGroup(e.clientX, e.clientY, e.target);
-      if (hitGroup) {
-        focusOnGroup(hitGroup);
+      if (sheetExpandedSuid !== null) {
+        // 单桩详情态下所有桩组圆点已隐藏，点击同组兄弟单桩点位可直接切换聚焦该单桩
+        const hitPile = resolveTappedSiblingPile(e.clientX, e.clientY, e.target);
+        if (hitPile && hitPile.suid !== sheetExpandedSuid) {
+          handleToggleSheetPileExpand(hitPile.suid);
+          return;
+        }
       } else {
+        const hitGroup = resolveTappedGroup(e.clientX, e.clientY, e.target);
+        if (hitGroup) {
+          focusOnGroup(hitGroup);
+          return;
+        }
+      }
+
+      {
         const now = performance.now();
         const prevEmpty = lastEmptyTapRef.current;
         if (
@@ -1220,108 +1327,72 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       const willOpen = sheetExpandedSuid !== suid;
       const desktopMode = isDesktopRef.current;
 
-      if (willOpen) {
-        onTrackExpand(suid);
+      if (!willOpen) {
+        collapseExpandedPileToGroup();
+        return;
+      }
 
-        if (desktopMode) {
-          const box = getVisibleMapBox(undefined, drawerWidthRef.current);
-          const cur = cameraRef.current;
-          const targetPile = selectedGroup?.piles.find((p) => p.suid === suid);
-          const fx = targetPile ? targetPile.mapX : selectedGroup?.x ?? 0;
-          const fy = targetPile ? targetPile.mapY : selectedGroup?.y ?? 0;
-          animateCameraTo(
-            clampCamera(
-              {
-                scale: cur.scale,
-                tx: box.w * 0.5 - fx * cur.scale,
-                ty: box.h * 0.5 - fy * cur.scale,
-              },
-              box.w,
-              box.h
-            ),
-            300
-          );
-        } else {
-          if (sheetExpandedSuid === null) {
-            preDetailSheetRatioRef.current = clamp(
-              sheetRatioRef.current || DEFAULT_SHEET_RATIO,
-              MIN_OPEN_SHEET_RATIO,
-              DETAIL_EXPANDED_SHEET_RATIO
-            );
-          }
-          setSheetRatio(DETAIL_EXPANDED_SHEET_RATIO);
+      onTrackExpand(suid);
+      const cur = cameraRef.current;
+      if (sheetExpandedSuid === null) {
+        preDetailCameraScaleRef.current = cur.scale;
+      }
 
-          const minUpperH = Math.max(
-            64,
-            containerSize.h * (1 - DETAIL_EXPANDED_SHEET_RATIO)
-          );
-          const cur = cameraRef.current;
-          const targetPile = selectedGroup?.piles.find((p) => p.suid === suid);
-          const focusX = targetPile ? targetPile.mapX : selectedGroup?.x ?? 0;
-          const focusY = targetPile ? targetPile.mapY : selectedGroup?.y ?? 0;
+      const targetPile =
+        selectedGroup?.piles.find((p) => p.suid === suid) ||
+        piles.find((p) => p.suid === suid) ||
+        null;
+      const focusX = targetPile ? targetPile.mapX : selectedGroup?.x ?? 0;
+      const focusY = targetPile ? targetPile.mapY : selectedGroup?.y ?? 0;
+      const targetScale = Math.max(
+        cur.scale,
+        clamp(fitScale * (desktopMode ? 4.4 : 6.2), 1.65, maxScale * 0.72)
+      );
 
-          animateCameraTo(
-            clampCamera(
-              {
-                scale: cur.scale,
-                tx: containerSize.w * 0.5 - focusX * cur.scale,
-                ty: minUpperH * 0.5 - focusY * cur.scale,
-              },
-              containerSize.w,
-              minUpperH
-            ),
-            300
-          );
-        }
-      } else if (!desktopMode) {
-        const restoredRatio = clamp(
-          Math.min(
-            sheetRatioRef.current,
-            preDetailSheetRatioRef.current ?? DEFAULT_SHEET_RATIO
-          ),
-          MIN_OPEN_SHEET_RATIO,
-          MAX_OPEN_SHEET_RATIO
-        );
-        preDetailSheetRatioRef.current = null;
-        setSheetRatio(restoredRatio);
-
-        if (selectedGroup) {
-          const restoredUpperH = Math.max(
-            110,
-            containerSize.h * (1 - restoredRatio)
-          );
-          const cur = cameraRef.current;
-          animateCameraTo(
-            clampCamera(
-              {
-                scale: cur.scale,
-                tx: containerSize.w * 0.5 - selectedGroup.x * cur.scale,
-                ty: restoredUpperH * 0.5 - selectedGroup.y * cur.scale,
-              },
-              containerSize.w,
-              restoredUpperH
-            ),
-            300
-          );
-        }
-      } else if (selectedGroup) {
+      if (desktopMode) {
         const box = getVisibleMapBox(undefined, drawerWidthRef.current);
-        const cur = cameraRef.current;
         animateCameraTo(
           clampCamera(
             {
-              scale: cur.scale,
-              tx: box.w * 0.5 - selectedGroup.x * cur.scale,
-              ty: box.h * 0.5 - selectedGroup.y * cur.scale,
+              scale: targetScale,
+              tx: box.w * 0.5 - focusX * targetScale,
+              ty: box.h * 0.5 - focusY * targetScale,
             },
             box.w,
             box.h
           ),
           300
         );
+      } else {
+        if (sheetExpandedSuid === null) {
+          preDetailSheetRatioRef.current = clamp(
+            sheetRatioRef.current || DEFAULT_SHEET_RATIO,
+            MIN_OPEN_SHEET_RATIO,
+            DETAIL_EXPANDED_SHEET_RATIO
+          );
+        }
+        setSheetRatio(DETAIL_EXPANDED_SHEET_RATIO);
+
+        const minUpperH = Math.max(
+          64,
+          containerSize.h * (1 - DETAIL_EXPANDED_SHEET_RATIO)
+        );
+
+        animateCameraTo(
+          clampCamera(
+            {
+              scale: targetScale,
+              tx: containerSize.w * 0.5 - focusX * targetScale,
+              ty: minUpperH * 0.46 - focusY * targetScale,
+            },
+            containerSize.w,
+            minUpperH
+          ),
+          300
+        );
       }
 
-      setSheetExpandedSuid(willOpen ? suid : null);
+      setSheetExpandedSuid(suid);
 
       if (willOpen && sheetScrollRef.current) {
         const scrollBox = sheetScrollRef.current;
@@ -1359,9 +1430,13 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     [
       sheetExpandedSuid,
       selectedGroup,
+      piles,
+      fitScale,
+      maxScale,
       containerSize.w,
       containerSize.h,
       onTrackExpand,
+      collapseExpandedPileToGroup,
       getVisibleMapBox,
       clampCamera,
       animateCameraTo,
@@ -1510,6 +1585,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
               groupStatusMeta={groupStatusMeta}
               statuses={statuses}
               selectedGroupKey={selectedGroupKey}
+              focusedPileSuid={sheetExpandedSuid}
             />
             {projectedUserLocation && (
               <UserLocationMarker
