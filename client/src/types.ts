@@ -4,7 +4,14 @@ export type PortBarState = 'available' | 'unavailable' | 'almost_full';
 
 export type PortStatusLabel = '可用' | '将满' | '占用' | '故障' | '离线';
 
-export type UsageActionType = 'expand' | 'inspect_port' | 'search_hit' | 'refresh_focus';
+export type StartPageMode = 'home' | 'map';
+
+export type UsageActionType =
+  | 'expand'
+  | 'inspect_port'
+  | 'search_hit'
+  | 'refresh_focus'
+  | 'map_group';
 
 export interface CampusSearchHistory {
   nh: string[];
@@ -64,6 +71,7 @@ export interface AuthUser {
 export interface AuthSessionResponse {
   token: string;
   user: AuthUser;
+  defaultPage?: StartPageMode;
   pinnedSuids: string[];
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;

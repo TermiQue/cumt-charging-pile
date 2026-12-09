@@ -9,6 +9,7 @@ import {
   fetchPileNodes,
   getLocalSearchHistory,
   getStoredAuthToken,
+  getStoredDefaultStartPage,
   movePinnedChargingPile,
   pinChargingPile,
   removeRemoteSearchHistory,
@@ -16,7 +17,9 @@ import {
   requestUserLocationOnce,
   saveLocalSearchHistory,
   setStoredAuthToken,
+  setStoredDefaultStartPage,
   unpinChargingPile,
+  updateUserPreferencesApi,
   UserCoordinates,
 } from './api';
 import { CampusMapMode } from './components/CampusMapMode';
@@ -31,6 +34,7 @@ import {
   ChargingPileItem,
   PileLiveStatus,
   PinnedPileSummary,
+  StartPageMode,
   UsageActionType,
 } from './types';
 
@@ -103,13 +107,20 @@ function mergeCampusHistoryLists(primary: string[], secondary: string[]): string
 }
 
 export const App: React.FC = () => {
-  const [activePage, setActivePage] = useState<'home' | 'map'>('home');
+  const [defaultStartPage, setDefaultStartPage] = useState<StartPageMode>(() =>
+    getStoredDefaultStartPage()
+  );
+  const [activePage, setActivePage] = useState<'home' | 'map'>(() =>
+    getStoredDefaultStartPage()
+  );
   const [menuExpanded, setMenuExpanded] = useState(false);
   const [legendExpanded, setLegendExpanded] = useState(false);
 
   const [authToken, setAuthToken] = useState<string | null>(() => getStoredAuthToken());
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [pinnedSuids, setPinnedSuids] = useState<string[]>([]);
+  // 用于列表排序的置顶序列：在展开某桩详细信息期间取消置顶时不立即改变序列，关闭详细信息后再同步改变
+  const [sortPinnedSuids, setSortPinnedSuids] = useState<string[]>([]);
   const [searchHistory, setSearchHistory] = useState<CampusSearchHistory>(() =>
     getLocalSearchHistory()
   );
@@ -128,6 +139,7 @@ export const App: React.FC = () => {
   const [renderedCount, setRenderedCount] = useState(INITIAL_RENDER_SLICE);
   const [statuses, setStatuses] = useState<Record<string, PileLiveStatus>>({});
   const [expandedSuid, setExpandedSuid] = useState<string | null>(null);
+  const [mapExpandedSuid, setMapExpandedSuid] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -140,11 +152,22 @@ export const App: React.FC = () => {
   const coordsRef = useRef<UserCoordinates | null>(null);
   const campusRef = useRef<CampusCode>('nh');
   const hasManualCampusChoiceRef = useRef(false);
+  const hasManualNavChoiceRef = useRef(false);
   const manualSortChoiceRef = useRef<SortMode | null>(null);
   const sortNoticeTimerRef = useRef<number | null>(null);
   const searchCommitTimerRef = useRef<number | null>(null);
+  const deferredPinSyncTimerRef = useRef<number | null>(null);
   const lastInspectReportMapRef = useRef<Map<string, number>>(new Map());
+  const lastMapGroupReportRef = useRef<Map<string, number>>(new Map());
+  const mapFocusSuidsRef = useRef<string[]>([]);
   const frequencyScoresRef = useRef<Record<string, number>>({});
+  const pinnedSuidsRef = useRef<string[]>([]);
+  pinnedSuidsRef.current = pinnedSuids;
+
+  const activeExpandedSuid = activePage === 'map' ? mapExpandedSuid : expandedSuid;
+  const activeExpandedSuidRef = useRef<string | null>(null);
+  activeExpandedSuidRef.current = activeExpandedSuid;
+  const prevActiveExpandedRef = useRef<string | null>(null);
 
   const nearSuidsRef = useRef<Set<string>>(new Set());
   const visibleSuidsRef = useRef<Set<string>>(new Set());
@@ -163,8 +186,31 @@ export const App: React.FC = () => {
       scrollAnimCleanupRef.current?.();
       if (sortNoticeTimerRef.current !== null) window.clearTimeout(sortNoticeTimerRef.current);
       if (searchCommitTimerRef.current !== null) window.clearTimeout(searchCommitTimerRef.current);
+      if (deferredPinSyncTimerRef.current !== null) {
+        window.clearTimeout(deferredPinSyncTimerRef.current);
+      }
     };
   }, []);
+
+  // 当关闭已展开的详细信息（或切换到另一台桩的详细信息）时，释放延迟的取消置顶序列重排
+  useEffect(() => {
+    const prev = prevActiveExpandedRef.current;
+    prevActiveExpandedRef.current = activeExpandedSuid;
+
+    if (deferredPinSyncTimerRef.current !== null) {
+      window.clearTimeout(deferredPinSyncTimerRef.current);
+      deferredPinSyncTimerRef.current = null;
+    }
+
+    if (prev !== null && activeExpandedSuid === null) {
+      deferredPinSyncTimerRef.current = window.setTimeout(() => {
+        deferredPinSyncTimerRef.current = null;
+        setSortPinnedSuids(pinnedSuidsRef.current);
+      }, 300);
+    } else if (prev !== null && activeExpandedSuid !== prev) {
+      setSortPinnedSuids(pinnedSuidsRef.current);
+    }
+  }, [activeExpandedSuid]);
 
   const flashSortNotice = useCallback((msg: string) => {
     if (sortNoticeTimerRef.current !== null) {
@@ -392,15 +438,22 @@ export const App: React.FC = () => {
     }, 80);
   }, [flushLazyStatusQueue]);
 
-  // 页面启动时恢复本地登录态、置顶列表、搜索记录与查询频率
+  // 页面启动时恢复本地登录态、默认起始页、置顶列表、搜索记录与查询频率
   useEffect(() => {
     const token = getStoredAuthToken();
     if (!token) return;
     void fetchCurrentSession(token)
       .then((res) => {
+        const prefPage: StartPageMode = res.defaultPage === 'map' ? 'map' : 'home';
         setAuthToken(token);
         setCurrentUser(res.user);
+        setDefaultStartPage(prefPage);
+        setStoredDefaultStartPage(prefPage);
+        if (!hasManualNavChoiceRef.current) {
+          setActivePage(prefPage);
+        }
         setPinnedSuids(res.pinnedSuids);
+        setSortPinnedSuids(res.pinnedSuids);
         setFrequencyScores(res.frequencyScores || {});
         setFreqSortSnapshot(res.frequencyScores || {});
         setSearchHistory((localPrev) => {
@@ -415,9 +468,12 @@ export const App: React.FC = () => {
       })
       .catch(() => {
         setStoredAuthToken(null);
+        setStoredDefaultStartPage(null);
         setAuthToken(null);
         setCurrentUser(null);
+        setDefaultStartPage('home');
         setPinnedSuids([]);
+        setSortPinnedSuids([]);
         setFrequencyScores({});
         setFreqSortSnapshot({});
       });
@@ -425,10 +481,17 @@ export const App: React.FC = () => {
 
   const handleAuthSuccess = useCallback(
     (session: AuthSessionResponse) => {
+      const prefPage: StartPageMode = session.defaultPage === 'map' ? 'map' : 'home';
       setStoredAuthToken(session.token);
+      setStoredDefaultStartPage(prefPage);
       setAuthToken(session.token);
       setCurrentUser(session.user);
+      setDefaultStartPage(prefPage);
+      if (!hasManualNavChoiceRef.current) {
+        setActivePage(prefPage);
+      }
       setPinnedSuids(session.pinnedSuids);
+      setSortPinnedSuids(session.pinnedSuids);
       setFrequencyScores(session.frequencyScores || {});
       setFreqSortSnapshot(session.frequencyScores || {});
       setSearchHistory((localPrev) => {
@@ -447,9 +510,12 @@ export const App: React.FC = () => {
 
   const handleLogout = useCallback(() => {
     setStoredAuthToken(null);
+    setStoredDefaultStartPage(null);
     setAuthToken(null);
     setCurrentUser(null);
+    setDefaultStartPage('home');
     setPinnedSuids([]);
+    setSortPinnedSuids([]);
     setFrequencyScores({});
     setFreqSortSnapshot({});
     if (sortBy === 'frequency') {
@@ -457,6 +523,22 @@ export const App: React.FC = () => {
       setSortBy(coordsRef.current ? 'distance' : 'alphabetical');
     }
   }, [sortBy]);
+
+  const handleChangeDefaultStartPage = useCallback(
+    (nextMode: StartPageMode) => {
+      setDefaultStartPage(nextMode);
+      setStoredDefaultStartPage(nextMode);
+      if (authToken && currentUser) {
+        void updateUserPreferencesApi(authToken, nextMode)
+          .then((saved) => {
+            setDefaultStartPage(saved);
+            setStoredDefaultStartPage(saved);
+          })
+          .catch(() => {});
+      }
+    },
+    [authToken, currentUser]
+  );
 
   const handleObserveChange = useCallback(
     (suid: string, isNear: boolean, isStrictlyVisible: boolean) => {
@@ -539,6 +621,7 @@ export const App: React.FC = () => {
   // 搜索框下排序切换：按距离 / 按字母 / 按频率
   const handleSelectSort = async (mode: SortMode) => {
     if (isLocatingSort) return;
+    setSortPinnedSuids(pinnedSuidsRef.current);
 
     if (mode === 'frequency') {
       if (!currentUser || !authToken) {
@@ -615,10 +698,10 @@ export const App: React.FC = () => {
       base = piles;
     }
 
-    if (pinnedSuids.length === 0) return base;
+    if (sortPinnedSuids.length === 0) return base;
 
     const pinRankMap = new Map<string, number>();
-    pinnedSuids.forEach((s, idx) => pinRankMap.set(s, idx));
+    sortPinnedSuids.forEach((s, idx) => pinRankMap.set(s, idx));
 
     const pinnedGroup: ChargingPileItem[] = [];
     const unpinnedGroup: ChargingPileItem[] = [];
@@ -633,7 +716,7 @@ export const App: React.FC = () => {
 
     pinnedGroup.sort((a, b) => (pinRankMap.get(a.suid) ?? 0) - (pinRankMap.get(b.suid) ?? 0));
     return [...pinnedGroup, ...unpinnedGroup];
-  }, [piles, sortBy, freqSortSnapshot, pinnedSuids]);
+  }, [piles, sortBy, freqSortSnapshot, sortPinnedSuids]);
 
   // 跨校区全量置顶条目与同校区排序位次（供展开菜单管理置顶顺序）
   const { allPinnedSummaries, campusPinnedCounts, campusPinnedRanks } = useMemo(() => {
@@ -692,7 +775,13 @@ export const App: React.FC = () => {
     }, 1100);
   }, [searchQuery, filteredPiles, commitSearchKeyword]);
 
-  const currentCampusPinCount = campusPinnedCounts[campus] ?? 0;
+  const currentCampusPinCount = useMemo(() => {
+    let cnt = 0;
+    for (const s of sortPinnedSuids) {
+      if (GLOBAL_PILE_META.get(s)?.campusCode === campus) cnt += 1;
+    }
+    return cnt;
+  }, [sortPinnedSuids, campus]);
   const effectiveRenderLimit = Math.max(renderedCount, currentCampusPinCount + 4);
   const visiblePilesSlice = useMemo(() => {
     if (normalizedQuery) return filteredPiles;
@@ -813,6 +902,27 @@ export const App: React.FC = () => {
     [authToken, currentUser, trackUsage]
   );
 
+  // 地图模式点击访问某个充电桩组时计入频率（同一组 12s 内节流合并）
+  const handleTrackMapGroupVisit = useCallback(
+    (groupKey: string, suids: string[]) => {
+      if (!authToken || !currentUser || suids.length === 0) return;
+      const now = Date.now();
+      const prev = lastMapGroupReportRef.current.get(groupKey) ?? 0;
+      if (now - prev < 12000) return;
+      lastMapGroupReportRef.current.set(groupKey, now);
+      trackUsage(suids, 'map_group');
+    },
+    [authToken, currentUser, trackUsage]
+  );
+
+  const handleMapActiveFocusChange = useCallback(
+    (focusSuids: string[], nextMapExpanded: string | null) => {
+      mapFocusSuidsRef.current = focusSuids;
+      setMapExpandedSuid(nextMapExpanded);
+    },
+    []
+  );
+
   const handlePinToggle = useCallback(
     async (suid: string, currentlyPinned: boolean) => {
       if (!authToken || !currentUser) {
@@ -827,9 +937,17 @@ export const App: React.FC = () => {
           ? await unpinChargingPile(authToken, suid)
           : await pinChargingPile(authToken, suid);
         setPinnedSuids(nextPinned);
+
+        // 若正在展开该桩详细信息且执行“取消置顶”，保持当前列表序列不变，待关闭详细信息后再重排
+        const deferReorder =
+          !menuExpanded && currentlyPinned && activeExpandedSuidRef.current === suid;
+
+        if (!deferReorder) {
+          setSortPinnedSuids(nextPinned);
+        }
         scheduleLazyFlush();
 
-        if (activePage === 'home' && expandedSuid === suid && !menuExpanded) {
+        if (!deferReorder && activePage === 'home' && expandedSuid === suid && !menuExpanded) {
           window.requestAnimationFrame(() => {
             const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
             if (rowEl) {
@@ -870,6 +988,7 @@ export const App: React.FC = () => {
       try {
         const nextPinned = await movePinnedChargingPile(authToken, suid, direction);
         setPinnedSuids(nextPinned);
+        setSortPinnedSuids(nextPinned);
         scheduleLazyFlush();
       } catch (err) {
         if (err instanceof ApiRequestError && err.status === 401) {
@@ -885,9 +1004,11 @@ export const App: React.FC = () => {
   // 在展开菜单中点击某条搜索记录：若跨校区则自动切过去并填入关键词
   const handleSelectHistoryFromMenu = useCallback(
     (targetCampus: CampusCode, keyword: string) => {
+      hasManualNavChoiceRef.current = true;
       setMenuExpanded(false);
       setActivePage('home');
       setExpandedSuid(null);
+      setSortPinnedSuids(pinnedSuidsRef.current);
       if (targetCampus !== campusRef.current) {
         hasManualCampusChoiceRef.current = true;
         campusRef.current = targetCampus;
@@ -915,6 +1036,8 @@ export const App: React.FC = () => {
     setSwitchSpinToggle((v) => !v);
     setSearchQuery('');
     setExpandedSuid(null);
+    setMapExpandedSuid(null);
+    setSortPinnedSuids(pinnedSuidsRef.current);
     scrollAnimCleanupRef.current?.();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false });
@@ -929,7 +1052,11 @@ export const App: React.FC = () => {
       return;
     }
 
-    if (expandedSuid) {
+    if (activePage === 'map') {
+      if (mapFocusSuidsRef.current.length > 0) {
+        trackUsage(mapFocusSuidsRef.current, 'refresh_focus');
+      }
+    } else if (expandedSuid) {
       trackUsage([expandedSuid], 'refresh_focus');
     }
 
@@ -979,6 +1106,14 @@ export const App: React.FC = () => {
   };
 
   const currentCampusHistory = searchHistory[campus] || [];
+  const showQuickSearchHistory =
+    searchFocused && !searchQuery && currentCampusHistory.length > 0;
+  const updateTimeText =
+    isRefreshing || (lastUpdatedAt === null && isInitialLoading)
+      ? '更新中...'
+      : lastUpdatedAt !== null
+      ? `更新于 ${formatUpdateClock(lastUpdatedAt)}`
+      : '等待加载';
 
   return (
     <div className="min-h-dvh bg-white text-[#161617]">
@@ -987,6 +1122,7 @@ export const App: React.FC = () => {
         menuExpanded={menuExpanded}
         authToken={authToken}
         currentUser={currentUser}
+        defaultStartPage={defaultStartPage}
         pinnedPiles={allPinnedSummaries}
         campusPinnedCounts={campusPinnedCounts}
         campusPinnedRanks={campusPinnedRanks}
@@ -994,15 +1130,20 @@ export const App: React.FC = () => {
         pinBusy={pinBusy}
         onToggleMenu={() => setMenuExpanded((v) => !v)}
         onToggleMapPage={() => {
+          hasManualNavChoiceRef.current = true;
           setMenuExpanded(false);
+          setSortPinnedSuids(pinnedSuidsRef.current);
           setActivePage((p) => (p === 'map' ? 'home' : 'map'));
         }}
         onGoHome={() => {
+          hasManualNavChoiceRef.current = true;
           setMenuExpanded(false);
+          setSortPinnedSuids(pinnedSuidsRef.current);
           setActivePage('home');
         }}
         onAuthSuccess={handleAuthSuccess}
         onLogout={handleLogout}
+        onChangeDefaultStartPage={handleChangeDefaultStartPage}
         onUnpinPile={(suid) => void handlePinToggle(suid, true)}
         onMovePinnedPile={(suid, dir) => void handlePinMove(suid, dir)}
         onSelectHistoryKeyword={handleSelectHistoryFromMenu}
@@ -1023,6 +1164,7 @@ export const App: React.FC = () => {
             campus={campus}
             piles={orderedPiles}
             statuses={statuses}
+            updateTimeText={updateTimeText}
             isLoggedIn={Boolean(currentUser)}
             pinnedSet={pinnedSet}
             pinBusy={pinBusy}
@@ -1031,6 +1173,8 @@ export const App: React.FC = () => {
             onPinToggle={(suid, pinned) => void handlePinToggle(suid, pinned)}
             onInspectPort={handleInspectPort}
             onTrackExpand={(suid) => trackUsage([suid], 'expand')}
+            onTrackGroupVisit={handleTrackMapGroupVisit}
+            onActiveFocusChange={handleMapActiveFocusChange}
           />
         ) : (
           <main className="w-full max-w-[640px] mx-auto px-4 flex-1 bg-white">
@@ -1124,38 +1268,60 @@ export const App: React.FC = () => {
               </button>
             </div>
 
-            {/* 搜索框聚焦时的当前校区最近 5 条搜索记录快捷条（支持点击复用与单条删除） */}
-            {searchFocused && !searchQuery && currentCampusHistory.length > 0 && (
-              <div className="pb-2 flex flex-wrap items-center gap-1.5 bg-white">
-                {currentCampusHistory.map((kw) => (
-                  <span
-                    key={kw}
-                    className="inline-flex items-center rounded-md border border-black/[0.08] bg-white text-[12px] text-[#3A3A3C]"
-                  >
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        setSearchQuery(kw);
-                        setSearchFocused(false);
+            {/* 搜索框聚焦时的当前校区最近 5 条搜索记录快捷条（平滑展开/收起与胶囊渐入动效） */}
+            <div
+              aria-hidden={!showQuickSearchHistory}
+              className={`grid transition-[grid-template-rows,opacity] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] bg-white ${
+                showQuickSearchHistory ? '' : 'pointer-events-none'
+              }`}
+              style={{
+                gridTemplateRows: showQuickSearchHistory ? '1fr' : '0fr',
+                opacity: showQuickSearchHistory ? 1 : 0,
+              }}
+            >
+              <div className="overflow-hidden">
+                <div
+                  className={`pb-2 pt-0.5 flex flex-wrap items-center gap-1.5 bg-white transition-transform duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    showQuickSearchHistory ? 'translate-y-0' : '-translate-y-1.5'
+                  }`}
+                >
+                  {currentCampusHistory.map((kw, idx) => (
+                    <span
+                      key={kw}
+                      style={{
+                        transitionDelay: showQuickSearchHistory ? `${idx * 22}ms` : '0ms',
                       }}
-                      className="pl-2 pr-1 py-0.5 hover:text-[#161617]"
+                      className={`inline-flex items-center rounded-md border border-black/[0.08] bg-white text-[12px] text-[#3A3A3C] transition-[opacity,transform] duration-[240ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                        showQuickSearchHistory
+                          ? 'opacity-100 translate-y-0 scale-100'
+                          : 'opacity-0 -translate-y-1 scale-95'
+                      }`}
                     >
-                      {kw}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`删除搜索记录 ${kw}`}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleDeleteSearchKeyword(campus, kw)}
-                      className="px-1.5 py-0.5 text-[#8E8E93] hover:text-[#161617]"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setSearchQuery(kw);
+                          setSearchFocused(false);
+                        }}
+                        className="pl-2 pr-1 py-0.5 hover:text-[#161617]"
+                      >
+                        {kw}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`删除搜索记录 ${kw}`}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleDeleteSearchKeyword(campus, kw)}
+                        className="px-1.5 py-0.5 text-[#8E8E93] hover:text-[#161617]"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
-            )}
+            </div>
 
             {/* 正文顶部第二层（搜索框下）：左对齐排序选项（按距离 / 按字母 / 按频率） + 右对齐数据更新时间 */}
             <div className="pb-2.5 pt-0.5 flex items-center justify-between gap-2 bg-white select-none">
@@ -1218,11 +1384,7 @@ export const App: React.FC = () => {
               </div>
 
               <div className="text-[11.5px] text-[#8E8E93] tabular-nums text-right shrink-0">
-                {isRefreshing || (lastUpdatedAt === null && isInitialLoading)
-                  ? '更新中...'
-                  : lastUpdatedAt !== null
-                  ? `更新于 ${formatUpdateClock(lastUpdatedAt)}`
-                  : '等待加载'}
+                {updateTimeText}
               </div>
             </div>
 

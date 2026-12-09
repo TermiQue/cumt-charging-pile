@@ -30,7 +30,8 @@ const CAMPUS_VIEW_BOUNDS: Record<CampusCode, CampusBoundsConfig> = {
 
 const DEFAULT_SHEET_RATIO = 0.54;
 const MIN_OPEN_SHEET_RATIO = 0.24;
-const MAX_OPEN_SHEET_RATIO = 0.86;
+const DETAIL_EXPANDED_SHEET_RATIO = 0.88;
+const MAX_OPEN_SHEET_RATIO = 0.88;
 const CLOSE_RATIO_THRESHOLD = 0.22;
 const HARD_CLOSE_RATIO = 0.12;
 
@@ -56,6 +57,7 @@ interface CampusMapModeProps {
   campus: CampusCode;
   piles: ChargingPileItem[];
   statuses: Record<string, PileLiveStatus>;
+  updateTimeText: string;
   isLoggedIn: boolean;
   pinnedSet: Set<string>;
   pinBusy: boolean;
@@ -64,6 +66,8 @@ interface CampusMapModeProps {
   onPinToggle: (suid: string, currentlyPinned: boolean) => void;
   onInspectPort: (suid: string) => void;
   onTrackExpand: (suid: string) => void;
+  onTrackGroupVisit: (groupKey: string, suids: string[]) => void;
+  onActiveFocusChange: (focusSuids: string[], expandedSuid: string | null) => void;
 }
 
 export function deriveGroupBaseName(displayName: string): string {
@@ -101,6 +105,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   campus,
   piles,
   statuses,
+  updateTimeText,
   isLoggedIn,
   pinnedSet,
   pinBusy,
@@ -109,6 +114,8 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   onPinToggle,
   onInspectPort,
   onTrackExpand,
+  onTrackGroupVisit,
+  onActiveFocusChange,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapStageRef = useRef<HTMLDivElement | null>(null);
@@ -135,6 +142,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   const cameraAnimRafRef = useRef<number>(0);
   const sheetScrollAnimRafRef = useRef<number>(0);
   const preFocusCameraRef = useRef<CameraState | null>(null);
+  const preDetailSheetRatioRef = useRef<number | null>(null);
   const userAdjustedMapInSheetRef = useRef<boolean>(false);
   const initializedCampusRef = useRef<CampusCode | null>(null);
 
@@ -276,6 +284,20 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     [groups, selectedGroupKey]
   );
 
+  // 同步当前地图模式焦点桩与展开详情桩给上层，用于手动刷新计入频率及展开期间取消置顶延迟重排
+  useEffect(() => {
+    if (sheetExpandedSuid) {
+      onActiveFocusChange([sheetExpandedSuid], sheetExpandedSuid);
+    } else if (selectedGroup) {
+      onActiveFocusChange(
+        selectedGroup.piles.map((p) => p.suid),
+        null
+      );
+    } else {
+      onActiveFocusChange([], null);
+    }
+  }, [selectedGroup, sheetExpandedSuid, onActiveFocusChange]);
+
   // 测量地图全屏容器尺寸
   useEffect(() => {
     const node = containerRef.current;
@@ -402,6 +424,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       setSheetRatio(0);
       setSheetExpandedSuid(null);
       preFocusCameraRef.current = null;
+      preDetailSheetRatioRef.current = null;
       userAdjustedMapInSheetRef.current = false;
       setCamera(computeOverviewCamera(campus, containerSize.w, containerSize.h));
     }
@@ -416,10 +439,18 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
         userAdjustedMapInSheetRef.current = false;
       }
 
-      const nextRatio =
-        wasClosed || sheetRatioRef.current < MIN_OPEN_SHEET_RATIO
-          ? DEFAULT_SHEET_RATIO
+      // 若此前因展开单桩详情处于地图最小化态，点击新组时恢复标准面板比例
+      const baseRatio =
+        sheetExpandedSuid !== null && preDetailSheetRatioRef.current !== null
+          ? preDetailSheetRatioRef.current
           : sheetRatioRef.current;
+
+      const nextRatio =
+        wasClosed || baseRatio < MIN_OPEN_SHEET_RATIO || sheetExpandedSuid !== null
+          ? preDetailSheetRatioRef.current ?? DEFAULT_SHEET_RATIO
+          : baseRatio;
+
+      preDetailSheetRatioRef.current = null;
 
       const upperH = Math.max(120, containerSize.h * (1 - nextRatio));
       const focusSpanX = Math.max(250, group.maxX - group.minX + 165);
@@ -439,6 +470,11 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
         upperH
       );
 
+      onTrackGroupVisit(
+        group.key,
+        group.piles.map((p) => p.suid)
+      );
+
       setSelectedGroupKey((prevKey) => {
         if (prevKey !== group.key) {
           setSheetExpandedSuid(null);
@@ -451,7 +487,16 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       setSheetRatio(nextRatio);
       animateCameraTo(targetCam, 300);
     },
-    [containerSize.w, containerSize.h, fitScale, maxScale, clampCamera, animateCameraTo]
+    [
+      containerSize.w,
+      containerSize.h,
+      fitScale,
+      maxScale,
+      sheetExpandedSuid,
+      clampCamera,
+      animateCameraTo,
+      onTrackGroupVisit,
+    ]
   );
 
   // 彻底关闭底部信息面板并回到全屏地图
@@ -460,6 +505,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     setSheetRatio(0);
     setSheetExpandedSuid(null);
     setSelectedGroupKey(null);
+    preDetailSheetRatioRef.current = null;
 
     if (
       preFocusCameraRef.current &&
@@ -891,7 +937,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     }
   };
 
-  // 底部面板内展开某台充电桩详细信息时，将该行平滑滚动至面板可视区顶部
+  // 底部面板内点击进入某桩详细信息时：信息展开、地图缩至最小；关闭详细时：返回展开前地图与面板占比
   const handleToggleSheetPileExpand = useCallback(
     (suid: string) => {
       if (sheetScrollAnimRafRef.current) {
@@ -902,6 +948,65 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       const willOpen = sheetExpandedSuid !== suid;
       if (willOpen) {
         onTrackExpand(suid);
+        if (sheetExpandedSuid === null) {
+          preDetailSheetRatioRef.current = clamp(
+            sheetRatioRef.current || DEFAULT_SHEET_RATIO,
+            MIN_OPEN_SHEET_RATIO,
+            DETAIL_EXPANDED_SHEET_RATIO
+          );
+        }
+        setSheetRatio(DETAIL_EXPANDED_SHEET_RATIO);
+
+        const minUpperH = Math.max(
+          64,
+          containerSize.h * (1 - DETAIL_EXPANDED_SHEET_RATIO)
+        );
+        const cur = cameraRef.current;
+        const targetPile = selectedGroup?.piles.find((p) => p.suid === suid);
+        const focusX = targetPile ? targetPile.mapX : selectedGroup?.x ?? 0;
+        const focusY = targetPile ? targetPile.mapY : selectedGroup?.y ?? 0;
+
+        animateCameraTo(
+          clampCamera(
+            {
+              scale: cur.scale,
+              tx: containerSize.w * 0.5 - focusX * cur.scale,
+              ty: minUpperH * 0.5 - focusY * cur.scale,
+            },
+            minUpperH
+          ),
+          300
+        );
+      } else {
+        const restoredRatio = clamp(
+          Math.min(
+            sheetRatioRef.current,
+            preDetailSheetRatioRef.current ?? DEFAULT_SHEET_RATIO
+          ),
+          MIN_OPEN_SHEET_RATIO,
+          MAX_OPEN_SHEET_RATIO
+        );
+        preDetailSheetRatioRef.current = null;
+        setSheetRatio(restoredRatio);
+
+        if (selectedGroup) {
+          const restoredUpperH = Math.max(
+            110,
+            containerSize.h * (1 - restoredRatio)
+          );
+          const cur = cameraRef.current;
+          animateCameraTo(
+            clampCamera(
+              {
+                scale: cur.scale,
+                tx: containerSize.w * 0.5 - selectedGroup.x * cur.scale,
+                ty: restoredUpperH * 0.5 - selectedGroup.y * cur.scale,
+              },
+              restoredUpperH
+            ),
+            300
+          );
+        }
       }
 
       setSheetExpandedSuid(willOpen ? suid : null);
@@ -939,7 +1044,15 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
         }
       }
     },
-    [sheetExpandedSuid, onTrackExpand]
+    [
+      sheetExpandedSuid,
+      selectedGroup,
+      containerSize.w,
+      containerSize.h,
+      onTrackExpand,
+      clampCamera,
+      animateCameraTo,
+    ]
   );
 
   const sheetOpen = selectedGroup !== null && sheetRatio > 0.005;
@@ -957,6 +1070,13 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       ref={containerRef}
       className="fixed top-12 inset-x-0 bottom-0 z-10 overflow-hidden bg-[#F3F5F3] select-none"
     >
+      {/* 地图模式右上角实时数据更新时间 */}
+      <div
+        data-map-update-time="true"
+        className="absolute top-2.5 right-3.5 z-20 pointer-events-none px-2 py-0.5 rounded-md bg-white/80 backdrop-blur-sm text-[11.5px] text-[#6E6E73] tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+      >
+        {updateTimeText}
+      </div>
       {/* 上部分（或全屏）可缩放平移矢量地图区域 */}
       <div
         ref={mapStageRef}
@@ -1234,7 +1354,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
             : 'pointer-events-none overflow-hidden border-t-0'
         }`}
       >
-        {/* 上边缘按住拖拽手柄区（向上延伸 10px 隐形边缘热区，方便精准按住上边缘调节占比或下滑关闭） */}
+        {/* 上边缘大热区拖拽手柄区（向上延伸 24px + 内部 30px + 向下延伸 12px 共 66px 垂直检测带，右侧留空不遮挡首行操作按钮） */}
         <div
           data-map-sheet-handle="true"
           onPointerDown={handleSheetEdgePointerDown}
@@ -1242,10 +1362,15 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
           onPointerUp={(e) => finishSheetEdgePointer(e, false)}
           onPointerCancel={(e) => finishSheetEdgePointer(e, true)}
           style={{ touchAction: 'none' }}
-          className="relative shrink-0 pt-2.5 pb-2 px-4 cursor-ns-resize select-none bg-white rounded-t-2xl"
+          className="relative z-10 shrink-0 pt-3.5 pb-3 px-4 cursor-ns-resize select-none bg-white rounded-t-2xl"
         >
-          {sheetOpen && <div className="absolute -top-2.5 inset-x-0 h-3" aria-hidden="true" />}
-          <div className="w-9 h-1 rounded-full bg-[#D1D1D6] mx-auto" />
+          {sheetOpen && (
+            <>
+              <div className="absolute -top-6 inset-x-0 h-6" aria-hidden="true" />
+              <div className="absolute -bottom-3 left-0 right-16 h-3" aria-hidden="true" />
+            </>
+          )}
+          <div className="w-10 h-1 rounded-full bg-[#D1D1D6] mx-auto" />
         </div>
 
         {/* 组内充电桩列表（复用主界面一致的 PileRow，且 hideMiniMap=true 展开详情不再提供地图） */}

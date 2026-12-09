@@ -15,11 +15,14 @@ export class AppHttpError extends Error {
   }
 }
 
+export type StartPageMode = 'home' | 'map';
+
 export interface UserRecord {
   id: number;
   email: string;
   passwordHash: string;
   status: number;
+  defaultPage: StartPageMode;
 }
 
 export interface CampusSearchHistory {
@@ -27,12 +30,18 @@ export interface CampusSearchHistory {
   wc: string[];
 }
 
-export type UsageActionType = 'expand' | 'inspect_port' | 'search_hit' | 'refresh_focus';
+export type UsageActionType =
+  | 'expand'
+  | 'inspect_port'
+  | 'search_hit'
+  | 'refresh_focus'
+  | 'map_group';
 
 const ACTION_WEIGHTS: Record<UsageActionType, number> = {
   expand: 3.0,
   refresh_focus: 2.0,
   inspect_port: 1.5,
+  map_group: 1.5,
   search_hit: 1.0,
 };
 
@@ -103,7 +112,7 @@ class AuthRepository {
     }
 
     const [rows] = await pool.query<RowDataPacket[]>(
-      'SELECT id, email, password_hash, status FROM users WHERE email = ? LIMIT 1',
+      'SELECT id, email, password_hash, status, default_page FROM users WHERE email = ? LIMIT 1',
       [email]
     );
     if (rows.length === 0) return null;
@@ -113,6 +122,7 @@ class AuthRepository {
       email: String(r.email),
       passwordHash: String(r.password_hash),
       status: Number(r.status),
+      defaultPage: r.default_page === 'map' ? 'map' : 'home',
     };
   }
 
@@ -123,7 +133,7 @@ class AuthRepository {
     }
 
     const [rows] = await pool.query<RowDataPacket[]>(
-      'SELECT id, email, password_hash, status FROM users WHERE id = ? AND status = 1 LIMIT 1',
+      'SELECT id, email, password_hash, status, default_page FROM users WHERE id = ? AND status = 1 LIMIT 1',
       [userId]
     );
     if (rows.length === 0) return null;
@@ -133,7 +143,20 @@ class AuthRepository {
       email: String(r.email),
       passwordHash: String(r.password_hash),
       status: Number(r.status),
+      defaultPage: r.default_page === 'map' ? 'map' : 'home',
     };
+  }
+
+  async updateUserDefaultPage(userId: number, defaultPage: StartPageMode): Promise<StartPageMode> {
+    const clean: StartPageMode = defaultPage === 'map' ? 'map' : 'home';
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const found = this.memUsers.find((u) => u.id === userId);
+      if (found) found.defaultPage = clean;
+      return clean;
+    }
+    await pool.query('UPDATE users SET default_page = ? WHERE id = ?', [clean, userId]);
+    return clean;
   }
 
   async updateUserPassword(userId: number, newPasswordHash: string): Promise<void> {
@@ -298,6 +321,7 @@ class AuthRepository {
         email,
         passwordHash,
         status: 1,
+        defaultPage: 'home',
       };
       this.memUsers.push(user);
       this.clearVerifyFailures(email);
@@ -362,7 +386,7 @@ class AuthRepository {
     email: string,
     code: string,
     newPasswordHash: string
-  ): Promise<{ id: number; email: string }> {
+  ): Promise<{ id: number; email: string; defaultPage: StartPageMode }> {
     this.checkVerifyFailureGuard(email);
 
     const pool = pileRepository.getPool();
@@ -383,7 +407,7 @@ class AuthRepository {
       });
       user.passwordHash = newPasswordHash;
       this.clearVerifyFailures(email);
-      return { id: user.id, email: user.email };
+      return { id: user.id, email: user.email, defaultPage: user.defaultPage };
     }
 
     const conn = await pool.getConnection();
@@ -391,7 +415,7 @@ class AuthRepository {
       await conn.beginTransaction();
 
       const [userRows] = await conn.query<RowDataPacket[]>(
-        'SELECT id, email FROM users WHERE email = ? AND status = 1 LIMIT 1 FOR UPDATE',
+        'SELECT id, email, default_page FROM users WHERE email = ? AND status = 1 LIMIT 1 FOR UPDATE',
         [email]
       );
       if (userRows.length === 0) {
@@ -432,7 +456,11 @@ class AuthRepository {
 
       await conn.commit();
       this.clearVerifyFailures(email);
-      return { id: userId, email: String(userRows[0].email) };
+      return {
+        id: userId,
+        email: String(userRows[0].email),
+        defaultPage: userRows[0].default_page === 'map' ? 'map' : 'home',
+      };
     } catch (err) {
       await conn.rollback();
       throw err;
@@ -774,7 +802,7 @@ class AuthRepository {
     const weight = ACTION_WEIGHTS[action] ?? 1.0;
     const validSuids = Array.from(
       new Set(suids.map((s) => s.trim()).filter((s) => pileRepository.isValidSuid(s)))
-    ).slice(0, 6);
+    ).slice(0, 14);
 
     if (validSuids.length === 0) {
       return this.getFrequencyScores(userId);

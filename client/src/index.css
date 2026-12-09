@@ -76,3 +76,15 @@
   color: rgba(255, 255, 255, 1);
   transform: scale(0.94);
 }
+
+/* 深色菜单认证输入框适配各平台浏览器密码自动填充（Safari Keychain / Chrome / Android / Edge） */
+.dark-auth-input:-webkit-autofill,
+.dark-auth-input:-webkit-autofill:hover,
+.dark-auth-input:-webkit-autofill:focus,
+.dark-auth-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  -webkit-box-shadow: 0 0 0 1000px #252527 inset !important;
+  box-shadow: 0 0 0 1000px #252527 inset !important;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}

@@ -107,6 +107,14 @@ export class PileRepository {
 
       const ddl = this.readSchemaSql();
       await this.pool.query(ddl);
+      const [defaultPageCols] = await this.pool.query<RowDataPacket[]>(
+        "SHOW COLUMNS FROM users LIKE 'default_page'"
+      );
+      if (defaultPageCols.length === 0) {
+        await this.pool.query(
+          "ALTER TABLE users ADD COLUMN default_page ENUM('home', 'map') NOT NULL DEFAULT 'home' AFTER status"
+        );
+      }
       await this.seedIntoMysql();
       this.storageMode = 'mysql';
       log.info('MySQL 数据库初始化与充电桩种子同步完成', {

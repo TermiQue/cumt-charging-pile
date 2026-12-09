@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextFunction, Request, Response, Router } from 'express';
 import { config } from '../config';
-import { AppHttpError, authRepository, UsageActionType } from '../db/authRepository';
+import { AppHttpError, authRepository, StartPageMode, UsageActionType } from '../db/authRepository';
 import { createLogger } from '../logger';
 import { hashPassword, signAuthToken, verifyAuthToken, verifyPassword } from '../services/authToken';
 import { mailService } from '../services/mailService';
@@ -16,6 +16,7 @@ const VALID_ACTIONS = new Set<UsageActionType>([
   'inspect_port',
   'search_hit',
   'refresh_focus',
+  'map_group',
 ]);
 
 function normalizeEmail(raw: unknown): string {
@@ -31,6 +32,7 @@ interface AuthenticatedRequest extends Request {
   authUser?: {
     id: number;
     email: string;
+    defaultPage: StartPageMode;
   };
 }
 
@@ -55,7 +57,7 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
       return;
     }
 
-    req.authUser = { id: user.id, email: user.email };
+    req.authUser = { id: user.id, email: user.email, defaultPage: user.defaultPage };
     next();
   } catch (err) {
     log.error('鉴权中间件异常', { error: err instanceof Error ? err.message : String(err) });
@@ -135,6 +137,7 @@ authRouter.post('/auth/register', async (req: Request, res: Response) => {
     res.status(201).json({
       token,
       user,
+      defaultPage: 'home',
       pinnedSuids: [],
       searchHistory: { nh: [], wc: [] },
       frequencyScores: {},
@@ -203,7 +206,12 @@ authRouter.post('/auth/reset-password', async (req: Request, res: Response) => {
     }
 
     const passwordHash = await hashPassword(newPassword);
-    const user = await authRepository.resetPasswordWithVerificationCode(email, code, passwordHash);
+    const resetUserRecord = await authRepository.resetPasswordWithVerificationCode(
+      email,
+      code,
+      passwordHash
+    );
+    const user = { id: resetUserRecord.id, email: resetUserRecord.email };
     const [pinnedSuids, searchHistory, frequencyScores] = await Promise.all([
       authRepository.listPinnedSuids(user.id),
       authRepository.getSearchHistory(user.id),
@@ -215,6 +223,7 @@ authRouter.post('/auth/reset-password', async (req: Request, res: Response) => {
     res.json({
       token,
       user,
+      defaultPage: resetUserRecord.defaultPage,
       pinnedSuids,
       searchHistory,
       frequencyScores,
@@ -260,6 +269,7 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     res.json({
       token,
       user,
+      defaultPage: userRecord.defaultPage,
       pinnedSuids,
       searchHistory,
       frequencyScores,
@@ -278,7 +288,8 @@ authRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res: R
       authRepository.getFrequencyScores(user.id),
     ]);
     res.json({
-      user,
+      user: { id: user.id, email: user.email },
+      defaultPage: user.defaultPage,
       pinnedSuids,
       searchHistory,
       frequencyScores,
@@ -467,6 +478,23 @@ authRouter.delete('/user/frequency', requireAuth, async (req: AuthenticatedReque
     });
   } catch (err) {
     handleRouteError(res, err, '清空频率记录失败');
+  }
+});
+
+/**
+ * 更新账户个性化偏好（如默认起始页：列表 home / 地图 map）
+ */
+authRouter.patch('/user/preferences', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const rawPage = (req.body as { defaultPage?: unknown })?.defaultPage;
+    if (rawPage !== 'home' && rawPage !== 'map') {
+      res.status(400).json({ error: '无效的默认起始页选项' });
+      return;
+    }
+    const defaultPage = await authRepository.updateUserDefaultPage(req.authUser!.id, rawPage);
+    res.json({ ok: true, defaultPage });
+  } catch (err) {
+    handleRouteError(res, err, '保存个人偏好失败');
   }
 });
 

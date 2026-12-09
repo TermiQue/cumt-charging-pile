@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ApiRequestError,
   changeAccountPassword,
@@ -14,6 +14,7 @@ import {
   CampusCode,
   CampusSearchHistory,
   PinnedPileSummary,
+  StartPageMode,
 } from '../types';
 
 interface TopNavProps {
@@ -21,6 +22,7 @@ interface TopNavProps {
   menuExpanded: boolean;
   authToken: string | null;
   currentUser: AuthUser | null;
+  defaultStartPage: StartPageMode;
   pinnedPiles: PinnedPileSummary[];
   campusPinnedCounts: Record<CampusCode, number>;
   campusPinnedRanks: Map<string, number>;
@@ -31,6 +33,7 @@ interface TopNavProps {
   onGoHome: () => void;
   onAuthSuccess: (session: AuthSessionResponse) => void;
   onLogout: () => void;
+  onChangeDefaultStartPage: (mode: StartPageMode) => void;
   onUnpinPile: (suid: string) => void;
   onMovePinnedPile: (suid: string, direction: 'up' | 'down') => void;
   onSelectHistoryKeyword: (campus: CampusCode, keyword: string) => void;
@@ -43,6 +46,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   menuExpanded,
   authToken,
   currentUser,
+  defaultStartPage,
   pinnedPiles,
   campusPinnedCounts,
   campusPinnedRanks,
@@ -53,6 +57,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onGoHome,
   onAuthSuccess,
   onLogout,
+  onChangeDefaultStartPage,
   onUnpinPile,
   onMovePinnedPile,
   onSelectHistoryKeyword,
@@ -72,7 +77,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'info' | 'error'; text: string } | null>(null);
 
-  // 已登录下“修改信息”采用与详细信息一致的 300ms 展开/收起过渡动效
+  // 已登录下“修改信息”采用 300ms 平滑展开动效，同时直接保留下方置顶顺序、起始页滑块与搜索历史记录
   const [editingInfo, setEditingInfo] = useState(false);
   const [renderEditForm, setRenderEditForm] = useState(false);
   const [editFormVisible, setEditFormVisible] = useState(false);
@@ -81,6 +86,14 @@ export const TopNav: React.FC<TopNavProps> = ({
   const [savingPw, setSavingPw] = useState(false);
   const [pwNotice, setPwNotice] = useState<{ type: 'info' | 'error'; text: string } | null>(null);
   const [clearedFlash, setClearedFlash] = useState(false);
+
+  // 起始页滑块选择器拖拽支持
+  const sliderTrackRef = useRef<HTMLDivElement | null>(null);
+  const sliderDragRef = useRef<{ active: boolean; pointerId: number; dragged: boolean }>({
+    active: false,
+    pointerId: -1,
+    dragged: false,
+  });
 
   useEffect(() => {
     const handleScroll = () => {
@@ -110,7 +123,6 @@ export const TopNav: React.FC<TopNavProps> = ({
     return () => window.clearTimeout(t);
   }, [menuExpanded, authMode]);
 
-  // 与 PileRow 详细信息完全一致的 300ms 展开/退出动画驱动
   useEffect(() => {
     let raf1 = 0;
     let raf2 = 0;
@@ -178,7 +190,8 @@ export const TopNav: React.FC<TopNavProps> = ({
       : scrolled && activePage !== 'map'
       ? 'rgba(22, 22, 23, 0.80)'
       : 'rgba(22, 22, 23, 1)',
-    backdropFilter: !menuExpanded && scrolled && activePage !== 'map' ? 'saturate(180%) blur(14px)' : 'none',
+    backdropFilter:
+      !menuExpanded && scrolled && activePage !== 'map' ? 'saturate(180%) blur(14px)' : 'none',
     WebkitBackdropFilter:
       !menuExpanded && scrolled && activePage !== 'map' ? 'saturate(180%) blur(14px)' : 'none',
     height: menuExpanded ? '100dvh' : '48px',
@@ -186,11 +199,16 @@ export const TopNav: React.FC<TopNavProps> = ({
       'height 400ms cubic-bezier(0.32, 0.72, 0, 1), background-color 320ms ease, backdrop-filter 320ms ease',
   };
 
-  const handleSendCode = async () => {
-    const cleanEmail = email.trim();
+  const handleSendCode = async (formEl?: HTMLFormElement | null) => {
+    const domEmail =
+      (formEl?.elements.namedItem('username') as HTMLInputElement | null)?.value ?? email;
+    const cleanEmail = (email || domEmail).trim();
     if (!cleanEmail) {
       setFeedback({ type: 'error', text: '请先填写邮箱地址' });
       return;
+    }
+    if (cleanEmail !== email) {
+      setEmail(cleanEmail);
     }
     if (sendingCode || cooldownSec > 0) return;
 
@@ -220,16 +238,32 @@ export const TopNav: React.FC<TopNavProps> = ({
     }
   };
 
-  const handleAuthSubmit = async (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting) return;
 
-    const cleanEmail = email.trim();
+    const formEl = e.currentTarget;
+    const domEmail =
+      (formEl.elements.namedItem('username') as HTMLInputElement | null)?.value ?? '';
+    const domPassword =
+      (
+        (formEl.elements.namedItem('password') ||
+          formEl.elements.namedItem('new-password')) as HTMLInputElement | null
+      )?.value ?? '';
+    const domOtp = (formEl.elements.namedItem('otp') as HTMLInputElement | null)?.value ?? '';
+
+    const cleanEmail = (email || domEmail).trim();
+    const effectivePassword = password || domPassword;
+    const effectiveOtp = (verifyCode || domOtp).trim();
+
+    if (cleanEmail && cleanEmail !== email) setEmail(cleanEmail);
+    if (effectivePassword && effectivePassword !== password) setPassword(effectivePassword);
+
     if (!cleanEmail) {
       setFeedback({ type: 'error', text: '请输入邮箱地址' });
       return;
     }
-    if (!password) {
+    if (!effectivePassword) {
       setFeedback({ type: 'error', text: authMode === 'reset' ? '请设置新密码' : '请输入密码' });
       return;
     }
@@ -240,23 +274,22 @@ export const TopNav: React.FC<TopNavProps> = ({
     try {
       let session: AuthSessionResponse;
       if (authMode === 'register' || authMode === 'reset') {
-        const cleanCode = verifyCode.trim();
-        if (!/^\d{6}$/.test(cleanCode)) {
+        if (!/^\d{6}$/.test(effectiveOtp)) {
           setFeedback({ type: 'error', text: '请输入 6 位数字验证码' });
           setSubmitting(false);
           return;
         }
-        if (password.length < 8) {
+        if (effectivePassword.length < 8) {
           setFeedback({ type: 'error', text: '密码长度不能少于 8 位' });
           setSubmitting(false);
           return;
         }
         session =
           authMode === 'reset'
-            ? await resetAccountPassword(cleanEmail, cleanCode, password)
-            : await registerAccount(cleanEmail, cleanCode, password);
+            ? await resetAccountPassword(cleanEmail, effectiveOtp, effectivePassword)
+            : await registerAccount(cleanEmail, effectiveOtp, effectivePassword);
       } else {
-        session = await loginAccount(cleanEmail, password);
+        session = await loginAccount(cleanEmail, effectivePassword);
       }
 
       setPassword('');
@@ -272,14 +305,24 @@ export const TopNav: React.FC<TopNavProps> = ({
     }
   };
 
-  const handleSavePassword = async (e: React.FormEvent) => {
+  const handleSavePassword = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!authToken || savingPw) return;
-    if (!currentPw || !nextPw) {
+
+    const formEl = e.currentTarget;
+    const domCurrent =
+      (formEl.elements.namedItem('current-password') as HTMLInputElement | null)?.value ?? '';
+    const domNext =
+      (formEl.elements.namedItem('new-password') as HTMLInputElement | null)?.value ?? '';
+
+    const effectiveCurrent = currentPw || domCurrent;
+    const effectiveNext = nextPw || domNext;
+
+    if (!effectiveCurrent || !effectiveNext) {
       setPwNotice({ type: 'error', text: '请填写当前密码与新密码' });
       return;
     }
-    if (nextPw.length < 8) {
+    if (effectiveNext.length < 8) {
       setPwNotice({ type: 'error', text: '新密码不能少于 8 位' });
       return;
     }
@@ -287,7 +330,7 @@ export const TopNav: React.FC<TopNavProps> = ({
     setSavingPw(true);
     setPwNotice(null);
     try {
-      await changeAccountPassword(authToken, currentPw, nextPw);
+      await changeAccountPassword(authToken, effectiveCurrent, effectiveNext);
       setCurrentPw('');
       setNextPw('');
       setEditingInfo(false);
@@ -307,7 +350,57 @@ export const TopNav: React.FC<TopNavProps> = ({
     window.setTimeout(() => setClearedFlash(false), 1400);
   };
 
+  const updateStartPageByClientX = (clientX: number) => {
+    const track = sliderTrackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const nextMode: StartPageMode = clientX - rect.left >= rect.width * 0.5 ? 'map' : 'home';
+    if (nextMode !== defaultStartPage) {
+      onChangeDefaultStartPage(nextMode);
+    }
+  };
+
+  const handleSliderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    sliderDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      dragged: false,
+    };
+  };
+
+  const handleSliderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = sliderDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    st.dragged = true;
+    try {
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    updateStartPageByClientX(e.clientX);
+  };
+
+  const finishSliderPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = sliderDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    if (st.dragged) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    sliderDragRef.current = { active: false, pointerId: -1, dragged: false };
+  };
+
   const hasAnySearchHistory = searchHistory.nh.length > 0 || searchHistory.wc.length > 0;
+  const showMenuHistoryBlock = hasAnySearchHistory || clearedFlash;
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 overflow-hidden select-none" style={bgStyle}>
@@ -324,19 +417,50 @@ export const TopNav: React.FC<TopNavProps> = ({
         </button>
 
         <div className="flex items-center gap-1">
+          {/* 列表模式展示地图图标，进入地图界面后切换为列表模式图标 */}
           <button
             type="button"
-            aria-label="地图界面"
+            aria-label={activePage === 'map' ? '列表界面' : '地图界面'}
+            title={activePage === 'map' ? '切换至列表模式' : '切换至地图模式'}
             onClick={onToggleMapPage}
-            className={`w-9 h-9 flex items-center justify-center transition-all duration-200 ${
-              activePage === 'map' ? 'text-white' : 'text-white/80 hover:text-white active:text-white'
-            } ${menuExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100 delay-150'}`}
+            className={`w-9 h-9 flex items-center justify-center text-white/80 hover:text-white active:text-white transition-all duration-200 ${
+              menuExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100 delay-150'
+            }`}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-              <line x1="9" y1="3" x2="9" y2="18" />
-              <line x1="15" y1="6" x2="15" y2="21" />
-            </svg>
+            {activePage === 'map' ? (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="4.5" cy="6" r="1.15" fill="currentColor" stroke="none" />
+                <line x1="9" y1="6" x2="20" y2="6" />
+                <circle cx="4.5" cy="12" r="1.15" fill="currentColor" stroke="none" />
+                <line x1="9" y1="12" x2="20" y2="12" />
+                <circle cx="4.5" cy="18" r="1.15" fill="currentColor" stroke="none" />
+                <line x1="9" y1="18" x2="20" y2="18" />
+              </svg>
+            ) : (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+                <line x1="9" y1="3" x2="9" y2="18" />
+                <line x1="15" y1="6" x2="15" y2="21" />
+              </svg>
+            )}
           </button>
 
           <button
@@ -369,7 +493,8 @@ export const TopNav: React.FC<TopNavProps> = ({
       {/* 全屏下拉菜单主体 */}
       {mountMenuBody && (
         <div
-          className={`w-full h-[calc(100dvh-48px)] flex flex-col items-center justify-between px-6 transition-all ${
+          data-menu-scrollable="true"
+          className={`w-full h-[calc(100dvh-48px)] overflow-y-auto overscroll-contain flex flex-col items-center justify-between px-6 transition-all ${
             menuExpanded
               ? 'opacity-100 translate-y-0 duration-300 delay-150 pointer-events-auto'
               : 'opacity-0 -translate-y-3 duration-150 delay-0 pointer-events-none'
@@ -378,8 +503,8 @@ export const TopNav: React.FC<TopNavProps> = ({
           <div aria-hidden="true" className="h-4 shrink-0" />
 
           {currentUser ? (
-            <div className="w-full max-w-[360px] text-white space-y-4">
-              {/* 1. 账户：xxxx    修改信息（右侧仅保留修改信息） */}
+            <div className="w-full max-w-[360px] text-white space-y-4 my-auto py-2">
+              {/* 1. 账户：xxxx    修改信息 */}
               <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <span className="text-[13.5px] text-white/90 font-medium truncate min-w-0">
                   账户：{currentUser.email}
@@ -397,7 +522,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 </button>
               </div>
 
-              {/* 修改信息表单：采用与详细信息完全一致的 300ms 平滑高度与透明度展开/退出动效 */}
+              {/* 修改信息直接平滑展开，不隐藏下方的置顶顺序、默认起始页滑块与搜索历史 */}
               {renderEditForm && (
                 <div
                   className="grid transition-[grid-template-rows,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
@@ -408,26 +533,46 @@ export const TopNav: React.FC<TopNavProps> = ({
                 >
                   <div className="overflow-hidden">
                     <form
+                      action="/api/auth/password"
+                      method="post"
+                      autoComplete="on"
                       onSubmit={(e) => void handleSavePassword(e)}
-                      className={`space-y-3 pb-1 transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                      className={`space-y-3 pb-3 border-b border-white/10 transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
                         editFormVisible ? 'translate-y-0' : '-translate-y-1'
                       }`}
                     >
+                      {/* 隐藏关联账号字段，便于 Safari Keychain / Chrome / Android 密码管理器识别要更新密码的账户 */}
                       <input
+                        type="email"
+                        name="username"
+                        autoComplete="username"
+                        value={currentUser.email}
+                        readOnly
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        className="sr-only"
+                      />
+                      <input
+                        id="account-current-password"
+                        name="current-password"
                         type="password"
                         autoComplete="current-password"
                         value={currentPw}
                         onChange={(e) => setCurrentPw(e.target.value)}
                         placeholder="当前密码"
-                        className="w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
+                        aria-label="当前密码"
+                        className="dark-auth-input w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
                       />
                       <input
+                        id="account-new-password"
+                        name="new-password"
                         type="password"
                         autoComplete="new-password"
                         value={nextPw}
                         onChange={(e) => setNextPw(e.target.value)}
                         placeholder="新密码（不少于 8 位）"
-                        className="w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
+                        aria-label="新密码"
+                        className="dark-auth-input w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
                       />
                       {pwNotice && (
                         <p
@@ -438,7 +583,6 @@ export const TopNav: React.FC<TopNavProps> = ({
                           {pwNotice.text}
                         </p>
                       )}
-                      {/* 按钮高度统一为 h-10 */}
                       <button
                         type="submit"
                         disabled={savingPw}
@@ -451,120 +595,211 @@ export const TopNav: React.FC<TopNavProps> = ({
                 </div>
               )}
 
-              {/* 2. 置顶条目与搜索记录管理（当展开修改信息时同步平滑折叠，关闭修改信息时重新展开） */}
-              <div
-                aria-hidden={editingInfo}
-                className={`grid transition-[grid-template-rows,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                  editingInfo ? 'pointer-events-none' : ''
-                }`}
-                style={{
-                  gridTemplateRows: editingInfo ? '0fr' : '1fr',
-                  opacity: editingInfo ? 0 : 1,
-                }}
-              >
-                <div className="overflow-hidden space-y-3">
-                  {pinnedPiles.length > 0 && (
-                    <div
-                      data-menu-scrollable="true"
-                      className="max-h-[220px] overflow-y-auto divide-y divide-white/10 border-b border-white/10"
-                    >
-                      {pinnedPiles.map((pile) => {
-                        const rankInCampus = campusPinnedRanks.get(pile.suid) ?? 0;
-                        const totalInCampus = campusPinnedCounts[pile.campusCode] ?? 1;
-                        return (
-                          <div
-                            key={pile.suid}
-                            className="py-2.5 flex items-center justify-between gap-2 text-xs"
-                          >
-                            <span className="text-white/90 font-medium truncate min-w-0">
-                              {pile.name}
-                            </span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                aria-label={`${pile.name} 上移`}
-                                disabled={rankInCampus <= 0 || pinBusy}
-                                onClick={() => onMovePinnedPile(pile.suid, 'up')}
-                                className="w-7 h-7 rounded bg-white/10 hover:bg-white/20 text-white/85 disabled:opacity-25 flex items-center justify-center transition-colors"
-                              >
-                                ↑
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`${pile.name} 下移`}
-                                disabled={rankInCampus >= totalInCampus - 1 || pinBusy}
-                                onClick={() => onMovePinnedPile(pile.suid, 'down')}
-                                className="w-7 h-7 rounded bg-white/10 hover:bg-white/20 text-white/85 disabled:opacity-25 flex items-center justify-center transition-colors"
-                              >
-                                ↓
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`取消置顶 ${pile.name}`}
-                                disabled={pinBusy}
-                                onClick={() => onUnpinPile(pile.suid)}
-                                className="w-7 h-7 rounded bg-white/10 hover:bg-[#AB372F]/45 text-white/75 hover:text-white disabled:opacity-40 flex items-center justify-center transition-colors"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* 搜索历史记录部分：清空历史放在历史记录部分右侧 */}
-                  {(hasAnySearchHistory || clearedFlash) && (
-                    <div className="flex items-start justify-between gap-3 pt-0.5">
-                      <div className="flex-1 min-w-0 space-y-2">
-                        {([
-                          { code: 'nh' as CampusCode, label: '南湖', items: searchHistory.nh },
-                          { code: 'wc' as CampusCode, label: '文昌', items: searchHistory.wc },
-                        ]
-                          .filter((g) => g.items.length > 0)
-                          .map((g) => (
-                            <div key={g.code} className="flex flex-wrap items-center gap-1.5 text-xs">
-                              <span className="text-white/40 text-[11px] mr-0.5">{g.label}</span>
-                              {g.items.map((kw) => (
-                                <span
-                                  key={`${g.code}-${kw}`}
-                                  className="inline-flex items-center rounded-md bg-white/[0.08] text-white/80 text-[12px]"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => onSelectHistoryKeyword(g.code, kw)}
-                                    className="pl-2 pr-1 py-1 hover:text-white transition-colors"
-                                  >
-                                    {kw}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label={`删除搜索记录 ${kw}`}
-                                    onClick={() => onDeleteHistoryKeyword(g.code, kw)}
-                                    className="px-1.5 py-1 text-white/40 hover:text-white transition-colors"
-                                  >
-                                    ×
-                                  </button>
-                                </span>
-                              ))}
-                            </div>
-                          )))}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => void handleClearHistory()}
-                        className="shrink-0 pt-1 text-[12px] text-white/65 hover:text-white transition-colors"
+              {/* 2. 置顶顺序管理（上移 / 下移 / 删除图标采用几何中心对称 SVG 上下左右严格居中） */}
+              {pinnedPiles.length > 0 && (
+                <div
+                  data-menu-scrollable="true"
+                  className="max-h-[210px] overflow-y-auto divide-y divide-white/10 border-b border-white/10"
+                >
+                  {pinnedPiles.map((pile) => {
+                    const rankInCampus = campusPinnedRanks.get(pile.suid) ?? 0;
+                    const totalInCampus = campusPinnedCounts[pile.campusCode] ?? 1;
+                    return (
+                      <div
+                        key={pile.suid}
+                        className="py-2.5 flex items-center justify-between gap-2 text-xs"
                       >
-                        {clearedFlash ? '已清空' : '清空历史'}
-                      </button>
-                    </div>
-                  )}
+                        <span className="text-white/90 font-medium truncate min-w-0">
+                          {pile.name}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`${pile.name} 上移`}
+                            disabled={rankInCampus <= 0 || pinBusy}
+                            onClick={() => onMovePinnedPile(pile.suid, 'up')}
+                            className="w-7 h-7 p-0 rounded bg-white/10 hover:bg-white/20 text-white/85 disabled:opacity-25 inline-flex items-center justify-center leading-none transition-colors"
+                          >
+                            <svg
+                              width="13"
+                              height="13"
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.65"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="block shrink-0"
+                            >
+                              <path d="M8 12.5V3.5M4.5 7L8 3.5L11.5 7" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`${pile.name} 下移`}
+                            disabled={rankInCampus >= totalInCampus - 1 || pinBusy}
+                            onClick={() => onMovePinnedPile(pile.suid, 'down')}
+                            className="w-7 h-7 p-0 rounded bg-white/10 hover:bg-white/20 text-white/85 disabled:opacity-25 inline-flex items-center justify-center leading-none transition-colors"
+                          >
+                            <svg
+                              width="13"
+                              height="13"
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.65"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="block shrink-0"
+                            >
+                              <path d="M8 3.5V12.5M4.5 9L8 12.5L11.5 9" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`取消置顶 ${pile.name}`}
+                            disabled={pinBusy}
+                            onClick={() => onUnpinPile(pile.suid)}
+                            className="w-7 h-7 p-0 rounded bg-white/10 hover:bg-[#AB372F]/45 text-white/75 hover:text-white disabled:opacity-40 inline-flex items-center justify-center leading-none transition-colors"
+                          >
+                            <svg
+                              width="13"
+                              height="13"
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.65"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="block shrink-0"
+                            >
+                              <path d="M4.75 4.75L11.25 11.25M11.25 4.75L4.75 11.25" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* 3. 个性属性选择：起始页默认为列表 OR 地图（位于账户/置顶顺序管理之后，历史记录之前，采用滑块选择器） */}
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <span className="text-[13px] text-white/85">起始页默认</span>
+                <div
+                  ref={sliderTrackRef}
+                  role="radiogroup"
+                  aria-label="起始页默认为列表或地图"
+                  onPointerDown={handleSliderPointerDown}
+                  onPointerMove={handleSliderPointerMove}
+                  onPointerUp={finishSliderPointer}
+                  onPointerCancel={finishSliderPointer}
+                  style={{ touchAction: 'none' }}
+                  className="relative inline-grid grid-cols-2 p-0.5 rounded-lg bg-white/[0.08] border border-white/15 w-[124px] h-8 select-none cursor-pointer"
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      transform:
+                        defaultStartPage === 'map' ? 'translateX(100%)' : 'translateX(0%)',
+                    }}
+                    className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-[6px] bg-[#428675] shadow-sm transition-transform duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] pointer-events-none"
+                  />
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={defaultStartPage === 'home'}
+                    onClick={() => onChangeDefaultStartPage('home')}
+                    className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+                      defaultStartPage === 'home'
+                        ? 'text-white'
+                        : 'text-white/55 hover:text-white/85'
+                    }`}
+                  >
+                    列表
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={defaultStartPage === 'map'}
+                    onClick={() => onChangeDefaultStartPage('map')}
+                    className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+                      defaultStartPage === 'map'
+                        ? 'text-white'
+                        : 'text-white/55 hover:text-white/85'
+                    }`}
+                  >
+                    地图
+                  </button>
                 </div>
               </div>
 
-              {/* 3. 退出登录（高度统一为 h-10） */}
+              {/* 4. 搜索历史记录部分（带平滑展开/收起动效，清空历史置于右侧） */}
+              <div
+                aria-hidden={!showMenuHistoryBlock}
+                className={`grid transition-[grid-template-rows,opacity] duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  showMenuHistoryBlock ? '' : '!mt-0 pointer-events-none'
+                }`}
+                style={{
+                  gridTemplateRows: showMenuHistoryBlock ? '1fr' : '0fr',
+                  opacity: showMenuHistoryBlock ? 1 : 0,
+                }}
+              >
+                <div className="overflow-hidden">
+                  <div
+                    className={`flex items-start justify-between gap-3 pt-0.5 transition-transform duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                      showMenuHistoryBlock ? 'translate-y-0' : '-translate-y-1'
+                    }`}
+                  >
+                    <div className="flex-1 min-w-0 space-y-2">
+                      {(
+                        [
+                          { code: 'nh' as CampusCode, label: '南湖', items: searchHistory.nh },
+                          { code: 'wc' as CampusCode, label: '文昌', items: searchHistory.wc },
+                        ] as const
+                      )
+                        .filter((g) => g.items.length > 0)
+                        .map((g) => (
+                          <div key={g.code} className="flex flex-wrap items-center gap-1.5 text-xs">
+                            <span className="text-white/40 text-[11px] mr-0.5">{g.label}</span>
+                            {g.items.map((kw) => (
+                              <span
+                                key={`${g.code}-${kw}`}
+                                className="inline-flex items-center rounded-md bg-white/[0.08] text-white/80 text-[12px] transition-all duration-200"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectHistoryKeyword(g.code, kw)}
+                                  className="pl-2 pr-1 py-1 hover:text-white transition-colors"
+                                >
+                                  {kw}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`删除搜索记录 ${kw}`}
+                                  onClick={() => onDeleteHistoryKeyword(g.code, kw)}
+                                  className="px-1.5 py-1 text-white/40 hover:text-white transition-colors"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleClearHistory()}
+                      className="shrink-0 pt-1 text-[12px] text-white/65 hover:text-white transition-colors"
+                    >
+                      {clearedFlash ? '已清空' : '清空历史'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. 退出登录 */}
               <button
                 type="button"
                 onClick={onLogout}
@@ -574,8 +809,8 @@ export const TopNav: React.FC<TopNavProps> = ({
               </button>
             </div>
           ) : (
-            /* 未登录菜单：仅展示登录 / 注册 / 忘记密码，不在菜单内展示历史管理 */
-            <div className="w-full max-w-[340px] text-white">
+            /* 未登录菜单：各平台浏览器密码自动输入深度适配（独立 key 表单、标准 username / current-password / new-password / one-time-code 语义） */
+            <div className="w-full max-w-[340px] text-white my-auto py-2">
               {authMode === 'reset' ? (
                 <div className="flex items-center justify-between border-b border-white/15 pb-3 mb-6">
                   <span className="text-[17px] font-medium text-white">重置密码</span>
@@ -619,27 +854,58 @@ export const TopNav: React.FC<TopNavProps> = ({
                 </div>
               )}
 
-              <form onSubmit={(e) => void handleAuthSubmit(e)} className="space-y-4">
+              <form
+                key={authMode}
+                action={
+                  authMode === 'login'
+                    ? '/api/auth/login'
+                    : authMode === 'register'
+                    ? '/api/auth/register'
+                    : '/api/auth/reset-password'
+                }
+                method="post"
+                autoComplete="on"
+                onSubmit={(e) => void handleAuthSubmit(e)}
+                className="space-y-4"
+              >
                 <div>
-                  <label className="block text-xs text-white/60 mb-1.5">邮箱地址</label>
+                  <label
+                    htmlFor={`auth-${authMode}-username`}
+                    className="block text-xs text-white/60 mb-1.5"
+                  >
+                    邮箱地址
+                  </label>
                   <input
+                    id={`auth-${authMode}-username`}
+                    name="username"
                     type="email"
                     inputMode="email"
-                    autoComplete="email"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="请输入邮箱地址"
-                    className="w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
+                    className="dark-auth-input w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
                   />
                 </div>
 
                 {(authMode === 'register' || authMode === 'reset') && (
                   <div>
-                    <label className="block text-xs text-white/60 mb-1.5">邮箱验证码</label>
+                    <label
+                      htmlFor={`auth-${authMode}-otp`}
+                      className="block text-xs text-white/60 mb-1.5"
+                    >
+                      邮箱验证码
+                    </label>
                     <div className="flex gap-2">
                       <input
+                        id={`auth-${authMode}-otp`}
+                        name="otp"
                         type="text"
                         inputMode="numeric"
+                        pattern="[0-9]*"
                         autoComplete="one-time-code"
                         maxLength={6}
                         value={verifyCode}
@@ -647,12 +913,12 @@ export const TopNav: React.FC<TopNavProps> = ({
                           setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                         }
                         placeholder="6 位验证码"
-                        className="flex-1 min-w-0 h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50 tabular-nums"
+                        className="dark-auth-input flex-1 min-w-0 h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50 tabular-nums"
                       />
                       <button
                         type="button"
                         disabled={sendingCode || cooldownSec > 0}
-                        onClick={() => void handleSendCode()}
+                        onClick={(e) => void handleSendCode(e.currentTarget.form)}
                         className="px-3 h-10 bg-white/10 hover:bg-white/20 disabled:opacity-45 disabled:cursor-not-allowed text-xs text-white/90 rounded-lg whitespace-nowrap transition-colors tabular-nums"
                       >
                         {sendingCode
@@ -667,7 +933,10 @@ export const TopNav: React.FC<TopNavProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs text-white/60">
+                    <label
+                      htmlFor={`auth-${authMode}-password`}
+                      className="text-xs text-white/60"
+                    >
                       {authMode === 'reset' ? '新密码' : '密码'}
                     </label>
                     {authMode === 'login' && (
@@ -686,6 +955,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                     )}
                   </div>
                   <input
+                    id={`auth-${authMode}-password`}
+                    name={authMode === 'login' ? 'password' : 'new-password'}
                     type="password"
                     autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                     value={password}
@@ -697,11 +968,10 @@ export const TopNav: React.FC<TopNavProps> = ({
                         ? '设置 8 位以上新密码'
                         : '设置 8 位以上登录密码'
                     }
-                    className="w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
+                    className="dark-auth-input w-full h-10 px-3 bg-white/[0.07] border border-white/15 rounded-lg text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/50"
                   />
                 </div>
 
-                {/* 无底纹纯文字提示 */}
                 {feedback && (
                   <p
                     className={`text-xs leading-normal ${
@@ -712,7 +982,6 @@ export const TopNav: React.FC<TopNavProps> = ({
                   </p>
                 )}
 
-                {/* 登录 / 注册 / 重置密码按钮高度统一为 h-10 */}
                 <button
                   type="submit"
                   disabled={submitting}

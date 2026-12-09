@@ -5,6 +5,7 @@ import {
   CampusSearchHistory,
   PileLiveStatus,
   PilesListResponse,
+  StartPageMode,
   UsageActionType,
 } from './types';
 
@@ -15,6 +16,7 @@ export interface UserCoordinates {
 
 const AUTH_TOKEN_STORAGE_KEY = 'lameichezhu_auth_token';
 const SEARCH_HISTORY_STORAGE_KEY = 'lameichezhu_search_history_v1';
+const DEFAULT_START_PAGE_STORAGE_KEY = 'lameichezhu_default_page_v1';
 const MAX_HISTORY_PER_CAMPUS = 5;
 
 export class ApiRequestError extends Error {
@@ -42,6 +44,29 @@ export function setStoredAuthToken(token: string | null): void {
       window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
     } else {
       window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function getStoredDefaultStartPage(): StartPageMode {
+  try {
+    const token = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+    if (!token) return 'home';
+    const raw = window.localStorage.getItem(DEFAULT_START_PAGE_STORAGE_KEY);
+    return raw === 'map' ? 'map' : 'home';
+  } catch {
+    return 'home';
+  }
+}
+
+export function setStoredDefaultStartPage(page: StartPageMode | null): void {
+  try {
+    if (page) {
+      window.localStorage.setItem(DEFAULT_START_PAGE_STORAGE_KEY, page);
+    } else {
+      window.localStorage.removeItem(DEFAULT_START_PAGE_STORAGE_KEY);
     }
   } catch {
     // ignore
@@ -263,6 +288,7 @@ export async function loginAccount(
 
 export async function fetchCurrentSession(token: string): Promise<{
   user: AuthUser;
+  defaultPage?: StartPageMode;
   pinnedSuids: string[];
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;
@@ -406,6 +432,22 @@ export async function clearFrequencyRecordsOnlyApi(
     headers: { Authorization: `Bearer ${token}` },
   });
   return parseJsonOrThrow(res, '清空频率记录失败');
+}
+
+export async function updateUserPreferencesApi(
+  token: string,
+  defaultPage: StartPageMode
+): Promise<StartPageMode> {
+  const res = await fetch('/api/user/preferences', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ defaultPage }),
+  });
+  const data = await parseJsonOrThrow<{ defaultPage: StartPageMode }>(res, '保存偏好设置失败');
+  return data.defaultPage === 'map' ? 'map' : 'home';
 }
 
 export async function clearAccountHistory(token: string): Promise<{
