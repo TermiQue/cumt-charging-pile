@@ -3,6 +3,7 @@ import {
   AuthUser,
   CampusCode,
   CampusSearchHistory,
+  PileCatalogBrief,
   PileLiveStatus,
   PilesListResponse,
   StartPageMode,
@@ -190,6 +191,12 @@ export function requestUserLocationOnce(options?: {
       }
     });
   });
+}
+
+export async function fetchPileCatalog(): Promise<PileCatalogBrief[]> {
+  const res = await fetch('/api/piles/catalog');
+  const data = await parseJsonOrThrow<{ items?: PileCatalogBrief[] }>(res, `HTTP ${res.status}`);
+  return data.items || [];
 }
 
 export async function fetchPileNodes(
@@ -446,17 +453,9 @@ export async function updateUserPreferencesApi(
     },
     body: JSON.stringify({ defaultPage }),
   });
-  const data = await parseJsonOrThrow<{ defaultPage: StartPageMode }>(res, '保存偏好设置失败');
+  const data = await parseJsonOrThrow<{ defaultPage: StartPageMode }>(
+    res,
+    '保存偏好设置失败'
+  );
   return data.defaultPage === 'map' ? 'map' : 'home';
-}
-
-export async function clearAccountHistory(token: string): Promise<{
-  searchHistory: CampusSearchHistory;
-  frequencyScores: Record<string, number>;
-}> {
-  const res = await fetch('/api/user/history', {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return parseJsonOrThrow(res, '清空历史失败');
 }

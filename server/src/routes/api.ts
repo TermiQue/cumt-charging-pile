@@ -1,28 +1,46 @@
-import { Router, Request, Response } from 'express';
+import { Request, Response, Router } from 'express';
 import { config } from '../config';
-import { detectNearestCampus, pileRepository } from '../db/pileRepository';
+import { database } from '../db/database';
+import { pileRepository } from '../db/pileRepository';
+import { detectNearestCampus } from '../domain/geoGroup';
 import { createLogger } from '../logger';
+import { createIpRateLimiter } from '../middleware/rateLimiter';
 import { powerliberService } from '../services/powerliberService';
 import { CampusCode } from '../types';
 
 const log = createLogger('API');
 export const apiRouter = Router();
 
+const statusQueryLimiter = createIpRateLimiter({
+  windowMs: 10000,
+  maxRequests: 140,
+  message: '查询请求过于密集，请稍后再试',
+});
+
 apiRouter.get('/health', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: 'ok',
-    storage: pileRepository.getStorageMode(),
+    storage: database.getStorageMode(),
     upstream: powerliberService.getMetrics(),
     timestamp: Date.now(),
   });
 });
 
 /**
- * 获取充电桩排序节点列表（仅返回轻量元数据，不触发上游充电桩查询；前端按顺序懒渲染与懒请求）。
- * - 若携带有效 lat/lng 且未显式锁定 campus（campus=auto），自动根据定位决定默认进入南湖或文昌
- * - 若携带有效 lat/lng，按相对距离从近到远排序；否则按拼音字母序默认排序
+ * 获取全校 107 台充电桩超轻量静态目录（供跨校区置顶名称解析，避免首屏强耦合加载大体积矢量地图包）
  */
-apiRouter.get('/piles', async (req: Request, res: Response) => {
+apiRouter.get('/piles/catalog', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json({
+    items: pileRepository.getCatalogBriefs(),
+  });
+});
+
+/**
+ * 获取充电桩排序节点列表（基于内存预索引快照，零数据库往返，不触发上游充电桩查询）
+ */
+apiRouter.get('/piles', (req: Request, res: Response) => {
   try {
     const rawCampus = String(req.query.campus || 'auto').toLowerCase();
     const rawLat = req.query.lat !== undefined ? Number(req.query.lat) : undefined;
@@ -43,18 +61,22 @@ apiRouter.get('/piles', async (req: Request, res: Response) => {
     const targetCampus: CampusCode =
       rawCampus === 'nh' || rawCampus === 'wc' ? rawCampus : recommendedCampus;
 
-    const piles = await pileRepository.listPiles(
+    const piles = pileRepository.listPiles(
       targetCampus,
       hasValidGeo ? rawLat : undefined,
       hasValidGeo ? rawLng : undefined
     );
 
-    log.info('下发充电桩排序节点列表', {
+    log.debug('下发充电桩排序节点列表', {
       campus: targetCampus,
       sortBy: hasValidGeo ? 'distance' : 'alphabetical',
       count: piles.length,
     });
 
+    res.setHeader(
+      'Cache-Control',
+      hasValidGeo ? 'private, no-store' : 'public, max-age=60'
+    );
     res.json({
       campus: targetCampus,
       recommendedCampus,
@@ -70,9 +92,10 @@ apiRouter.get('/piles', async (req: Request, res: Response) => {
 });
 
 /**
- * 按需懒加载与心跳轮询接口：仅查询前端可见列表与预加载缓冲窗口内的 suid。
+ * 多用户并发按需懒加载与心跳轮询接口：
+ * 内置 5 秒单桩缓冲与在途请求合并（Singleflight），5 秒内多用户查询同一座桩共享同一份结果。
  */
-apiRouter.post('/piles/status', async (req: Request, res: Response) => {
+apiRouter.post('/piles/status', statusQueryLimiter, async (req: Request, res: Response) => {
   try {
     const body = req.body as { suids?: unknown; force?: unknown; trigger?: unknown };
     if (!Array.isArray(body?.suids)) {
@@ -86,6 +109,7 @@ apiRouter.post('/piles/status', async (req: Request, res: Response) => {
       .filter((s) => pileRepository.isValidSuid(s))
       .slice(0, config.upstream.maxLazyBatchSize);
 
+    res.setHeader('Cache-Control', 'no-store');
     if (validSuids.length === 0) {
       res.json({ statuses: {}, queriedAt: Date.now() });
       return;

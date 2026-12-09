@@ -18,6 +18,12 @@ export interface CampusSearchHistory {
   wc: string[];
 }
 
+export interface PileCatalogBrief {
+  suid: string;
+  name: string;
+  campusCode: CampusCode;
+}
+
 export interface ChargingPileItem {
   suid: string;
   deviceId: number;

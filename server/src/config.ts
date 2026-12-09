@@ -48,7 +48,7 @@ export const config = {
   port: Number(process.env.PORT || 3001),
   host: process.env.HOST || '127.0.0.1',
   nodeEnv: process.env.NODE_ENV || 'development',
-  logLevel: ((process.env.LOG_LEVEL || 'INFO').toUpperCase() as LogLevelName),
+  logLevel: (process.env.LOG_LEVEL || 'INFO').toUpperCase() as LogLevelName,
 
   db: {
     host: process.env.DB_HOST || '127.0.0.1',
@@ -56,6 +56,7 @@ export const config = {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'cumt_charging',
+    poolSize: Math.max(4, Number(process.env.DB_POOL_SIZE || 16)),
     allowSeedFallback: process.env.DB_FALLBACK_SEED !== 'false',
   },
 
@@ -76,7 +77,10 @@ export const config = {
       process.env.JWT_SECRET ||
       secrets.auth?.jwtSecret ||
       crypto.randomBytes(32).toString('hex'),
-    tokenExpiresDays: Number(process.env.JWT_EXPIRES_DAYS || secrets.auth?.tokenExpiresDays || 30),
+    tokenExpiresDays: Number(
+      process.env.JWT_EXPIRES_DAYS || secrets.auth?.tokenExpiresDays || 30
+    ),
+    userSessionCacheMs: 15000,
     rateLimit: {
       cooldownSeconds: 60,
       maxPerEmailPerDay: 6,
@@ -88,12 +92,16 @@ export const config = {
   },
 
   upstream: {
-    apiUrl: process.env.POWERLIBER_API_URL || 'https://api.powerliber.com/client/1/device/detail',
-    maxConcurrency: Math.max(1, Number(process.env.UPSTREAM_MAX_CONCURRENCY || 6)),
-    timeoutMs: Number(process.env.UPSTREAM_TIMEOUT_MS || 12000),
-    cacheTtlMs: Number(process.env.UPSTREAM_CACHE_TTL_MS || 12000),
-    minManualRefreshMs: Number(process.env.UPSTREAM_MIN_MANUAL_MS || 3000),
-    maxLazyBatchSize: Number(process.env.MAX_LAZY_BATCH_SIZE || 20),
+    apiUrl:
+      process.env.POWERLIBER_API_URL || 'https://api.powerliber.com/client/1/device/detail',
+    maxConcurrency: Math.max(1, Number(process.env.UPSTREAM_MAX_CONCURRENCY || 8)),
+    maxQueueSize: Math.max(20, Number(process.env.UPSTREAM_MAX_QUEUE_SIZE || 240)),
+    timeoutMs: Math.max(1500, Number(process.env.UPSTREAM_TIMEOUT_MS || 5500)),
+    // 单座充电桩查询缓冲时间：默认 5000ms（5 秒内所有用户并发或重复请求均直接返回同一缓冲结果）
+    pileBufferMs: Math.max(1000, Number(process.env.UPSTREAM_PILE_BUFFER_MS || 5000)),
+    staleFallbackMs: Math.max(10000, Number(process.env.UPSTREAM_STALE_FALLBACK_MS || 120000)),
+    errorCooldownMs: Math.max(500, Number(process.env.UPSTREAM_ERROR_COOLDOWN_MS || 2000)),
+    maxLazyBatchSize: Math.max(1, Number(process.env.MAX_LAZY_BATCH_SIZE || 20)),
   },
 
   staticClientDir: process.env.STATIC_CLIENT_DIR

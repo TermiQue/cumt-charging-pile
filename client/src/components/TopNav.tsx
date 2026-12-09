@@ -184,6 +184,18 @@ export const TopNav: React.FC<TopNavProps> = ({
     };
   }, [menuExpanded]);
 
+  // PC 端支持按 Esc 键快捷收起全屏展开菜单
+  useEffect(() => {
+    if (!menuExpanded) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onToggleMenu();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuExpanded, onToggleMenu]);
+
   const bgStyle: React.CSSProperties = {
     backgroundColor: menuExpanded
       ? 'rgba(22, 22, 23, 1)'
@@ -404,8 +416,8 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 overflow-hidden select-none" style={bgStyle}>
-      {/* 顶部 48px 导航条 */}
-      <div className="relative max-w-[640px] mx-auto h-12 px-4 flex items-center justify-between">
+      {/* 顶部 48px 导航条（移动端 640px 容器，PC 端自动对齐 1180px/1260px 平铺双栏容器） */}
+      <div className="relative max-w-[640px] lg:max-w-[1180px] xl:max-w-[1260px] mx-auto h-12 px-4 lg:px-8 flex items-center justify-between">
         <button
           type="button"
           onClick={onGoHome}
@@ -416,50 +428,56 @@ export const TopNav: React.FC<TopNavProps> = ({
           拉煤车主 Tool
         </button>
 
-        <div className="flex items-center gap-1">
-          {/* 列表模式展示地图图标，进入地图界面后切换为列表模式图标 */}
+        <div className="flex items-center gap-1 lg:gap-2">
+          {/* 列表模式展示地图图标，进入地图界面后切换为列表模式图标（桌面端同时展示精简文字标签） */}
           <button
             type="button"
             aria-label={activePage === 'map' ? '列表界面' : '地图界面'}
             title={activePage === 'map' ? '切换至列表模式' : '切换至地图模式'}
             onClick={onToggleMapPage}
-            className={`w-9 h-9 flex items-center justify-center text-white/80 hover:text-white active:text-white transition-all duration-200 ${
+            className={`h-9 px-2 lg:px-2.5 rounded-lg flex items-center justify-center gap-1.5 text-white/80 hover:text-white lg:hover:bg-white/[0.08] active:text-white transition-all duration-200 ${
               menuExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100 delay-150'
             }`}
           >
             {activePage === 'map' ? (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="4.5" cy="6" r="1.15" fill="currentColor" stroke="none" />
-                <line x1="9" y1="6" x2="20" y2="6" />
-                <circle cx="4.5" cy="12" r="1.15" fill="currentColor" stroke="none" />
-                <line x1="9" y1="12" x2="20" y2="12" />
-                <circle cx="4.5" cy="18" r="1.15" fill="currentColor" stroke="none" />
-                <line x1="9" y1="18" x2="20" y2="18" />
-              </svg>
+              <>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="4.5" cy="6" r="1.15" fill="currentColor" stroke="none" />
+                  <line x1="9" y1="6" x2="20" y2="6" />
+                  <circle cx="4.5" cy="12" r="1.15" fill="currentColor" stroke="none" />
+                  <line x1="9" y1="12" x2="20" y2="12" />
+                  <circle cx="4.5" cy="18" r="1.15" fill="currentColor" stroke="none" />
+                  <line x1="9" y1="18" x2="20" y2="18" />
+                </svg>
+                <span className="hidden lg:inline text-[13px] font-normal">列表模式</span>
+              </>
             ) : (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-                <line x1="9" y1="3" x2="9" y2="18" />
-                <line x1="15" y1="6" x2="15" y2="21" />
-              </svg>
+              <>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+                  <line x1="9" y1="3" x2="9" y2="18" />
+                  <line x1="15" y1="6" x2="15" y2="21" />
+                </svg>
+                <span className="hidden lg:inline text-[13px] font-normal">地图模式</span>
+              </>
             )}
           </button>
 

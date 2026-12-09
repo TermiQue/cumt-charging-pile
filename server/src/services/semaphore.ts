@@ -1,10 +1,19 @@
+export class SemaphoreQueueFullError extends Error {
+  constructor(maxQueueSize: number) {
+    super(`Upstream concurrency queue full (limit=${maxQueueSize})`);
+    this.name = 'SemaphoreQueueFullError';
+  }
+}
+
 export class AsyncSemaphore {
   private readonly maxPermits: number;
+  private readonly maxQueueSize: number;
   private activeCount = 0;
   private readonly waitQueue: Array<() => void> = [];
 
-  constructor(maxPermits: number) {
+  constructor(maxPermits: number, maxQueueSize = 240) {
     this.maxPermits = Math.max(1, maxPermits);
+    this.maxQueueSize = Math.max(1, maxQueueSize);
   }
 
   get active(): number {
@@ -28,6 +37,9 @@ export class AsyncSemaphore {
     if (this.activeCount < this.maxPermits) {
       this.activeCount += 1;
       return Promise.resolve();
+    }
+    if (this.waitQueue.length >= this.maxQueueSize) {
+      return Promise.reject(new SemaphoreQueueFullError(this.maxQueueSize));
     }
     return new Promise<void>((resolve) => {
       this.waitQueue.push(() => {

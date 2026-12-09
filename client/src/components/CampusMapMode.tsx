@@ -1,20 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import miniMapData from '../data/campusMiniMap.json';
+import { useIsDesktop } from '../hooks/useMediaQuery';
 import { CampusCode, ChargingPileItem, PileLiveStatus } from '../types';
+import { clamp, deriveGroupBaseName, solveSmoothBezier } from '../utils/pileUtils';
+import {
+  CampusVectorLayers,
+  GroupStatusSummary,
+  PileGroupCluster,
+} from './CampusVectorLayers';
 import { PileRow } from './PileRow';
-
-interface CampusVectorLayer {
-  c: string;
-  p: string;
-  pl?: string;
-  w: string;
-  cr: string;
-  mr?: string;
-  fp?: string;
-  b: string;
-  l: Array<[number, number, string, number?]>;
-  piles: Array<[string, string, number, number]>;
-}
 
 interface CampusBoundsConfig {
   minX: number;
@@ -28,6 +21,7 @@ const CAMPUS_VIEW_BOUNDS: Record<CampusCode, CampusBoundsConfig> = {
   wc: { minX: 55, maxX: 1150, minY: 55, maxY: 1025 },
 };
 
+// 移动端底部上滑面板比例常量
 const DEFAULT_SHEET_RATIO = 0.54;
 const MIN_OPEN_SHEET_RATIO = 0.24;
 const DETAIL_EXPANDED_SHEET_RATIO = 0.88;
@@ -35,17 +29,11 @@ const MAX_OPEN_SHEET_RATIO = 0.88;
 const CLOSE_RATIO_THRESHOLD = 0.22;
 const HARD_CLOSE_RATIO = 0.12;
 
-interface PileGroupCluster {
-  key: string;
-  baseName: string;
-  x: number;
-  y: number;
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-  piles: ChargingPileItem[];
-}
+// PC 桌面端右侧平铺侧栏宽度常量
+const DEFAULT_DRAWER_WIDTH = 420;
+const MIN_DRAWER_WIDTH = 340;
+const MAX_DRAWER_WIDTH = 580;
+const CLOSE_DRAWER_WIDTH_THRESHOLD = 220;
 
 interface CameraState {
   scale: number;
@@ -70,37 +58,6 @@ interface CampusMapModeProps {
   onActiveFocusChange: (focusSuids: string[], expandedSuid: string | null) => void;
 }
 
-export function deriveGroupBaseName(displayName: string): string {
-  let base = displayName.replace(/（[^）]+）$/, '').trim();
-  if (base.startsWith('机电学院')) {
-    base = '机电学院';
-  } else if (base.startsWith('学15')) {
-    base = '学15';
-  }
-  return base;
-}
-
-function clamp(val: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, val));
-}
-
-function solveSmoothBezier(t: number): number {
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  let lo = 0;
-  let hi = 1;
-  let u = t;
-  for (let i = 0; i < 12; i++) {
-    u = (lo + hi) * 0.5;
-    const inv = 1 - u;
-    const x = 0.96 * u * inv * inv + u * u * u;
-    if (x < t) lo = u;
-    else hi = u;
-  }
-  const inv = 1 - u;
-  return 2.16 * u * inv * inv + 3 * u * u * inv + u * u * u;
-}
-
 export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   campus,
   piles,
@@ -117,6 +74,10 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   onTrackGroupVisit,
   onActiveFocusChange,
 }) => {
+  const isDesktop = useIsDesktop();
+  const isDesktopRef = useRef<boolean>(isDesktop);
+  isDesktopRef.current = isDesktop;
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapStageRef = useRef<HTMLDivElement | null>(null);
   const sheetScrollRef = useRef<HTMLDivElement | null>(null);
@@ -135,7 +96,12 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   const sheetRatioRef = useRef<number>(0);
   sheetRatioRef.current = sheetRatio;
 
+  const [drawerWidth, setDrawerWidth] = useState<number>(DEFAULT_DRAWER_WIDTH);
+  const drawerWidthRef = useRef<number>(DEFAULT_DRAWER_WIDTH);
+  drawerWidthRef.current = drawerWidth;
+
   const [isDraggingSheet, setIsDraggingSheet] = useState(false);
+  const [isDraggingDrawer, setIsDraggingDrawer] = useState(false);
   const [isAnimatingCamera, setIsAnimatingCamera] = useState(false);
   const [sheetExpandedSuid, setSheetExpandedSuid] = useState<string | null>(null);
 
@@ -146,7 +112,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
   const userAdjustedMapInSheetRef = useRef<boolean>(false);
   const initializedCampusRef = useRef<CampusCode | null>(null);
 
-  // 地图手势指针状态
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const tapCandidateRef = useRef<{
     pointerId: number;
@@ -161,7 +126,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     y: 0,
   });
 
-  // 底部信息面板拖拽状态（用于占比调节、阈值关闭与下滑加速度识别）
   const sheetDragRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -178,13 +142,23 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     samples: [],
   });
 
-  const campusGeo = useMemo(
-    () =>
-      (campus === 'nh' ? miniMapData.nh : miniMapData.wc) as unknown as CampusVectorLayer,
-    [campus]
-  );
+  const drawerDragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    startCamTx: number;
+    samples: Array<{ x: number; t: number }>;
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startWidth: DEFAULT_DRAWER_WIDTH,
+    startCamTx: 0,
+    samples: [],
+  });
 
-  // 按照充电桩组聚合当前校区所有桩（与后端距离组排序规则完全一致）
+  // 按充电桩组聚合当前校区所有桩
   const groups = useMemo<PileGroupCluster[]>(() => {
     const map = new Map<string, ChargingPileItem[]>();
     for (const p of piles) {
@@ -228,19 +202,8 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     return out;
   }, [piles, campus]);
 
-  // 计算每组充电桩的三态实时颜色与汇总统计
   const groupStatusMeta = useMemo(() => {
-    const meta = new Map<
-      string,
-      {
-        color: string;
-        loaded: boolean;
-        available: number;
-        almostFull: number;
-        totalPorts: number;
-      }
-    >();
-
+    const meta = new Map<string, GroupStatusSummary>();
     for (const g of groups) {
       let loadedCount = 0;
       let available = 0;
@@ -259,13 +222,9 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
 
       let color = '#94A3B8';
       if (loadedCount > 0) {
-        if (available > 0) {
-          color = '#428675'; // 重点色1：存在可用
-        } else if (almostFull > 0) {
-          color = '#007AFF'; // 重点色3：不存在可用但存在将满
-        } else {
-          color = '#AB372F'; // 重点色2：均占用
-        }
+        if (available > 0) color = '#428675';
+        else if (almostFull > 0) color = '#007AFF';
+        else color = '#AB372F';
       }
 
       meta.set(g.key, {
@@ -284,7 +243,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     [groups, selectedGroupKey]
   );
 
-  // 同步当前地图模式焦点桩与展开详情桩给上层，用于手动刷新计入频率及展开期间取消置顶延迟重排
   useEffect(() => {
     if (sheetExpandedSuid) {
       onActiveFocusChange([sheetExpandedSuid], sheetExpandedSuid);
@@ -298,7 +256,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     }
   }, [selectedGroup, sheetExpandedSuid, onActiveFocusChange]);
 
-  // 测量地图全屏容器尺寸
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
@@ -321,13 +278,13 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     const spanW = b.maxX - b.minX;
     const spanH = b.maxY - b.minY;
     const fit = Math.min(
-      Math.max(120, containerSize.w - 24) / spanW,
-      Math.max(120, containerSize.h - 40) / spanH
+      Math.max(120, containerSize.w - 32) / spanW,
+      Math.max(120, containerSize.h - 48) / spanH
     );
     return {
       fitScale: fit,
       minScale: fit * 0.82,
-      maxScale: Math.max(3.6, fit * 13),
+      maxScale: Math.max(4.0, fit * 13),
     };
   }, [campus, containerSize.w, containerSize.h]);
 
@@ -336,7 +293,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       const b = CAMPUS_VIEW_BOUNDS[targetCampus];
       const spanW = b.maxX - b.minX;
       const spanH = b.maxY - b.minY;
-      const s = Math.min(Math.max(120, w - 24) / spanW, Math.max(120, h - 40) / spanH);
+      const s = Math.min(Math.max(120, w - 32) / spanW, Math.max(120, h - 48) / spanH);
       const cx = (b.minX + b.maxX) * 0.5;
       const cy = (b.minY + b.maxY) * 0.5;
       return {
@@ -348,17 +305,37 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     []
   );
 
+  const getVisibleMapBox = useCallback(
+    (overrideRatio?: number, overrideDrawerW?: number): { w: number; h: number } => {
+      if (isDesktopRef.current) {
+        const hasOpenGroup =
+          overrideDrawerW !== undefined ? overrideDrawerW > 0 : selectedGroupKey !== null;
+        const dw = hasOpenGroup ? overrideDrawerW ?? drawerWidthRef.current : 0;
+        return {
+          w: Math.max(200, containerSize.w - dw),
+          h: Math.max(200, containerSize.h),
+        };
+      }
+      const r = overrideRatio !== undefined ? overrideRatio : sheetRatioRef.current;
+      return {
+        w: containerSize.w,
+        h: Math.max(70, containerSize.h * (1 - r)),
+      };
+    },
+    [containerSize.w, containerSize.h, selectedGroupKey]
+  );
+
   const clampCamera = useCallback(
-    (next: CameraState, visibleHeight: number): CameraState => {
+    (next: CameraState, visibleW: number, visibleH: number): CameraState => {
       const b = CAMPUS_VIEW_BOUNDS[campus];
       const s = clamp(next.scale, minScale, maxScale);
-      const padX = containerSize.w * 0.42;
-      const padY = Math.max(110, visibleHeight * 0.45);
+      const padX = Math.max(120, visibleW * 0.44);
+      const padY = Math.max(90, visibleH * 0.45);
 
       const minTx = padX - b.maxX * s;
-      const maxTx = containerSize.w - padX - b.minX * s;
+      const maxTx = visibleW - padX - b.minX * s;
       const minTy = padY - b.maxY * s;
-      const maxTy = visibleHeight - padY - b.minY * s;
+      const maxTy = visibleH - padY - b.minY * s;
 
       const tx =
         minTx <= maxTx ? clamp(next.tx, minTx, maxTx) : (minTx + maxTx) * 0.5;
@@ -367,7 +344,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
 
       return { scale: s, tx, ty };
     },
-    [campus, containerSize.w, minScale, maxScale]
+    [campus, minScale, maxScale]
   );
 
   const cancelCameraAnimation = useCallback(() => {
@@ -414,7 +391,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     };
   }, []);
 
-  // 初次进入或切换校区时重置全屏地图视野并收起底部面板
   useEffect(() => {
     if (containerSize.w <= 0 || containerSize.h <= 0) return;
     if (initializedCampusRef.current !== campus) {
@@ -422,6 +398,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       cancelCameraAnimation();
       setSelectedGroupKey(null);
       setSheetRatio(0);
+      setDrawerWidth(DEFAULT_DRAWER_WIDTH);
       setSheetExpandedSuid(null);
       preFocusCameraRef.current = null;
       preDetailSheetRatioRef.current = null;
@@ -430,16 +407,124 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     }
   }, [campus, containerSize.w, containerSize.h, cancelCameraAnimation, computeOverviewCamera]);
 
-  // 聚焦某一充电桩组：底部滑出信息面板，地图缩小到上部分并居中聚焦该组
+  const closeGroupPanel = useCallback(() => {
+    const prevRatio = sheetRatioRef.current;
+    const prevDrawerW = drawerWidthRef.current;
+    const wasDesktop = isDesktopRef.current;
+
+    setSheetRatio(0);
+    setDrawerWidth(DEFAULT_DRAWER_WIDTH);
+    setSheetExpandedSuid(null);
+    setSelectedGroupKey(null);
+    preDetailSheetRatioRef.current = null;
+
+    if (preFocusCameraRef.current && !userAdjustedMapInSheetRef.current) {
+      animateCameraTo(
+        clampCamera(preFocusCameraRef.current, containerSize.w, containerSize.h),
+        300
+      );
+    } else if (wasDesktop) {
+      const cur = cameraRef.current;
+      animateCameraTo(
+        clampCamera(
+          {
+            scale: cur.scale,
+            tx: cur.tx + prevDrawerW * 0.5,
+            ty: cur.ty,
+          },
+          containerSize.w,
+          containerSize.h
+        ),
+        300
+      );
+    } else if (prevRatio > 0.01) {
+      const cur = cameraRef.current;
+      const expandDeltaY = containerSize.h * prevRatio * 0.5;
+      animateCameraTo(
+        clampCamera(
+          {
+            scale: cur.scale,
+            tx: cur.tx,
+            ty: cur.ty + expandDeltaY,
+          },
+          containerSize.w,
+          containerSize.h
+        ),
+        300
+      );
+    }
+    preFocusCameraRef.current = null;
+    userAdjustedMapInSheetRef.current = false;
+  }, [containerSize.w, containerSize.h, clampCamera, animateCameraTo]);
+
+  // PC 端键盘 Esc 逐级关闭展开详情或组团侧栏
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (sheetExpandedSuid !== null) {
+        setSheetExpandedSuid(null);
+        if (!isDesktopRef.current && preDetailSheetRatioRef.current !== null) {
+          setSheetRatio(preDetailSheetRatioRef.current);
+          preDetailSheetRatioRef.current = null;
+        }
+      } else if (selectedGroupKey !== null) {
+        closeGroupPanel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sheetExpandedSuid, selectedGroupKey, closeGroupPanel]);
+
   const focusOnGroup = useCallback(
     (group: PileGroupCluster) => {
-      const wasClosed = sheetRatioRef.current <= 0.01;
+      const desktopMode = isDesktopRef.current;
+      const wasClosed = desktopMode
+        ? selectedGroupKey === null
+        : sheetRatioRef.current <= 0.01;
+
       if (wasClosed) {
         preFocusCameraRef.current = cameraRef.current;
         userAdjustedMapInSheetRef.current = false;
       }
 
-      // 若此前因展开单桩详情处于地图最小化态，点击新组时恢复标准面板比例
+      onTrackGroupVisit(
+        group.key,
+        group.piles.map((p) => p.suid)
+      );
+
+      if (desktopMode) {
+        const activeDw = wasClosed ? DEFAULT_DRAWER_WIDTH : drawerWidthRef.current;
+        if (wasClosed) setDrawerWidth(DEFAULT_DRAWER_WIDTH);
+
+        const visW = Math.max(240, containerSize.w - activeDw);
+        const visH = Math.max(240, containerSize.h);
+        const focusSpanX = Math.max(280, group.maxX - group.minX + 190);
+        const focusSpanY = Math.max(210, group.maxY - group.minY + 150);
+        const idealScale = Math.min((visW - 64) / focusSpanX, (visH - 64) / focusSpanY);
+        const targetScale = clamp(idealScale, fitScale * 2.1, maxScale * 0.8);
+
+        const targetCam = clampCamera(
+          {
+            scale: targetScale,
+            tx: visW * 0.5 - group.x * targetScale,
+            ty: visH * 0.5 - group.y * targetScale,
+          },
+          visW,
+          visH
+        );
+
+        setSelectedGroupKey((prevKey) => {
+          if (prevKey !== group.key) {
+            setSheetExpandedSuid(null);
+            if (sheetScrollRef.current) sheetScrollRef.current.scrollTop = 0;
+          }
+          return group.key;
+        });
+        setSheetRatio(DEFAULT_SHEET_RATIO);
+        animateCameraTo(targetCam, 300);
+        return;
+      }
+
       const baseRatio =
         sheetExpandedSuid !== null && preDetailSheetRatioRef.current !== null
           ? preDetailSheetRatioRef.current
@@ -461,18 +546,14 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       );
       const targetScale = clamp(idealScale, fitScale * 2.35, maxScale * 0.85);
 
-      const targetCam: CameraState = clampCamera(
+      const targetCam = clampCamera(
         {
           scale: targetScale,
           tx: containerSize.w * 0.5 - group.x * targetScale,
           ty: upperH * 0.5 - group.y * targetScale,
         },
+        containerSize.w,
         upperH
-      );
-
-      onTrackGroupVisit(
-        group.key,
-        group.piles.map((p) => p.suid)
       );
 
       setSelectedGroupKey((prevKey) => {
@@ -488,6 +569,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       animateCameraTo(targetCam, 300);
     },
     [
+      selectedGroupKey,
       containerSize.w,
       containerSize.h,
       fitScale,
@@ -499,42 +581,51 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     ]
   );
 
-  // 彻底关闭底部信息面板并回到全屏地图
-  const closeGroupSheet = useCallback(() => {
-    const prevRatio = sheetRatioRef.current;
-    setSheetRatio(0);
-    setSheetExpandedSuid(null);
-    setSelectedGroupKey(null);
-    preDetailSheetRatioRef.current = null;
-
-    if (
-      preFocusCameraRef.current &&
-      !userAdjustedMapInSheetRef.current
-    ) {
-      animateCameraTo(
-        clampCamera(preFocusCameraRef.current, containerSize.h),
-        300
-      );
-    } else if (prevRatio > 0.01) {
+  // PC 桌面端左上角快捷缩放按钮
+  const handleDesktopZoomStep = useCallback(
+    (factor: number) => {
+      const box = getVisibleMapBox();
+      const cx = box.w * 0.5;
+      const cy = box.h * 0.5;
       const cur = cameraRef.current;
-      const expandDeltaY = containerSize.h * prevRatio * 0.5;
+      const nextScale = clamp(cur.scale * factor, minScale, maxScale);
+      const anchorX = (cx - cur.tx) / cur.scale;
+      const anchorY = (cy - cur.ty) / cur.scale;
+      if (selectedGroupKey) {
+        userAdjustedMapInSheetRef.current = true;
+      }
       animateCameraTo(
         clampCamera(
           {
-            scale: cur.scale,
-            tx: cur.tx,
-            ty: cur.ty + expandDeltaY,
+            scale: nextScale,
+            tx: cx - anchorX * nextScale,
+            ty: cy - anchorY * nextScale,
           },
-          containerSize.h
+          box.w,
+          box.h
         ),
-        300
+        220
       );
-    }
-    preFocusCameraRef.current = null;
-    userAdjustedMapInSheetRef.current = false;
-  }, [containerSize.h, clampCamera, animateCameraTo]);
+    },
+    [getVisibleMapBox, minScale, maxScale, selectedGroupKey, animateCameraTo, clampCamera]
+  );
 
-  // 桌面端滚轮 / 触控板无级缩放（以光标位置为锚点）
+  const handleResetOverview = useCallback(() => {
+    if (selectedGroupKey) {
+      closeGroupPanel();
+    } else {
+      animateCameraTo(computeOverviewCamera(campus, containerSize.w, containerSize.h), 280);
+    }
+  }, [
+    selectedGroupKey,
+    closeGroupPanel,
+    animateCameraTo,
+    computeOverviewCamera,
+    campus,
+    containerSize.w,
+    containerSize.h,
+  ]);
+
   useEffect(() => {
     const stage = mapStageRef.current;
     if (!stage) return;
@@ -542,7 +633,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
       cancelCameraAnimation();
-      if (sheetRatioRef.current > 0.01) {
+      if (selectedGroupKey !== null) {
         userAdjustedMapInSheetRef.current = true;
       }
 
@@ -556,7 +647,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       const anchorX = (px - cur.tx) / cur.scale;
       const anchorY = (py - cur.ty) / cur.scale;
 
-      const visibleH = Math.max(100, containerSize.h * (1 - sheetRatioRef.current));
+      const box = getVisibleMapBox();
       setCamera(
         clampCamera(
           {
@@ -564,16 +655,23 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
             tx: px - anchorX * nextScale,
             ty: py - anchorY * nextScale,
           },
-          visibleH
+          box.w,
+          box.h
         )
       );
     };
 
     stage.addEventListener('wheel', handleWheel, { passive: false });
     return () => stage.removeEventListener('wheel', handleWheel);
-  }, [containerSize.h, minScale, maxScale, clampCamera, cancelCameraAnimation]);
+  }, [
+    selectedGroupKey,
+    minScale,
+    maxScale,
+    getVisibleMapBox,
+    clampCamera,
+    cancelCameraAnimation,
+  ]);
 
-  // 查找点击位置命中的充电桩组（结合 DOM 属性与 26px 屏幕像素最近中心判定）
   const resolveTappedGroup = useCallback(
     (clientX: number, clientY: number, targetEl: EventTarget | null): PileGroupCluster | null => {
       const stage = mapStageRef.current;
@@ -608,7 +706,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     [groups]
   );
 
-  // 地图画布单指平移 / 双指捏合缩放 / 点击选组
   const handleMapPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     cancelCameraAnimation();
@@ -650,7 +747,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       tapCandidateRef.current.moved = true;
     }
 
-    const visibleH = Math.max(100, containerSize.h * (1 - sheetRatioRef.current));
+    const box = getVisibleMapBox();
 
     if (pointers.size === 1) {
       const dx = e.clientX - prevPt.x;
@@ -658,7 +755,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
-        if (sheetRatioRef.current > 0.01) {
+        if (selectedGroupKey !== null) {
           userAdjustedMapInSheetRef.current = true;
         }
         const cur = cameraRef.current;
@@ -669,7 +766,8 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
               tx: cur.tx + dx,
               ty: cur.ty + dy,
             },
-            visibleH
+            box.w,
+            box.h
           )
         );
       }
@@ -698,7 +796,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       const nextDist = Math.max(12, Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y));
       const ratio = nextDist / prevDist;
 
-      if (sheetRatioRef.current > 0.01) {
+      if (selectedGroupKey !== null) {
         userAdjustedMapInSheetRef.current = true;
       }
 
@@ -714,7 +812,8 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
             tx: nextMidX - anchorX * nextScale,
             ty: nextMidY - anchorY * nextScale,
           },
-          visibleH
+          box.w,
+          box.h
         )
       );
     }
@@ -744,7 +843,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       if (hitGroup) {
         focusOnGroup(hitGroup);
       } else {
-        // 双击空白地图区域放大
         const now = performance.now();
         const prevEmpty = lastEmptyTapRef.current;
         if (
@@ -761,7 +859,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
             const nextScale = clamp(cur.scale * 1.75, minScale, maxScale);
             const anchorX = (px - cur.tx) / cur.scale;
             const anchorY = (py - cur.ty) / cur.scale;
-            const visibleH = Math.max(100, containerSize.h * (1 - sheetRatioRef.current));
+            const box = getVisibleMapBox();
             animateCameraTo(
               clampCamera(
                 {
@@ -769,7 +867,8 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
                   tx: px - anchorX * nextScale,
                   ty: py - anchorY * nextScale,
                 },
-                visibleH
+                box.w,
+                box.h
               ),
               240
             );
@@ -785,7 +884,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     }
   };
 
-  // 按住信息部分上边缘拖拽调整地图与信息部分占比，支持阈值彻底关闭及快速下滑加速度直接关闭
+  // 移动端底部上滑面板上边缘拖拽调节占比与下滑加速度关闭
   const handleSheetEdgePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.stopPropagation();
@@ -823,7 +922,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     const rawRatio = st.startRatio - deltaY / Math.max(200, containerSize.h);
     const clampedRatio = clamp(rawRatio, 0.04, MAX_OPEN_SHEET_RATIO);
 
-    // 拖拽到极低高度硬阈值时立即彻底关闭回到地图
     if (rawRatio <= HARD_CLOSE_RATIO && deltaY > 36) {
       st.active = false;
       setIsDraggingSheet(false);
@@ -834,13 +932,12 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       } catch {
         // ignore
       }
-      closeGroupSheet();
+      closeGroupPanel();
       return;
     }
 
     setSheetRatio(clampedRatio);
 
-    // 实时同步调整上部分地图聚焦中心偏移，使聚焦的充电桩组始终居中于上部分可见地图
     const deltaUpperH = containerSize.h * (st.startRatio - clampedRatio);
     setCamera((prev) => ({
       ...prev,
@@ -867,7 +964,7 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
 
     if (isCancel) {
       if (sheetRatioRef.current < CLOSE_RATIO_THRESHOLD) {
-        closeGroupSheet();
+        closeGroupPanel();
       }
       return;
     }
@@ -884,7 +981,6 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     let shouldFlickClose = false;
 
     if (!pausedBeforeRelease && totalDy > 22 && st.samples.length >= 2) {
-      // 取最近 ~130ms 窗口计算下滑末速度与下滑加速度
       const windowStartIdx = (() => {
         for (let i = 0; i < st.samples.length - 1; i++) {
           if (now - st.samples[i].t <= 135) return i;
@@ -896,10 +992,10 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       const first = recent[0];
       const last = recent[recent.length - 1];
       const dtTotal = Math.max(10, last.t - first.t);
-      const vOverall = (last.y - first.y) / dtTotal; // px/ms (>0 表示向下)
+      const vOverall = (last.y - first.y) / dtTotal;
 
       let vEnd = vOverall;
-      let accelDown = vOverall / dtTotal; // px/ms²
+      let accelDown = vOverall / dtTotal;
 
       if (recent.length >= 3) {
         const mid = recent[Math.floor(recent.length / 2)];
@@ -917,11 +1013,10 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     }
 
     if (shouldFlickClose || sheetRatioRef.current < CLOSE_RATIO_THRESHOLD) {
-      closeGroupSheet();
+      closeGroupPanel();
       return;
     }
 
-    // 保持在合法展开比例区间内
     const settledRatio = clamp(
       sheetRatioRef.current,
       MIN_OPEN_SHEET_RATIO,
@@ -937,7 +1032,104 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
     }
   };
 
-  // 底部面板内点击进入某桩详细信息时：信息展开、地图缩至最小；关闭详细时：返回展开前地图与面板占比
+  // PC 桌面端右侧抽屉左边缘拖拽调节宽度与右滑关闭
+  const handleDrawerEdgePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.stopPropagation();
+    cancelCameraAnimation();
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+
+    const now = performance.now();
+    drawerDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startWidth: drawerWidthRef.current,
+      startCamTx: cameraRef.current.tx,
+      samples: [{ x: e.clientX, t: now }],
+    };
+    setIsDraggingDrawer(true);
+  };
+
+  const handleDrawerEdgePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = drawerDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+
+    const now = performance.now();
+    st.samples.push({ x: e.clientX, t: now });
+    while (st.samples.length > 12 && now - st.samples[0].t > 160) {
+      st.samples.shift();
+    }
+
+    const dx = e.clientX - st.startX;
+    const rawW = st.startWidth - dx;
+    if (rawW <= 130 && dx > 60) {
+      st.active = false;
+      setIsDraggingDrawer(false);
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+      closeGroupPanel();
+      return;
+    }
+
+    const nextW = clamp(rawW, 160, Math.min(MAX_DRAWER_WIDTH, containerSize.w * 0.52));
+    setDrawerWidth(nextW);
+    const deltaVisW = st.startWidth - nextW;
+    setCamera((prev) => ({
+      ...prev,
+      tx: st.startCamTx + deltaVisW * 0.5,
+    }));
+  };
+
+  const finishDrawerEdgePointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = drawerDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+
+    st.active = false;
+    setIsDraggingDrawer(false);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+
+    const now = performance.now();
+    const first = st.samples[0];
+    const dt = Math.max(12, now - (first?.t ?? now));
+    const vx = first ? (e.clientX - first.x) / dt : 0;
+
+    if (drawerWidthRef.current < CLOSE_DRAWER_WIDTH_THRESHOLD || (vx > 0.65 && e.clientX - st.startX > 45)) {
+      closeGroupPanel();
+      return;
+    }
+
+    const settledW = clamp(
+      drawerWidthRef.current,
+      MIN_DRAWER_WIDTH,
+      Math.min(MAX_DRAWER_WIDTH, containerSize.w * 0.52)
+    );
+    if (Math.abs(settledW - drawerWidthRef.current) > 1) {
+      const deltaVisW = drawerWidthRef.current - settledW;
+      setDrawerWidth(settledW);
+      setCamera((prev) => ({
+        ...prev,
+        tx: prev.tx + deltaVisW * 0.5,
+      }));
+    }
+  };
+
   const handleToggleSheetPileExpand = useCallback(
     (suid: string) => {
       if (sheetScrollAnimRafRef.current) {
@@ -946,38 +1138,62 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       }
 
       const willOpen = sheetExpandedSuid !== suid;
+      const desktopMode = isDesktopRef.current;
+
       if (willOpen) {
         onTrackExpand(suid);
-        if (sheetExpandedSuid === null) {
-          preDetailSheetRatioRef.current = clamp(
-            sheetRatioRef.current || DEFAULT_SHEET_RATIO,
-            MIN_OPEN_SHEET_RATIO,
-            DETAIL_EXPANDED_SHEET_RATIO
+
+        if (desktopMode) {
+          const box = getVisibleMapBox(undefined, drawerWidthRef.current);
+          const cur = cameraRef.current;
+          const targetPile = selectedGroup?.piles.find((p) => p.suid === suid);
+          const fx = targetPile ? targetPile.mapX : selectedGroup?.x ?? 0;
+          const fy = targetPile ? targetPile.mapY : selectedGroup?.y ?? 0;
+          animateCameraTo(
+            clampCamera(
+              {
+                scale: cur.scale,
+                tx: box.w * 0.5 - fx * cur.scale,
+                ty: box.h * 0.5 - fy * cur.scale,
+              },
+              box.w,
+              box.h
+            ),
+            300
+          );
+        } else {
+          if (sheetExpandedSuid === null) {
+            preDetailSheetRatioRef.current = clamp(
+              sheetRatioRef.current || DEFAULT_SHEET_RATIO,
+              MIN_OPEN_SHEET_RATIO,
+              DETAIL_EXPANDED_SHEET_RATIO
+            );
+          }
+          setSheetRatio(DETAIL_EXPANDED_SHEET_RATIO);
+
+          const minUpperH = Math.max(
+            64,
+            containerSize.h * (1 - DETAIL_EXPANDED_SHEET_RATIO)
+          );
+          const cur = cameraRef.current;
+          const targetPile = selectedGroup?.piles.find((p) => p.suid === suid);
+          const focusX = targetPile ? targetPile.mapX : selectedGroup?.x ?? 0;
+          const focusY = targetPile ? targetPile.mapY : selectedGroup?.y ?? 0;
+
+          animateCameraTo(
+            clampCamera(
+              {
+                scale: cur.scale,
+                tx: containerSize.w * 0.5 - focusX * cur.scale,
+                ty: minUpperH * 0.5 - focusY * cur.scale,
+              },
+              containerSize.w,
+              minUpperH
+            ),
+            300
           );
         }
-        setSheetRatio(DETAIL_EXPANDED_SHEET_RATIO);
-
-        const minUpperH = Math.max(
-          64,
-          containerSize.h * (1 - DETAIL_EXPANDED_SHEET_RATIO)
-        );
-        const cur = cameraRef.current;
-        const targetPile = selectedGroup?.piles.find((p) => p.suid === suid);
-        const focusX = targetPile ? targetPile.mapX : selectedGroup?.x ?? 0;
-        const focusY = targetPile ? targetPile.mapY : selectedGroup?.y ?? 0;
-
-        animateCameraTo(
-          clampCamera(
-            {
-              scale: cur.scale,
-              tx: containerSize.w * 0.5 - focusX * cur.scale,
-              ty: minUpperH * 0.5 - focusY * cur.scale,
-            },
-            minUpperH
-          ),
-          300
-        );
-      } else {
+      } else if (!desktopMode) {
         const restoredRatio = clamp(
           Math.min(
             sheetRatioRef.current,
@@ -1002,11 +1218,27 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
                 tx: containerSize.w * 0.5 - selectedGroup.x * cur.scale,
                 ty: restoredUpperH * 0.5 - selectedGroup.y * cur.scale,
               },
+              containerSize.w,
               restoredUpperH
             ),
             300
           );
         }
+      } else if (selectedGroup) {
+        const box = getVisibleMapBox(undefined, drawerWidthRef.current);
+        const cur = cameraRef.current;
+        animateCameraTo(
+          clampCamera(
+            {
+              scale: cur.scale,
+              tx: box.w * 0.5 - selectedGroup.x * cur.scale,
+              ty: box.h * 0.5 - selectedGroup.y * cur.scale,
+            },
+            box.w,
+            box.h
+          ),
+          300
+        );
       }
 
       setSheetExpandedSuid(willOpen ? suid : null);
@@ -1050,34 +1282,92 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
       containerSize.w,
       containerSize.h,
       onTrackExpand,
+      getVisibleMapBox,
       clampCamera,
       animateCameraTo,
     ]
   );
 
-  const sheetOpen = selectedGroup !== null && sheetRatio > 0.005;
-  const upperHeightPercent = sheetOpen ? (1 - sheetRatio) * 100 : 100;
-  const sheetHeightPercent = sheetOpen ? sheetRatio * 100 : 0;
-
-  const invScale = 1 / Math.max(0.08, camera.scale);
-  const zoomRatio = camera.scale / Math.max(0.08, fitScale);
-  const showTier2Labels = zoomRatio >= 1.35;
-  const showTier3Labels = zoomRatio >= 2.15;
-  const showIndividualSubPiles = zoomRatio >= 2.25;
+  const panelOpen = selectedGroup !== null && (isDesktop || sheetRatio > 0.005);
+  const upperHeightPercent = !isDesktop && panelOpen ? (1 - sheetRatio) * 100 : 100;
+  const sheetHeightPercent = !isDesktop && panelOpen ? sheetRatio * 100 : 0;
+  const selectedGroupMeta = selectedGroup
+    ? groupStatusMeta.get(selectedGroup.key)
+    : undefined;
 
   return (
     <div
       ref={containerRef}
       className="fixed top-12 inset-x-0 bottom-0 z-10 overflow-hidden bg-[#F3F5F3] select-none"
     >
-      {/* 地图模式右上角实时数据更新时间 */}
+      {/* 地图模式右上角实时数据更新时间（桌面端打开右侧栏时同步向左避让，永不遮挡） */}
       <div
         data-map-update-time="true"
-        className="absolute top-2.5 right-3.5 z-20 pointer-events-none px-2 py-0.5 rounded-md bg-white/80 backdrop-blur-sm text-[11.5px] text-[#6E6E73] tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+        style={{
+          right: isDesktop && panelOpen ? `${drawerWidth + 16}px` : '14px',
+          transition: isDraggingDrawer
+            ? 'none'
+            : 'right 300ms cubic-bezier(0.32, 0.72, 0, 1)',
+        }}
+        className="absolute top-2.5 lg:top-3.5 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-white/85 backdrop-blur-sm text-[11.5px] text-[#6E6E73] tabular-nums shadow-[0_1px_4px_rgba(0,0,0,0.06)] flex items-center gap-3"
       >
-        {updateTimeText}
+        {isDesktop && (
+          <span className="inline-flex items-center gap-2.5 pr-2.5 border-r border-black/[0.08] text-[11px]">
+            <span className="inline-flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full bg-[#428675] inline-block" />
+              可用
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full bg-[#007AFF] inline-block" />
+              将满
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <i className="w-2 h-2 rounded-full bg-[#AB372F] inline-block" />
+              占用
+            </span>
+          </span>
+        )}
+        <span>{updateTimeText}</span>
       </div>
-      {/* 上部分（或全屏）可缩放平移矢量地图区域 */}
+
+      {/* PC 桌面端左上角缩放与全图复位控件 */}
+      {isDesktop && (
+        <div className="absolute top-3.5 left-4 z-20 flex flex-col gap-1.5">
+          <button
+            type="button"
+            aria-label="放大地图"
+            title="放大地图"
+            onClick={() => handleDesktopZoomStep(1.45)}
+            className="floating-glass-btn w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm focus:outline-none"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M8 3.5v9M3.5 8h9" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-label="缩小地图"
+            title="缩小地图"
+            onClick={() => handleDesktopZoomStep(1 / 1.45)}
+            className="floating-glass-btn w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm focus:outline-none"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M3.5 8h9" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-label="重置全图视野"
+            title="重置全图视野"
+            onClick={handleResetOverview}
+            className="floating-glass-btn w-9 h-9 rounded-[10px] flex items-center justify-center shadow-sm focus:outline-none text-[11px] font-medium"
+          >
+            全图
+          </button>
+        </div>
+      )}
+
+      {/* 可缩放平移矢量地图主画布 */}
       <div
         ref={mapStageRef}
         onPointerDown={handleMapPointerDown}
@@ -1106,303 +1396,206 @@ export const CampusMapMode: React.FC<CampusMapModeProps> = ({
           <g
             transform={`translate(${camera.tx.toFixed(2)} ${camera.ty.toFixed(2)}) scale(${camera.scale.toFixed(5)})`}
             style={{
-              willChange: isAnimatingCamera || isDraggingSheet ? 'transform' : 'auto',
+              willChange:
+                isAnimatingCamera || isDraggingSheet || isDraggingDrawer
+                  ? 'transform'
+                  : 'auto',
             }}
           >
-            {/* 校区基底轮廓 */}
-            <path
-              d={campusGeo.c}
-              fill="#FCFBF8"
-              stroke="#CBD5E1"
-              strokeWidth={1.6 * invScale}
-              strokeDasharray={`${5 * invScale} ${3.5 * invScale}`}
+            <CampusVectorLayers
+              campus={campus}
+              scale={camera.scale}
+              fitScale={fitScale}
+              groups={groups}
+              groupStatusMeta={groupStatusMeta}
+              statuses={statuses}
+              selectedGroupKey={selectedGroupKey}
             />
-
-            {/* 绿地、运动场与广场 */}
-            {campusGeo.p && <path d={campusGeo.p} fill="#E2F1E6" fillRule="evenodd" />}
-            {campusGeo.pl && <path d={campusGeo.pl} fill="#EFECE6" />}
-
-            {/* 镜湖、河道等水系 */}
-            {campusGeo.w && (
-              <path
-                d={campusGeo.w}
-                fill="#D5EBFA"
-                fillRule="evenodd"
-                stroke="#BFE0F5"
-                strokeWidth={0.7 * invScale}
-              />
-            )}
-
-            {/* 步道与内部连廊（随放大渐显细节） */}
-            {campusGeo.fp && zoomRatio >= 1.15 && (
-              <path
-                d={campusGeo.fp}
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth={Math.max(1.2, 1.5 * invScale)}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={clamp((zoomRatio - 1.05) * 0.85, 0.35, 0.9)}
-              />
-            )}
-
-            {/* 次干道 */}
-            {campusGeo.mr && (
-              <>
-                <path
-                  d={campusGeo.mr}
-                  fill="none"
-                  stroke="#E2E8F0"
-                  strokeWidth={Math.max(3.6, 3.8 * invScale)}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d={campusGeo.mr}
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth={Math.max(2.6, 2.8 * invScale)}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </>
-            )}
-
-            {/* 校园主干路网 */}
-            {campusGeo.cr && (
-              <>
-                <path
-                  d={campusGeo.cr}
-                  fill="none"
-                  stroke="#E2E8F0"
-                  strokeWidth={Math.max(5.2, 5.2 * invScale)}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d={campusGeo.cr}
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth={Math.max(3.8, 4.0 * invScale)}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </>
-            )}
-
-            {/* 精细楼宇轮廓（支持内院镂空） */}
-            {campusGeo.b && (
-              <path
-                d={campusGeo.b}
-                fill="#E5E8EC"
-                fillRule="evenodd"
-                stroke="#CBD5E1"
-                strokeWidth={Math.min(1.0, 0.85 * invScale)}
-              />
-            )}
-
-            {/* 分级地标与楼宇标注 */}
-            {campusGeo.l.map(([lx, ly, label, rawTier], idx) => {
-              const tier = rawTier ?? 2;
-              if (tier === 2 && !showTier2Labels) return null;
-              if (tier >= 3 && !showTier3Labels) return null;
-              const fontPx = tier === 1 ? 11.2 : tier === 2 ? 10.4 : 9.8;
-              return (
-                <text
-                  key={idx}
-                  x={lx}
-                  y={ly}
-                  fontSize={fontPx * invScale}
-                  fontWeight={tier === 1 ? '600' : '500'}
-                  fill={tier === 1 ? '#475569' : '#64748B'}
-                  stroke="#FCFBF8"
-                  strokeWidth={2.6 * invScale}
-                  paintOrder="stroke"
-                  textAnchor="middle"
-                  className="pointer-events-none"
-                >
-                  {label}
-                </text>
-              );
-            })}
-
-            {/* 放大或选中组时展示组内各单台充电桩的精确桩位细节点 */}
-            {groups.map((g) => {
-              const isSelected = selectedGroupKey === g.key;
-              if (!isSelected && (!showIndividualSubPiles || g.piles.length <= 1)) {
-                return null;
-              }
-              return g.piles.map((p) => {
-                const st = statuses[p.suid];
-                let dotColor = '#94A3B8';
-                if (st && st.ports && st.ports.length > 0) {
-                  if (st.availableCount > 0) dotColor = '#428675';
-                  else if (st.almostFullCount > 0) dotColor = '#007AFF';
-                  else dotColor = '#AB372F';
-                }
-                return (
-                  <circle
-                    key={p.suid}
-                    cx={p.mapX}
-                    cy={p.mapY}
-                    r={(isSelected ? 4.2 : 3.2) * invScale}
-                    fill={dotColor}
-                    stroke="#FFFFFF"
-                    strokeWidth={1.2 * invScale}
-                    opacity={isSelected ? 0.92 : 0.78}
-                    className="pointer-events-none"
-                  />
-                );
-              });
-            })}
-
-            {/* 充电桩组可点击圆点区域（未选中组先绘制，当前选中组置顶绘制） */}
-            {groups
-              .slice()
-              .sort((a, b) =>
-                a.key === selectedGroupKey ? 1 : b.key === selectedGroupKey ? -1 : 0
-              )
-              .map((g) => {
-                const meta = groupStatusMeta.get(g.key);
-                const color = meta?.color || '#94A3B8';
-                const isSelected = selectedGroupKey === g.key;
-                const baseScreenR = isSelected
-                  ? 9.5
-                  : g.piles.length > 1
-                  ? 7.8
-                  : 6.8;
-                const r = baseScreenR * invScale;
-
-                return (
-                  <g
-                    key={g.key}
-                    data-group-key={g.key}
-                    role="button"
-                    aria-label={`${g.baseName} 充电桩组`}
-                    className="cursor-pointer"
-                  >
-                    {/* 宽裕的触控命中热区 */}
-                    <circle
-                      cx={g.x}
-                      cy={g.y}
-                      r={20 * invScale}
-                      fill="transparent"
-                    />
-
-                    {/* 选中态呼吸光晕 */}
-                    {isSelected && (
-                      <circle
-                        cx={g.x}
-                        cy={g.y}
-                        r={18 * invScale}
-                        fill={color}
-                        opacity="0.24"
-                      />
-                    )}
-
-                    {/* 组核心状态点 */}
-                    <circle
-                      cx={g.x}
-                      cy={g.y}
-                      r={r}
-                      fill={color}
-                      stroke="#FFFFFF"
-                      strokeWidth={(isSelected ? 2.4 : 1.9) * invScale}
-                    />
-
-                    {/* 放大或选中时在点下方显示组名 */}
-                    {(isSelected || zoomRatio >= 1.85) && (
-                      <text
-                        x={g.x}
-                        y={g.y + (baseScreenR + 11.5) * invScale}
-                        fontSize={(isSelected ? 11.5 : 10.2) * invScale}
-                        fontWeight={isSelected ? '600' : '500'}
-                        fill="#161617"
-                        stroke="#FFFFFF"
-                        strokeWidth={3 * invScale}
-                        paintOrder="stroke"
-                        textAnchor="middle"
-                        className="pointer-events-none"
-                      >
-                        {g.baseName}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
           </g>
         </svg>
       </div>
 
-      {/* 下方向上滑出的充电桩组信息面板 */}
-      <div
-        aria-hidden={!sheetOpen}
-        style={{
-          height: `${sheetHeightPercent}%`,
-          opacity: !sheetOpen
-            ? 0
-            : isDraggingSheet && sheetRatio < CLOSE_RATIO_THRESHOLD
-            ? clamp(sheetRatio / CLOSE_RATIO_THRESHOLD, 0.35, 1)
-            : 1,
-          transition: isDraggingSheet
-            ? 'none'
-            : 'height 300ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease',
-        }}
-        className={`absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-2xl flex flex-col ${
-          sheetOpen
-            ? 'pointer-events-auto border-t border-black/[0.07] shadow-[0_-6px_24px_rgba(0,0,0,0.08)]'
-            : 'pointer-events-none overflow-hidden border-t-0'
-        }`}
-      >
-        {/* 上边缘大热区拖拽手柄区（向上延伸 24px + 内部 30px + 向下延伸 12px 共 66px 垂直检测带，右侧留空不遮挡首行操作按钮） */}
-        <div
-          data-map-sheet-handle="true"
-          onPointerDown={handleSheetEdgePointerDown}
-          onPointerMove={handleSheetEdgePointerMove}
-          onPointerUp={(e) => finishSheetEdgePointer(e, false)}
-          onPointerCancel={(e) => finishSheetEdgePointer(e, true)}
-          style={{ touchAction: 'none' }}
-          className="relative z-10 shrink-0 pt-3.5 pb-3 px-4 cursor-ns-resize select-none bg-white rounded-t-2xl"
+      {isDesktop ? (
+        /* PC 桌面端：右侧全高平铺侧栏抽屉（支持左边缘拖拽调宽与 Esc / × 关闭，不纵向挤压宽屏地图） */
+        <aside
+          data-map-desktop-drawer="true"
+          aria-hidden={!panelOpen}
+          style={{
+            width: `${drawerWidth}px`,
+            transform: panelOpen ? 'translateX(0%)' : 'translateX(100%)',
+            transition: isDraggingDrawer
+              ? 'none'
+              : 'transform 300ms cubic-bezier(0.32, 0.72, 0, 1), width 200ms ease',
+          }}
+          className={`absolute top-0 right-0 bottom-0 z-20 bg-white border-l border-black/[0.08] shadow-[-8px_0_28px_rgba(0,0,0,0.06)] flex flex-col ${
+            panelOpen ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
         >
-          {sheetOpen && (
-            <>
-              <div className="absolute -top-6 inset-x-0 h-6" aria-hidden="true" />
-              <div className="absolute -bottom-3 left-0 right-16 h-3" aria-hidden="true" />
-            </>
-          )}
-          <div className="w-10 h-1 rounded-full bg-[#D1D1D6] mx-auto" />
-        </div>
-
-        {/* 组内充电桩列表（复用主界面一致的 PileRow，且 hideMiniMap=true 展开详情不再提供地图） */}
-        <div
-          ref={sheetScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white"
-        >
-          {selectedGroup && (
-            <div className="w-full max-w-[640px] mx-auto px-4 pb-16 bg-white">
-              {selectedGroup.piles.map((pile, idx) => (
-                <React.Fragment key={pile.suid}>
-                  <PileRow
-                    pile={pile}
-                    status={statuses[pile.suid]}
-                    expanded={sheetExpandedSuid === pile.suid}
-                    isLoggedIn={isLoggedIn}
-                    isPinned={pinnedSet.has(pile.suid)}
-                    pinBusy={pinBusy}
-                    hideMiniMap={true}
-                    onToggleExpand={handleToggleSheetPileExpand}
-                    onObserveChange={onObserveChange}
-                    onRequireAuthForPin={onRequireAuthForPin}
-                    onPinToggle={onPinToggle}
-                    onInspectPort={onInspectPort}
-                  />
-                  {idx < selectedGroup.piles.length - 1 && <div className="pile-divider" />}
-                </React.Fragment>
-              ))}
+          {/* 左侧垂直调宽手柄热区 */}
+          {panelOpen && (
+            <div
+              data-map-drawer-handle="true"
+              onPointerDown={handleDrawerEdgePointerDown}
+              onPointerMove={handleDrawerEdgePointerMove}
+              onPointerUp={finishDrawerEdgePointer}
+              onPointerCancel={finishDrawerEdgePointer}
+              style={{ touchAction: 'none' }}
+              title="按住左右拖拽调整侧栏宽度"
+              className="absolute top-0 bottom-0 -left-2 w-4 z-30 cursor-ew-resize flex items-center justify-center group"
+            >
+              <span className="w-1 h-10 rounded-full bg-black/0 group-hover:bg-black/15 transition-colors" />
             </div>
           )}
+
+          <div className="shrink-0 px-5 py-3.5 border-b border-black/[0.06] flex items-center justify-between gap-3 bg-white">
+            {selectedGroup ? (
+              <div className="min-w-0">
+                <h2 className="text-[15.5px] font-medium text-[#161617] truncate">
+                  {selectedGroup.baseName}
+                  <span className="ml-1.5 text-[12px] font-normal text-[#8E8E93]">
+                    ({selectedGroup.piles.length}台)
+                  </span>
+                </h2>
+                {selectedGroupMeta?.loaded && (
+                  <div className="mt-0.5 flex items-center gap-3 text-[11.5px] tabular-nums text-[#6E6E73]">
+                    <span>
+                      <span className="text-[#428675]">可用端口 </span>
+                      <strong className="font-semibold text-[#161617]">
+                        {selectedGroupMeta.available}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-[#007AFF]">将满端口 </span>
+                      <strong className="font-semibold text-[#161617]">
+                        {selectedGroupMeta.almostFull}
+                      </strong>
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <span />
+            )}
+
+            <button
+              type="button"
+              onClick={closeGroupPanel}
+              aria-label="关闭组团侧栏"
+              title="关闭 (Esc)"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8E8E93] hover:text-[#161617] hover:bg-black/[0.04] transition-colors shrink-0"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              >
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          </div>
+
+          <div
+            ref={sheetScrollRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white"
+          >
+            {selectedGroup && (
+              <div className="px-5 pb-20 bg-white">
+                {selectedGroup.piles.map((pile, idx) => (
+                  <React.Fragment key={pile.suid}>
+                    <PileRow
+                      pile={pile}
+                      status={statuses[pile.suid]}
+                      expanded={sheetExpandedSuid === pile.suid}
+                      isLoggedIn={isLoggedIn}
+                      isPinned={pinnedSet.has(pile.suid)}
+                      pinBusy={pinBusy}
+                      hideMiniMap={true}
+                      onToggleExpand={handleToggleSheetPileExpand}
+                      onObserveChange={onObserveChange}
+                      onRequireAuthForPin={onRequireAuthForPin}
+                      onPinToggle={onPinToggle}
+                      onInspectPort={onInspectPort}
+                    />
+                    {idx < selectedGroup.piles.length - 1 && <div className="pile-divider" />}
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+      ) : (
+        /* 移动端：下方向上滑出的充电桩组信息面板（66px 大上边缘热区 + 展开详情缩图至 12%） */
+        <div
+          aria-hidden={!panelOpen}
+          style={{
+            height: `${sheetHeightPercent}%`,
+            opacity: !panelOpen
+              ? 0
+              : isDraggingSheet && sheetRatio < CLOSE_RATIO_THRESHOLD
+              ? clamp(sheetRatio / CLOSE_RATIO_THRESHOLD, 0.35, 1)
+              : 1,
+            transition: isDraggingSheet
+              ? 'none'
+              : 'height 300ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease',
+          }}
+          className={`absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-2xl flex flex-col ${
+            panelOpen
+              ? 'pointer-events-auto border-t border-black/[0.07] shadow-[0_-6px_24px_rgba(0,0,0,0.08)]'
+              : 'pointer-events-none overflow-hidden border-t-0'
+          }`}
+        >
+          <div
+            data-map-sheet-handle="true"
+            onPointerDown={handleSheetEdgePointerDown}
+            onPointerMove={handleSheetEdgePointerMove}
+            onPointerUp={(e) => finishSheetEdgePointer(e, false)}
+            onPointerCancel={(e) => finishSheetEdgePointer(e, true)}
+            style={{ touchAction: 'none' }}
+            className="relative z-10 shrink-0 pt-3.5 pb-3 px-4 cursor-ns-resize select-none bg-white rounded-t-2xl"
+          >
+            {panelOpen && (
+              <>
+                <div className="absolute -top-6 inset-x-0 h-6" aria-hidden="true" />
+                <div className="absolute -bottom-3 left-0 right-16 h-3" aria-hidden="true" />
+              </>
+            )}
+            <div className="w-10 h-1 rounded-full bg-[#D1D1D6] mx-auto" />
+          </div>
+
+          <div
+            ref={sheetScrollRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white"
+          >
+            {selectedGroup && (
+              <div className="w-full max-w-[640px] mx-auto px-4 pb-16 bg-white">
+                {selectedGroup.piles.map((pile, idx) => (
+                  <React.Fragment key={pile.suid}>
+                    <PileRow
+                      pile={pile}
+                      status={statuses[pile.suid]}
+                      expanded={sheetExpandedSuid === pile.suid}
+                      isLoggedIn={isLoggedIn}
+                      isPinned={pinnedSet.has(pile.suid)}
+                      pinBusy={pinBusy}
+                      hideMiniMap={true}
+                      onToggleExpand={handleToggleSheetPileExpand}
+                      onObserveChange={onObserveChange}
+                      onRequireAuthForPin={onRequireAuthForPin}
+                      onPinToggle={onPinToggle}
+                      onInspectPort={onInspectPort}
+                    />
+                    {idx < selectedGroup.piles.length - 1 && <div className="pile-divider" />}
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

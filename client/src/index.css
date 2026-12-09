@@ -29,6 +29,24 @@
   }
 }
 
+/* 桌面浏览器极简细滚动条适配，避免 Windows/Linux 宽灰滚动条破坏平铺分栏美感 */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(22, 22, 23, 0.16);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(22, 22, 23, 0.30);
+  }
+}
+
 /* 充电桩间分割线：左右靠近屏幕边缘平滑渐消 */
 .pile-divider {
   height: 1px;
