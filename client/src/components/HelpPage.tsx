@@ -52,7 +52,7 @@ function slugifyHeading(rawText: string): string {
 
 const gfmMarked = new Marked({
   gfm: true,
-  breaks: false,
+  breaks: true,
   renderer: {
     heading({ tokens, depth }) {
       const inner = this.parser.parseInline(tokens);

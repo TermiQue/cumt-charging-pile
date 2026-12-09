@@ -17,7 +17,8 @@
 ## 目录结构
 
 - `client/`：React 18 + TypeScript + Tailwind CSS 前端工程
-- `server/`：Node.js + TypeScript + MySQL 8 后端服务（帮助文档位于 `server/data/help.md`，替换后热更新生效）
+- `server/`：Node.js + TypeScript + MySQL 8 后端服务
+- `help.md`：使用帮助与网站信息 Markdown 文档（替换或修改后服务端热更新即时生效）
 - `deploy/`：Nginx 域名规范化与 Keep-Alive 反向代理配置，以及 Let's Encrypt 域名/IP 双证书自动续期服务
 - `demo/`：早期原型脚本与设备核验归档
 - `design.md`：产品交互与系统架构设计规范

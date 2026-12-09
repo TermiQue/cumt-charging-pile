@@ -38,9 +38,10 @@ let cachedHelpDoc: { mtimeMs: number; markdown: string } | null = null;
 
 function resolveHelpMarkdownPath(): string {
   const candidates = [
+    path.resolve(__dirname, '../../../help.md'),
+    path.resolve(process.cwd(), 'help.md'),
+    path.resolve(process.cwd(), '../help.md'),
     path.resolve(__dirname, '../../data/help.md'),
-    path.resolve(process.cwd(), 'data/help.md'),
-    path.resolve(process.cwd(), 'server/data/help.md'),
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
