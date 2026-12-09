@@ -74,6 +74,26 @@
   animation: entrySlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 /* 底部 80% 半透明毛玻璃浮动按钮：按下时渐实微缩，松手（无论触屏还是鼠标）立即平滑恢复 80% 半透明 */
 .floating-glass-btn {
   background-color: rgba(22, 22, 23, 0.80);

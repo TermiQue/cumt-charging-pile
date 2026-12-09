@@ -8,6 +8,7 @@ import {
   formatPowerOptional,
   TEXT_COLOR_CLASS,
 } from '../utils/pileUtils';
+import { MiniProgramActions } from './MiniProgramActions';
 
 const LazySplitMiniMap = React.lazy(() =>
   import('./SplitMiniMap').then((m) => ({ default: m.SplitMiniMap }))
@@ -452,27 +453,32 @@ export const PileRow: React.FC<PileRowProps> = React.memo(
                 }`}
               >
                 {hideMiniMap ? (
-                  <div className="py-2 px-1 flex items-center justify-between border-t border-b border-black/[0.06] text-xs tabular-nums bg-white">
-                    <div className="flex items-center gap-3.5">
-                      <span>
-                        <span className="text-[#428675] font-medium">可用 </span>
-                        <strong className="text-[#161617] font-semibold">
-                          {hasCounts ? status!.availableCount : '—'}/{portCount}
-                        </strong>
-                      </span>
-                      <span>
-                        <span className="text-[#007AFF] font-medium">将满 </span>
-                        <strong className="text-[#161617] font-semibold">
-                          {hasCounts ? status!.almostFullCount : '—'}/{portCount}
-                        </strong>
-                      </span>
+                  <div className="py-2 px-1 border-t border-b border-black/[0.06] text-xs tabular-nums bg-white">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3.5">
+                        <span>
+                          <span className="text-[#428675] font-medium">可用 </span>
+                          <strong className="text-[#161617] font-semibold">
+                            {hasCounts ? status!.availableCount : '—'}/{portCount}
+                          </strong>
+                        </span>
+                        <span>
+                          <span className="text-[#007AFF] font-medium">将满 </span>
+                          <strong className="text-[#161617] font-semibold">
+                            {hasCounts ? status!.almostFullCount : '—'}/{portCount}
+                          </strong>
+                        </span>
+                      </div>
+                      <span className="text-[10.5px] text-[#8E8E93] font-mono">{pile.suid}</span>
                     </div>
-                    <span className="text-[10.5px] text-[#8E8E93] font-mono">{pile.suid}</span>
+                    <div className="mt-1.5 pt-1.5 border-t border-black/[0.04]">
+                      <MiniProgramActions pile={pile} layout="inline" />
+                    </div>
                   </div>
                 ) : (
                   <Suspense
                     fallback={
-                      <div className="h-[136px] border-t border-b border-black/[0.06] bg-[#F3F5F3] animate-pulse" />
+                      <div className="h-[144px] border-t border-b border-black/[0.06] bg-[#F3F5F3] animate-pulse" />
                     }
                   >
                     <LazySplitMiniMap pile={pile} status={status} />

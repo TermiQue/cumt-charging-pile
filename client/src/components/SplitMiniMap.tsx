@@ -2,6 +2,7 @@ import React from 'react';
 import miniMapData from '../data/campusMiniMap.json';
 import { ChargingPileItem, PileLiveStatus } from '../types';
 import { CampusVectorLayer } from './CampusVectorLayers';
+import { MiniProgramActions } from './MiniProgramActions';
 
 interface SplitMiniMapProps {
   pile: ChargingPileItem;
@@ -27,14 +28,14 @@ export const SplitMiniMap: React.FC<SplitMiniMapProps> = React.memo(
       <div className="grid grid-cols-12 border-t border-b border-black/[0.06] bg-white">
         {/* 左侧分割：高精局部矢量小地图 */}
         <div
-          className={`col-span-7 sm:col-span-8 relative ${
-            tall ? 'h-[178px]' : 'h-[136px]'
-          } overflow-hidden border-r border-black/[0.06] bg-[#F3F5F3]`}
+          className={`col-span-7 sm:col-span-8 lg:col-span-7 relative ${
+            tall ? 'min-h-[178px]' : 'min-h-[144px]'
+          } h-full overflow-hidden border-r border-black/[0.06] bg-[#F3F5F3]`}
         >
           <svg
             viewBox={vb}
             preserveAspectRatio="xMidYMid slice"
-            className="w-full h-full block"
+            className="absolute inset-0 w-full h-full block"
             aria-label={`${pile.name} 位置小地图`}
           >
             <path
@@ -122,9 +123,9 @@ export const SplitMiniMap: React.FC<SplitMiniMapProps> = React.memo(
           </svg>
         </div>
 
-        {/* 右侧分割：纯白底，展示【可用 X/12、将满 Y/12】与底部【桩号 suid】 */}
-        <div className="col-span-5 sm:col-span-4 px-3 py-3 bg-white flex flex-col justify-between text-xs">
-          <div className="space-y-2 tabular-nums">
+        {/* 右侧分割：纯白底，展示【可用 X/12、将满 Y/12】、【小程序跳转文字按钮】与底部【桩号 suid】 */}
+        <div className="col-span-5 sm:col-span-4 lg:col-span-5 px-2.5 sm:px-3 py-2.5 sm:py-3 bg-white flex flex-col justify-between gap-1.5 text-xs">
+          <div className="space-y-1.5 tabular-nums">
             <div className="flex items-baseline gap-1.5 text-[13px] leading-snug">
               <span className="text-[#428675] font-medium">可用</span>
               <span className="text-[#161617] font-semibold">
@@ -138,6 +139,8 @@ export const SplitMiniMap: React.FC<SplitMiniMapProps> = React.memo(
               </span>
             </div>
           </div>
+
+          <MiniProgramActions pile={pile} layout="stacked" />
 
           <div className="pt-1.5 border-t border-black/[0.05]">
             <div className="text-[10.5px] text-[#8E8E93] font-mono break-all leading-tight">
