@@ -32,6 +32,16 @@ export const SplitMiniMap: React.FC<SplitMiniMapProps> = ({ pile, status }) => {
           <path d={campusGeo.c} fill="#FCFBF8" stroke="#CBD5E1" strokeWidth="2" strokeDasharray="6 4" />
           {campusGeo.p && <path d={campusGeo.p} fill="#E3F2E7" />}
           {campusGeo.w && <path d={campusGeo.w} fill="#D6ECFA" />}
+          {campusGeo.mr && (
+            <path
+              d={campusGeo.mr}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="7.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
           {campusGeo.cr && (
             <path
               d={campusGeo.cr}

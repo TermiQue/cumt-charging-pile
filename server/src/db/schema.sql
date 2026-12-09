@@ -62,3 +62,28 @@ CREATE TABLE IF NOT EXISTS user_pinned_piles (
   KEY idx_user_order (user_id, pin_order),
   CONSTRAINT fk_pin_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_search_history (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  campus_code ENUM('nh', 'wc') NOT NULL,
+  keyword VARCHAR(64) NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_campus_kw (user_id, campus_code, keyword),
+  KEY idx_user_campus_time (user_id, campus_code, updated_at),
+  CONSTRAINT fk_search_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_pile_stats (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  pile_suid VARCHAR(32) NOT NULL,
+  hit_count INT UNSIGNED NOT NULL DEFAULT 0,
+  decay_score DOUBLE NOT NULL DEFAULT 0,
+  last_interacted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_pile_stat (user_id, pile_suid),
+  KEY idx_user_score (user_id, decay_score),
+  CONSTRAINT fk_stat_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

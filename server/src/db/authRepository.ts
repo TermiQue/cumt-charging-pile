@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { config } from '../config';
+import { CampusCode } from '../types';
 import { pileRepository } from './pileRepository';
 
 export class AppHttpError extends Error {
@@ -21,6 +22,24 @@ export interface UserRecord {
   status: number;
 }
 
+export interface CampusSearchHistory {
+  nh: string[];
+  wc: string[];
+}
+
+export type UsageActionType = 'expand' | 'inspect_port' | 'search_hit' | 'refresh_focus';
+
+const ACTION_WEIGHTS: Record<UsageActionType, number> = {
+  expand: 3.0,
+  refresh_focus: 2.0,
+  inspect_port: 1.5,
+  search_hit: 1.0,
+};
+
+// 14 天指数半衰期常数：ln(2) / (14 * 86400) ≈ 5.73038e-7 s^-1
+const HALF_LIFE_LAMBDA = Math.LN2 / (14 * 86400);
+const MAX_HISTORY_PER_CAMPUS = 5;
+
 interface MemoryCodeEntry {
   id: number;
   email: string;
@@ -39,13 +58,14 @@ function safeEqualText(a: string, b: string): boolean {
 }
 
 class AuthRepository {
-  // 验证码连续输错防爆破计数器（按邮箱统计，10 分钟窗口）
   private verifyFailMap = new Map<string, { count: number; windowStart: number }>();
 
-  // 本地无 MySQL 开发环境下的内存降级存储
+  // 本地无 MySQL 开发环境降级内存态
   private memUsers: UserRecord[] = [];
   private memCodes: MemoryCodeEntry[] = [];
   private memPins = new Map<number, string[]>();
+  private memSearchHistory = new Map<number, CampusSearchHistory>();
+  private memPileStats = new Map<number, Map<string, { score: number; lastTs: number }>>();
   private memNextId = 1;
 
   private checkVerifyFailureGuard(email: string): void {
@@ -116,9 +136,16 @@ class AuthRepository {
     };
   }
 
-  /**
-   * 四级发送频率限制校验并落库新验证码（若后续 SMTP 发送失败可调用 deleteVerificationCode 回滚）
-   */
+  async updateUserPassword(userId: number, newPasswordHash: string): Promise<void> {
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const found = this.memUsers.find((u) => u.id === userId);
+      if (found) found.passwordHash = newPasswordHash;
+      return;
+    }
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [newPasswordHash, userId]);
+  }
+
   async checkRateLimitAndCreateCode(email: string, ip: string, code: string): Promise<number> {
     const rl = config.auth.rateLimit;
     const existingUser = await this.findUserByEmail(email);
@@ -129,9 +156,7 @@ class AuthRepository {
     const pool = pileRepository.getPool();
     if (!pool) {
       const now = Date.now();
-      const latestForEmail = [...this.memCodes]
-        .reverse()
-        .find((c) => c.email === email);
+      const latestForEmail = [...this.memCodes].reverse().find((c) => c.email === email);
       if (latestForEmail) {
         const elapsedSec = Math.floor((now - latestForEmail.createdAt) / 1000);
         if (elapsedSec < rl.cooldownSeconds) {
@@ -168,7 +193,6 @@ class AuthRepository {
       return id;
     }
 
-    // 1. 单邮箱 60 秒冷却校验
     const [lastRows] = await pool.query<RowDataPacket[]>(
       `SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed_sec
        FROM email_verification_codes
@@ -187,7 +211,6 @@ class AuthRepository {
       }
     }
 
-    // 2. 单邮箱 24 小时上限校验
     const [emailDayRows] = await pool.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS cnt
        FROM email_verification_codes
@@ -198,7 +221,6 @@ class AuthRepository {
       throw new AppHttpError(429, '该邮箱 24 小时内发送次数已达上限，请明日再试');
     }
 
-    // 3. 单 IP 1 小时上限校验
     if (ip) {
       const [ipHourRows] = await pool.query<RowDataPacket[]>(
         `SELECT COUNT(*) AS cnt
@@ -211,7 +233,6 @@ class AuthRepository {
       }
     }
 
-    // 4. 全局 1 小时熔断保护（防止分布式盗刷发信额度）
     const [globalRows] = await pool.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS cnt
        FROM email_verification_codes
@@ -420,9 +441,6 @@ class AuthRepository {
     }
   }
 
-  /**
-   * 调整置顶上下顺序：在同一校区内与相邻的置顶充电桩交换位置，保证每次点击上下移动在当前校区立即可见。
-   */
   async movePinnedPile(
     userId: number,
     suid: string,
@@ -486,6 +504,244 @@ class AuthRepository {
 
       await conn.commit();
       return updated;
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
+  /**
+   * 获取双校区（南湖/文昌）各最多 5 条搜索记录
+   */
+  async getSearchHistory(userId: number): Promise<CampusSearchHistory> {
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const cur = this.memSearchHistory.get(userId);
+      return {
+        nh: cur ? cur.nh.slice(0, MAX_HISTORY_PER_CAMPUS) : [],
+        wc: cur ? cur.wc.slice(0, MAX_HISTORY_PER_CAMPUS) : [],
+      };
+    }
+
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT campus_code, keyword
+       FROM user_search_history
+       WHERE user_id = ?
+       ORDER BY updated_at DESC, id DESC`,
+      [userId]
+    );
+
+    const nh: string[] = [];
+    const wc: string[] = [];
+    for (const r of rows) {
+      const code = String(r.campus_code) as CampusCode;
+      const kw = String(r.keyword);
+      if (code === 'nh' && nh.length < MAX_HISTORY_PER_CAMPUS) nh.push(kw);
+      else if (code === 'wc' && wc.length < MAX_HISTORY_PER_CAMPUS) wc.push(kw);
+    }
+    return { nh, wc };
+  }
+
+  async addSearchHistory(
+    userId: number,
+    campus: CampusCode,
+    rawKeyword: string
+  ): Promise<CampusSearchHistory> {
+    const keyword = rawKeyword.trim().slice(0, 32);
+    if (!keyword) {
+      return this.getSearchHistory(userId);
+    }
+
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const cur = this.memSearchHistory.get(userId) || { nh: [], wc: [] };
+      const list = cur[campus].filter(
+        (k) => k !== keyword && !keyword.startsWith(k)
+      );
+      list.unshift(keyword);
+      cur[campus] = list.slice(0, MAX_HISTORY_PER_CAMPUS);
+      this.memSearchHistory.set(userId, cur);
+      return { nh: cur.nh.slice(), wc: cur.wc.slice() };
+    }
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      // 若几秒内刚保存了当前词的前缀（连续输入渐进词），自动合并替换为完整词
+      await conn.query(
+        `DELETE FROM user_search_history
+         WHERE user_id = ? AND campus_code = ? AND updated_at > DATE_SUB(NOW(), INTERVAL 12 SECOND)
+           AND ? LIKE CONCAT(keyword, '%') AND keyword <> ?`,
+        [userId, campus, keyword, keyword]
+      );
+
+      await conn.query(
+        `INSERT INTO user_search_history (user_id, campus_code, keyword, updated_at)
+         VALUES (?, ?, ?, NOW())
+         ON DUPLICATE KEY UPDATE updated_at = NOW()`,
+        [userId, campus, keyword]
+      );
+
+      // 保持单校区最多 5 条记录
+      const [keepRows] = await conn.query<RowDataPacket[]>(
+        `SELECT id FROM user_search_history
+         WHERE user_id = ? AND campus_code = ?
+         ORDER BY updated_at DESC, id DESC
+         LIMIT ?`,
+        [userId, campus, MAX_HISTORY_PER_CAMPUS]
+      );
+      const keepIds = keepRows.map((r) => Number(r.id));
+      if (keepIds.length > 0) {
+        await conn.query(
+          `DELETE FROM user_search_history
+           WHERE user_id = ? AND campus_code = ? AND id NOT IN (?)`,
+          [userId, campus, keepIds]
+        );
+      }
+
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+
+    return this.getSearchHistory(userId);
+  }
+
+  async removeSearchHistoryItem(
+    userId: number,
+    campus: CampusCode,
+    keyword: string
+  ): Promise<CampusSearchHistory> {
+    const clean = keyword.trim();
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const cur = this.memSearchHistory.get(userId) || { nh: [], wc: [] };
+      cur[campus] = cur[campus].filter((k) => k !== clean);
+      this.memSearchHistory.set(userId, cur);
+      return { nh: cur.nh.slice(), wc: cur.wc.slice() };
+    }
+
+    await pool.query(
+      'DELETE FROM user_search_history WHERE user_id = ? AND campus_code = ? AND keyword = ?',
+      [userId, campus, clean]
+    );
+    return this.getSearchHistory(userId);
+  }
+
+  /**
+   * 获取用户所有曾交互充电桩的实时时间衰减频率分值（Frecency Score）
+   */
+  async getFrequencyScores(userId: number): Promise<Record<string, number>> {
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const map = this.memPileStats.get(userId);
+      if (!map) return {};
+      const now = Date.now();
+      const out: Record<string, number> = {};
+      for (const [suid, entry] of map.entries()) {
+        const dtSec = Math.max(0, (now - entry.lastTs) / 1000);
+        const decayed = entry.score * Math.exp(-HALF_LIFE_LAMBDA * dtSec);
+        if (decayed >= 0.01) {
+          out[suid] = Math.round(decayed * 10000) / 10000;
+        }
+      }
+      return out;
+    }
+
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT pile_suid,
+              (decay_score * EXP(-? * GREATEST(0, TIMESTAMPDIFF(SECOND, last_interacted_at, NOW())))) AS effective_score
+       FROM user_pile_stats
+       WHERE user_id = ?`,
+      [HALF_LIFE_LAMBDA, userId]
+    );
+
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      const suid = String(r.pile_suid);
+      const val = Number(r.effective_score ?? 0);
+      if (pileRepository.isValidSuid(suid) && Number.isFinite(val) && val >= 0.01) {
+        out[suid] = Math.round(val * 10000) / 10000;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 记录用户主动查询充电桩行为（按动作意图权重累加 14 天指数时间衰减分值）
+   */
+  async recordPileUsage(
+    userId: number,
+    suids: string[],
+    action: UsageActionType
+  ): Promise<Record<string, number>> {
+    const weight = ACTION_WEIGHTS[action] ?? 1.0;
+    const validSuids = Array.from(
+      new Set(suids.map((s) => s.trim()).filter((s) => pileRepository.isValidSuid(s)))
+    ).slice(0, 6);
+
+    if (validSuids.length === 0) {
+      return this.getFrequencyScores(userId);
+    }
+
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      const now = Date.now();
+      let map = this.memPileStats.get(userId);
+      if (!map) {
+        map = new Map();
+        this.memPileStats.set(userId, map);
+      }
+      for (const suid of validSuids) {
+        const prev = map.get(suid);
+        if (!prev) {
+          map.set(suid, { score: weight, lastTs: now });
+        } else {
+          const dtSec = Math.max(0, (now - prev.lastTs) / 1000);
+          const nextScore = prev.score * Math.exp(-HALF_LIFE_LAMBDA * dtSec) + weight;
+          map.set(suid, { score: nextScore, lastTs: now });
+        }
+      }
+      return this.getFrequencyScores(userId);
+    }
+
+    for (const suid of validSuids) {
+      await pool.query(
+        `INSERT INTO user_pile_stats (user_id, pile_suid, hit_count, decay_score, last_interacted_at)
+         VALUES (?, ?, 1, ?, NOW())
+         ON DUPLICATE KEY UPDATE
+           decay_score = decay_score * EXP(-? * GREATEST(0, TIMESTAMPDIFF(SECOND, last_interacted_at, NOW()))) + VALUES(decay_score),
+           hit_count = hit_count + 1,
+           last_interacted_at = NOW()`,
+        [userId, suid, weight, HALF_LIFE_LAMBDA]
+      );
+    }
+
+    return this.getFrequencyScores(userId);
+  }
+
+  /**
+   * 清空账号历史数据（包含双校区搜索记录与查询频率统计）
+   */
+  async clearUserHistory(userId: number): Promise<void> {
+    const pool = pileRepository.getPool();
+    if (!pool) {
+      this.memSearchHistory.delete(userId);
+      this.memPileStats.delete(userId);
+      return;
+    }
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query('DELETE FROM user_search_history WHERE user_id = ?', [userId]);
+      await conn.query('DELETE FROM user_pile_stats WHERE user_id = ?', [userId]);
+      await conn.commit();
     } catch (err) {
       await conn.rollback();
       throw err;

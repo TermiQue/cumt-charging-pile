@@ -2,8 +2,10 @@ import {
   AuthSessionResponse,
   AuthUser,
   CampusCode,
+  CampusSearchHistory,
   PileLiveStatus,
   PilesListResponse,
+  UsageActionType,
 } from './types';
 
 export interface UserCoordinates {
@@ -12,6 +14,8 @@ export interface UserCoordinates {
 }
 
 const AUTH_TOKEN_STORAGE_KEY = 'lameichezhu_auth_token';
+const SEARCH_HISTORY_STORAGE_KEY = 'lameichezhu_search_history_v1';
+const MAX_HISTORY_PER_CAMPUS = 5;
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -40,7 +44,40 @@ export function setStoredAuthToken(token: string | null): void {
       window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
     }
   } catch {
-    // ignore storage quota / private mode restrictions
+    // ignore
+  }
+}
+
+export function getLocalSearchHistory(): CampusSearchHistory {
+  try {
+    const raw = window.localStorage.getItem(SEARCH_HISTORY_STORAGE_KEY);
+    if (!raw) return { nh: [], wc: [] };
+    const parsed = JSON.parse(raw) as Partial<CampusSearchHistory>;
+    const cleanList = (arr: unknown): string[] =>
+      Array.isArray(arr)
+        ? arr
+            .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+            .map((x) => x.trim().slice(0, 32))
+            .slice(0, MAX_HISTORY_PER_CAMPUS)
+        : [];
+    return {
+      nh: cleanList(parsed.nh),
+      wc: cleanList(parsed.wc),
+    };
+  } catch {
+    return { nh: [], wc: [] };
+  }
+}
+
+export function saveLocalSearchHistory(history: CampusSearchHistory): void {
+  try {
+    const payload: CampusSearchHistory = {
+      nh: history.nh.slice(0, MAX_HISTORY_PER_CAMPUS),
+      wc: history.wc.slice(0, MAX_HISTORY_PER_CAMPUS),
+    };
+    window.localStorage.setItem(SEARCH_HISTORY_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore
   }
 }
 
@@ -49,7 +86,7 @@ async function parseJsonOrThrow<T>(res: Response, fallbackMsg: string): Promise<
   try {
     payload = (await res.json()) as Record<string, unknown>;
   } catch {
-    // ignore non-JSON body
+    // ignore
   }
   if (!res.ok) {
     const msg = typeof payload.error === 'string' && payload.error ? payload.error : fallbackMsg;
@@ -60,12 +97,6 @@ async function parseJsonOrThrow<T>(res: Response, fallbackMsg: string): Promise<
   return payload as T;
 }
 
-/**
- * 向浏览器单次请求设备定位：
- * 1. 不在用户点击“允许”权限弹窗前用短定时器误杀；
- * 2. 室内高精度 GPS 超时或不可用时，自动降级至 Wi-Fi/基站低功耗定位（enableHighAccuracy: false）；
- * 3. 若用户阅读授权弹窗超过 fastRenderBudgetMs，先返回 null 让首屏列表先行渲染，待用户点击“允许”后通过 onLateUpdate 无感切换为距离排序。
- */
 function acquireBrowserCoordinates(): Promise<UserCoordinates | null> {
   return new Promise((resolve) => {
     if (
@@ -206,13 +237,32 @@ export async function loginAccount(
   return parseJsonOrThrow<AuthSessionResponse>(res, '登录失败');
 }
 
-export async function fetchCurrentSession(
-  token: string
-): Promise<{ user: AuthUser; pinnedSuids: string[] }> {
+export async function fetchCurrentSession(token: string): Promise<{
+  user: AuthUser;
+  pinnedSuids: string[];
+  searchHistory: CampusSearchHistory;
+  frequencyScores: Record<string, number>;
+}> {
   const res = await fetch('/api/auth/me', {
     headers: { Authorization: `Bearer ${token}` },
   });
   return parseJsonOrThrow(res, '登录状态校验失败');
+}
+
+export async function changeAccountPassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  const res = await fetch('/api/auth/password', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  await parseJsonOrThrow(res, '修改密码失败');
 }
 
 export async function pinChargingPile(token: string, suid: string): Promise<string[]> {
@@ -252,4 +302,75 @@ export async function movePinnedChargingPile(
   });
   const data = await parseJsonOrThrow<{ pinnedSuids: string[] }>(res, '调整置顶顺序失败');
   return data.pinnedSuids;
+}
+
+export async function addRemoteSearchHistory(
+  token: string,
+  campus: CampusCode,
+  keyword: string
+): Promise<CampusSearchHistory> {
+  const res = await fetch('/api/user/search-history', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ campus, keyword }),
+  });
+  const data = await parseJsonOrThrow<{ searchHistory: CampusSearchHistory }>(
+    res,
+    '保存搜索记录失败'
+  );
+  return data.searchHistory;
+}
+
+export async function removeRemoteSearchHistory(
+  token: string,
+  campus: CampusCode,
+  keyword: string
+): Promise<CampusSearchHistory> {
+  const res = await fetch('/api/user/search-history', {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ campus, keyword }),
+  });
+  const data = await parseJsonOrThrow<{ searchHistory: CampusSearchHistory }>(
+    res,
+    '删除搜索记录失败'
+  );
+  return data.searchHistory;
+}
+
+export async function reportPileUsage(
+  token: string,
+  suids: string[],
+  action: UsageActionType
+): Promise<Record<string, number>> {
+  const res = await fetch('/api/user/usage', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ suids, action }),
+  });
+  const data = await parseJsonOrThrow<{ frequencyScores: Record<string, number> }>(
+    res,
+    '同步查询频率失败'
+  );
+  return data.frequencyScores;
+}
+
+export async function clearAccountHistory(token: string): Promise<{
+  searchHistory: CampusSearchHistory;
+  frequencyScores: Record<string, number>;
+}> {
+  const res = await fetch('/api/user/history', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonOrThrow(res, '清空历史失败');
 }

@@ -8,14 +8,12 @@ interface PileRowProps {
   expanded: boolean;
   isLoggedIn: boolean;
   isPinned: boolean;
-  pinIndexInCampus: number;
-  totalPinnedInCampus: number;
   pinBusy: boolean;
   onToggleExpand: (suid: string) => void;
   onObserveChange: (suid: string, isNear: boolean, isStrictlyVisible: boolean) => void;
   onRequireAuthForPin: () => void;
   onPinToggle: (suid: string, currentlyPinned: boolean) => void;
-  onPinMove: (suid: string, direction: 'up' | 'down') => void;
+  onInspectPort: (suid: string) => void;
 }
 
 const BAR_COLOR_CLASS: Record<PortBarState, string> = {
@@ -55,26 +53,20 @@ export const PileRow: React.FC<PileRowProps> = ({
   expanded,
   isLoggedIn,
   isPinned,
-  pinIndexInCampus,
-  totalPinnedInCampus,
   pinBusy,
   onToggleExpand,
   onObserveChange,
   onRequireAuthForPin,
   onPinToggle,
-  onPinMove,
+  onInspectPort,
 }) => {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const barsTrackRef = useRef<HTMLDivElement | null>(null);
 
   const [selectedPort, setSelectedPort] = useState<number | null>(null);
-  const [showPinPrompt, setShowPinPrompt] = useState(false);
-
-  // 详情展开/退出的平滑挂载与过渡状态（与简略信息条共享同一 300ms 曲线）
   const [renderDetail, setRenderDetail] = useState(expanded);
   const [detailVisible, setDetailVisible] = useState(expanded);
 
-  // 12 路竖向色条横向滑动选口手势状态
   const pointerStateRef = useRef<{
     active: boolean;
     pointerId: number | null;
@@ -93,12 +85,6 @@ export const PileRow: React.FC<PileRowProps> = ({
   const suppressClickUntilRef = useRef<number>(0);
 
   useEffect(() => {
-    if (isLoggedIn) {
-      setShowPinPrompt(false);
-    }
-  }, [isLoggedIn]);
-
-  useEffect(() => {
     let raf1 = 0;
     let raf2 = 0;
     let exitTimer: number | null = null;
@@ -112,7 +98,6 @@ export const PileRow: React.FC<PileRowProps> = ({
       });
     } else {
       setDetailVisible(false);
-      setShowPinPrompt(false);
       exitTimer = window.setTimeout(() => {
         setRenderDetail(false);
       }, 300);
@@ -125,7 +110,6 @@ export const PileRow: React.FC<PileRowProps> = ({
     };
   }, [expanded]);
 
-  // 双 IntersectionObserver：一个带预加载缓冲（触发懒加载），一个精确视口（维护可见列表心跳刷新）
   useEffect(() => {
     const node = rowRef.current;
     if (!node) return;
@@ -204,6 +188,7 @@ export const PileRow: React.FC<PileRowProps> = ({
       }
       if (dx > 5 && dx >= dy) {
         st.sliding = true;
+        onInspectPort(pile.suid);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -253,21 +238,24 @@ export const PileRow: React.FC<PileRowProps> = ({
       : null;
 
   const distTag = formatDistanceTag(pile.distanceMeters);
-  const canMoveUp = isPinned && pinIndexInCampus > 0 && !pinBusy;
-  const canMoveDown =
-    isPinned && pinIndexInCampus >= 0 && pinIndexInCampus < totalPinnedInCampus - 1 && !pinBusy;
 
   return (
     <div ref={rowRef} className="w-full bg-white" data-suid={pile.suid}>
       <div className="py-3 bg-white">
-        {/* 第一行：左起【充电桩名（含置顶小标）】，中间【01 状态[ 2.0 W]】，右侧【距离 + 三个点】 */}
+        {/* 第一行：左起【充电桩名 + 置顶图标】，中间【01 状态[ 2.0 W]】，右侧【(展开时)置顶按钮 + 距离 + 三个点】 */}
         <div className="flex items-center justify-between gap-2 min-h-[28px]">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             <h2 className="text-[15.5px] font-medium text-[#161617] truncate min-w-0">{pile.name}</h2>
 
-            {isPinned && (
-              <span className="shrink-0 px-1.5 py-[1px] rounded text-[10.5px] leading-tight font-medium bg-[#428675]/12 text-[#428675] select-none">
-                置顶
+            {isPinned && !expanded && (
+              <span
+                className="shrink-0 text-[#428675] inline-flex items-center"
+                title="已置顶"
+                aria-label="已置顶"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M16 3a1 1 0 0 1 .7 1.7l-1.8 1.8 1.4 5.6 2.1 2.1a1 1 0 0 1-.7 1.7H13v6a1 1 0 1 1-2 0v-6H6.3a1 1 0 0 1-.7-1.7l2.1-2.1 1.4-5.6-1.8-1.8A1 1 0 0 1 8 3h8z" />
+                </svg>
               </span>
             )}
 
@@ -276,7 +264,7 @@ export const PileRow: React.FC<PileRowProps> = ({
                 type="button"
                 onClick={() => setSelectedPort(null)}
                 title="点击收起选中端口"
-                className={`shrink-0 inline-flex items-baseline text-[12px] tabular-nums leading-none select-none focus:outline-none transition-opacity duration-200 ${
+                className={`ml-1 shrink-0 inline-flex items-baseline text-[12px] tabular-nums leading-none select-none focus:outline-none transition-opacity duration-200 ${
                   expanded ? 'opacity-0 pointer-events-none' : 'opacity-100'
                 }`}
               >
@@ -296,9 +284,46 @@ export const PileRow: React.FC<PileRowProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {/* 展开详细信息时，置顶按钮置于距离的左侧 */}
+            {expanded && (
+              <button
+                type="button"
+                disabled={pinBusy}
+                aria-label={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
+                title={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
+                onClick={() => {
+                  if (!isLoggedIn) {
+                    onRequireAuthForPin();
+                    return;
+                  }
+                  onPinToggle(pile.suid, isPinned);
+                }}
+                className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors disabled:opacity-45 ${
+                  isLoggedIn && isPinned
+                    ? 'text-[#428675]'
+                    : 'text-[#8E8E93] hover:text-[#161617] active:text-[#161617]'
+                }`}
+              >
+                <svg
+                  width="14.5"
+                  height="14.5"
+                  viewBox="0 0 24 24"
+                  fill={isLoggedIn && isPinned ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth={isLoggedIn && isPinned ? '1.5' : '1.9'}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M16 3l-1.8 1.8 1.4 5.6 2.1 2.1H6.3l2.1-2.1 1.4-5.6L8 3h8z" />
+                  <line x1="12" y1="14.5" x2="12" y2="21" />
+                </svg>
+              </button>
+            )}
+
             {distTag && (
               <span className="text-[12px] text-[#8E8E93] tabular-nums select-none">{distTag}</span>
             )}
+
             <button
               type="button"
               aria-label={`${pile.name} 详细信息`}
@@ -360,7 +385,11 @@ export const PileRow: React.FC<PileRowProps> = ({
                       aria-label={`${portNum}号充电口`}
                       onClick={() => {
                         if (expanded || Date.now() < suppressClickUntilRef.current) return;
-                        setSelectedPort(isSelected ? null : portNum);
+                        const next = isSelected ? null : portNum;
+                        setSelectedPort(next);
+                        if (next !== null) {
+                          onInspectPort(pile.suid);
+                        }
                       }}
                       className="flex-1 py-1.5 flex flex-col items-center justify-center cursor-pointer focus:outline-none"
                     >
@@ -378,7 +407,7 @@ export const PileRow: React.FC<PileRowProps> = ({
         </div>
       </div>
 
-      {/* 点击右侧竖向三点进入与退出详细界面（与简略信息隐藏/重现同步 300ms 过渡） */}
+      {/* 点击右侧竖向三点进入与退出详细界面（仅展示小地图与四列表格，置顶排序统一在菜单管理） */}
       {renderDetail && (
         <div
           className="grid transition-[grid-template-rows,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] bg-white"
@@ -389,13 +418,12 @@ export const PileRow: React.FC<PileRowProps> = ({
         >
           <div className="overflow-hidden">
             <div
-              className={`pb-4 pt-0.5 space-y-3 bg-white transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+              className={`pb-3.5 pt-0.5 space-y-3 bg-white transition-transform duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
                 detailVisible ? 'translate-y-0' : '-translate-y-1'
               }`}
             >
               <SplitMiniMap pile={pile} status={status} />
 
-              {/* 四列表格展示 */}
               <div className="overflow-x-auto bg-white">
                 <table className="w-full table-fixed text-left border-collapse text-[12.5px] tabular-nums">
                   <colgroup>
@@ -442,80 +470,6 @@ export const PileRow: React.FC<PileRowProps> = ({
                         ))}
                   </tbody>
                 </table>
-              </div>
-
-              {/* 置顶操作栏：左侧提示/状态左居中，上下移动在置顶按钮左侧，置顶/取消置顶右侧对齐 */}
-              <div className="pt-1 flex items-center justify-between gap-2 min-h-[32px] text-xs bg-white">
-                <div className="flex items-center gap-1.5 min-w-0 text-[12px] text-[#6E6E73]">
-                  {!isLoggedIn && showPinPrompt && (
-                    <>
-                      <span className="truncate">需登录后置顶</span>
-                      <button
-                        type="button"
-                        onClick={onRequireAuthForPin}
-                        className="text-[#007AFF] font-medium hover:underline shrink-0"
-                      >
-                        去登录
-                      </button>
-                    </>
-                  )}
-                  {isLoggedIn && isPinned && (
-                    <span className="text-[#428675] font-medium truncate">
-                      已置顶 · 第 {pinIndexInCampus + 1} 位
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                  <button
-                    type="button"
-                    disabled={isLoggedIn && !canMoveUp}
-                    onClick={() => {
-                      if (!isLoggedIn) {
-                        setShowPinPrompt(true);
-                        return;
-                      }
-                      if (canMoveUp) onPinMove(pile.suid, 'up');
-                    }}
-                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] active:bg-black/[0.05] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-                    title="置顶顺序上移"
-                  >
-                    ↑ 上移
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isLoggedIn && !canMoveDown}
-                    onClick={() => {
-                      if (!isLoggedIn) {
-                        setShowPinPrompt(true);
-                        return;
-                      }
-                      if (canMoveDown) onPinMove(pile.suid, 'down');
-                    }}
-                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] active:bg-black/[0.05] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-                    title="置顶顺序下移"
-                  >
-                    ↓ 下移
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pinBusy}
-                    onClick={() => {
-                      if (!isLoggedIn) {
-                        setShowPinPrompt(true);
-                        return;
-                      }
-                      onPinToggle(pile.suid, isPinned);
-                    }}
-                    className={`px-3 py-1.5 rounded-md border bg-white disabled:opacity-50 transition-colors ${
-                      isLoggedIn && isPinned
-                        ? 'border-[#AB372F]/25 text-[#AB372F] hover:bg-[#AB372F]/[0.04] active:bg-[#AB372F]/[0.08]'
-                        : 'border-black/10 text-[#161617] hover:bg-black/[0.03] active:bg-black/[0.06]'
-                    }`}
-                  >
-                    {isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
-                  </button>
-                </div>
               </div>
             </div>
           </div>

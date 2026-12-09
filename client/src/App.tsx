@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  addRemoteSearchHistory,
   ApiRequestError,
+  clearAccountHistory,
   fetchCurrentSession,
   fetchLazyPileStatuses,
   fetchPileNodes,
+  getLocalSearchHistory,
   getStoredAuthToken,
   movePinnedChargingPile,
   pinChargingPile,
+  removeRemoteSearchHistory,
+  reportPileUsage,
   requestUserLocationOnce,
+  saveLocalSearchHistory,
   setStoredAuthToken,
   unpinChargingPile,
   UserCoordinates,
@@ -15,15 +21,26 @@ import {
 import { MapPagePlaceholder } from './components/MapPagePlaceholder';
 import { PileRow } from './components/PileRow';
 import { TopNav } from './components/TopNav';
-import { AuthSessionResponse, AuthUser, CampusCode, ChargingPileItem, PileLiveStatus } from './types';
+import miniMapData from './data/campusMiniMap.json';
+import {
+  AuthSessionResponse,
+  AuthUser,
+  CampusCode,
+  CampusSearchHistory,
+  ChargingPileItem,
+  PileLiveStatus,
+  PinnedPileSummary,
+  UsageActionType,
+} from './types';
 
 const INITIAL_RENDER_SLICE = 16;
 const RENDER_STEP = 16;
 const LAZY_BATCH_MAX = 14;
 const HEARTBEAT_INTERVAL_MS = 20000;
 const TOP_NAV_HEIGHT_PX = 48;
+const MAX_SEARCH_HISTORY = 5;
 
-type SortMode = 'distance' | 'alphabetical';
+type SortMode = 'distance' | 'alphabetical' | 'frequency';
 
 const FLOATING_BOTTOM_STYLE: React.CSSProperties = {
   bottom: 'max(20px, env(safe-area-inset-bottom))',
@@ -32,6 +49,18 @@ const FLOATING_BOTTOM_STYLE: React.CSSProperties = {
 const FLOATING_ABOVE_REFRESH_STYLE: React.CSSProperties = {
   bottom: 'calc(max(20px, env(safe-area-inset-bottom)) + 46px)',
 };
+
+// 全校 107 台充电桩静态元数据映射（用于菜单内跨校区置顶名称解析）
+const GLOBAL_PILE_META = (() => {
+  const map = new Map<string, { name: string; campusCode: CampusCode }>();
+  for (const [suid, name] of miniMapData.nh.piles as Array<[string, string, number, number]>) {
+    map.set(suid, { name, campusCode: 'nh' });
+  }
+  for (const [suid, name] of miniMapData.wc.piles as Array<[string, string, number, number]>) {
+    map.set(suid, { name, campusCode: 'wc' });
+  }
+  return map;
+})();
 
 function formatUpdateClock(ts: number): string {
   const d = new Date(ts);
@@ -58,20 +87,41 @@ function solveAppleBezier(t: number): number {
   return 2.16 * u * inv * inv + 3 * u * u * inv + u * u * u;
 }
 
+function mergeCampusHistoryLists(primary: string[], secondary: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of [...primary, ...secondary]) {
+    const clean = item.trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= MAX_SEARCH_HISTORY) break;
+    }
+  }
+  return out;
+}
+
 export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<'home' | 'map'>('home');
   const [menuExpanded, setMenuExpanded] = useState(false);
+  const [legendExpanded, setLegendExpanded] = useState(false);
 
-  // 登录账号与置顶状态
   const [authToken, setAuthToken] = useState<string | null>(() => getStoredAuthToken());
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [pinnedSuids, setPinnedSuids] = useState<string[]>([]);
+  const [searchHistory, setSearchHistory] = useState<CampusSearchHistory>(() =>
+    getLocalSearchHistory()
+  );
+  const [frequencyScores, setFrequencyScores] = useState<Record<string, number>>({});
+  // 频率排序快照：在切入“按频率”或切校区时锁定排序快照，避免点击展开某桩瞬间该桩跳位打断阅读
+  const [freqSortSnapshot, setFreqSortSnapshot] = useState<Record<string, number>>({});
   const [pinBusy, setPinBusy] = useState(false);
 
   const [campus, setCampus] = useState<CampusCode>('nh');
   const [sortBy, setSortBy] = useState<SortMode>('alphabetical');
   const [piles, setPiles] = useState<ChargingPileItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [renderedCount, setRenderedCount] = useState(INITIAL_RENDER_SLICE);
   const [statuses, setStatuses] = useState<Record<string, PileLiveStatus>>({});
   const [expandedSuid, setExpandedSuid] = useState<string | null>(null);
@@ -89,6 +139,10 @@ export const App: React.FC = () => {
   const hasManualCampusChoiceRef = useRef(false);
   const manualSortChoiceRef = useRef<SortMode | null>(null);
   const sortNoticeTimerRef = useRef<number | null>(null);
+  const searchCommitTimerRef = useRef<number | null>(null);
+  const lastInspectReportMapRef = useRef<Map<string, number>>(new Map());
+  const frequencyScoresRef = useRef<Record<string, number>>({});
+
   const nearSuidsRef = useRef<Set<string>>(new Set());
   const visibleSuidsRef = useRef<Set<string>>(new Set());
   const queriedSuidsRef = useRef<Set<string>>(new Set());
@@ -98,11 +152,14 @@ export const App: React.FC = () => {
   const scrollAnimCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    frequencyScoresRef.current = frequencyScores;
+  }, [frequencyScores]);
+
+  useEffect(() => {
     return () => {
       scrollAnimCleanupRef.current?.();
-      if (sortNoticeTimerRef.current !== null) {
-        window.clearTimeout(sortNoticeTimerRef.current);
-      }
+      if (sortNoticeTimerRef.current !== null) window.clearTimeout(sortNoticeTimerRef.current);
+      if (searchCommitTimerRef.current !== null) window.clearTimeout(searchCommitTimerRef.current);
     };
   }, []);
 
@@ -128,6 +185,93 @@ export const App: React.FC = () => {
     }
     setLastUpdatedAt(latest > 0 ? latest : Date.now());
   }, []);
+
+  // 上报已登录用户的主动查询行为以累积频率分值
+  const trackUsage = useCallback(
+    (suids: string[], action: UsageActionType) => {
+      if (!authToken || !currentUser || suids.length === 0) return;
+      void reportPileUsage(authToken, suids, action)
+        .then((nextScores) => {
+          setFrequencyScores(nextScores);
+        })
+        .catch(() => {});
+    },
+    [authToken, currentUser]
+  );
+
+  // 保存搜索关键词至当前校区历史（最多保留 5 条，渐进输入前缀自动合并）
+  const commitSearchKeyword = useCallback(
+    (targetCampus: CampusCode, rawKw: string, matchedSuids?: string[]) => {
+      const kw = rawKw.trim().slice(0, 32);
+      if (!kw) return;
+
+      setSearchHistory((prev) => {
+        const filtered = prev[targetCampus].filter(
+          (item) => item !== kw && !kw.startsWith(item)
+        );
+        const nextList = [kw, ...filtered].slice(0, MAX_SEARCH_HISTORY);
+        const nextHistory: CampusSearchHistory = {
+          ...prev,
+          [targetCampus]: nextList,
+        };
+        saveLocalSearchHistory(nextHistory);
+        return nextHistory;
+      });
+
+      if (authToken && currentUser) {
+        void addRemoteSearchHistory(authToken, targetCampus, kw)
+          .then((remote) => {
+            setSearchHistory(remote);
+            saveLocalSearchHistory(remote);
+          })
+          .catch(() => {});
+
+        if (matchedSuids && matchedSuids.length >= 1 && matchedSuids.length <= 4) {
+          trackUsage(matchedSuids, 'search_hit');
+        }
+      }
+    },
+    [authToken, currentUser, trackUsage]
+  );
+
+  const handleDeleteSearchKeyword = useCallback(
+    (targetCampus: CampusCode, kw: string) => {
+      setSearchHistory((prev) => {
+        const nextHistory: CampusSearchHistory = {
+          ...prev,
+          [targetCampus]: prev[targetCampus].filter((item) => item !== kw),
+        };
+        saveLocalSearchHistory(nextHistory);
+        return nextHistory;
+      });
+
+      if (authToken && currentUser) {
+        void removeRemoteSearchHistory(authToken, targetCampus, kw)
+          .then((remote) => {
+            setSearchHistory(remote);
+            saveLocalSearchHistory(remote);
+          })
+          .catch(() => {});
+      }
+    },
+    [authToken, currentUser]
+  );
+
+  const handleClearAllHistory = useCallback(async () => {
+    const empty: CampusSearchHistory = { nh: [], wc: [] };
+    setSearchHistory(empty);
+    saveLocalSearchHistory(empty);
+    setFrequencyScores({});
+    setFreqSortSnapshot({});
+
+    if (authToken && currentUser) {
+      try {
+        await clearAccountHistory(authToken);
+      } catch {
+        // ignore
+      }
+    }
+  }, [authToken, currentUser]);
 
   const smoothScrollRowToTop = useCallback((rowEl: HTMLElement, initialViewportTop: number) => {
     scrollAnimCleanupRef.current?.();
@@ -184,7 +328,6 @@ export const App: React.FC = () => {
     rafId = window.requestAnimationFrame(step);
   }, []);
 
-  // 合并执行懒加载状态请求
   const flushLazyStatusQueue = useCallback(async () => {
     const pending: string[] = [];
     nearSuidsRef.current.forEach((suid) => {
@@ -227,7 +370,7 @@ export const App: React.FC = () => {
     }, 80);
   }, [flushLazyStatusQueue]);
 
-  // 页面启动时恢复本地登录态与置顶列表
+  // 页面启动时恢复本地登录态、置顶列表、搜索记录与查询频率
   useEffect(() => {
     const token = getStoredAuthToken();
     if (!token) return;
@@ -236,6 +379,16 @@ export const App: React.FC = () => {
         setAuthToken(token);
         setCurrentUser(res.user);
         setPinnedSuids(res.pinnedSuids);
+        setFrequencyScores(res.frequencyScores || {});
+        setFreqSortSnapshot(res.frequencyScores || {});
+        setSearchHistory((localPrev) => {
+          const merged: CampusSearchHistory = {
+            nh: mergeCampusHistoryLists(res.searchHistory?.nh || [], localPrev.nh),
+            wc: mergeCampusHistoryLists(res.searchHistory?.wc || [], localPrev.wc),
+          };
+          saveLocalSearchHistory(merged);
+          return merged;
+        });
         scheduleLazyFlush();
       })
       .catch(() => {
@@ -243,6 +396,8 @@ export const App: React.FC = () => {
         setAuthToken(null);
         setCurrentUser(null);
         setPinnedSuids([]);
+        setFrequencyScores({});
+        setFreqSortSnapshot({});
       });
   }, [scheduleLazyFlush]);
 
@@ -252,6 +407,16 @@ export const App: React.FC = () => {
       setAuthToken(session.token);
       setCurrentUser(session.user);
       setPinnedSuids(session.pinnedSuids);
+      setFrequencyScores(session.frequencyScores || {});
+      setFreqSortSnapshot(session.frequencyScores || {});
+      setSearchHistory((localPrev) => {
+        const merged: CampusSearchHistory = {
+          nh: mergeCampusHistoryLists(session.searchHistory?.nh || [], localPrev.nh),
+          wc: mergeCampusHistoryLists(session.searchHistory?.wc || [], localPrev.wc),
+        };
+        saveLocalSearchHistory(merged);
+        return merged;
+      });
       setMenuExpanded(false);
       scheduleLazyFlush();
     },
@@ -263,7 +428,13 @@ export const App: React.FC = () => {
     setAuthToken(null);
     setCurrentUser(null);
     setPinnedSuids([]);
-  }, []);
+    setFrequencyScores({});
+    setFreqSortSnapshot({});
+    if (sortBy === 'frequency') {
+      manualSortChoiceRef.current = null;
+      setSortBy(coordsRef.current ? 'distance' : 'alphabetical');
+    }
+  }, [sortBy]);
 
   const handleObserveChange = useCallback(
     (suid: string, isNear: boolean, isStrictlyVisible: boolean) => {
@@ -280,7 +451,6 @@ export const App: React.FC = () => {
     [scheduleLazyFlush]
   );
 
-  // 首次进入或切换校区的列表加载流程
   const loadCampusFlow = useCallback(
     async (opts: { targetCampus: CampusCode | 'auto'; acquireLocation: boolean }) => {
       setIsInitialLoading(true);
@@ -301,7 +471,7 @@ export const App: React.FC = () => {
                   campusRef.current = lateResp.campus;
                   setCampus(lateResp.campus);
                   setPiles(lateResp.piles);
-                  if (manualSortChoiceRef.current !== 'alphabetical') {
+                  if (!manualSortChoiceRef.current) {
                     setSortBy(lateResp.sortBy);
                   }
                   setRenderedCount(INITIAL_RENDER_SLICE);
@@ -319,8 +489,12 @@ export const App: React.FC = () => {
         campusRef.current = resp.campus;
         setCampus(resp.campus);
         setPiles(resp.piles);
+        setFreqSortSnapshot(frequencyScoresRef.current);
+
         if (manualSortChoiceRef.current === 'alphabetical') {
           setSortBy('alphabetical');
+        } else if (manualSortChoiceRef.current === 'frequency') {
+          setSortBy('frequency');
         } else {
           setSortBy(resp.sortBy);
         }
@@ -340,9 +514,23 @@ export const App: React.FC = () => {
     void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true });
   }, [loadCampusFlow]);
 
-  // 搜索框下排序切换：按距离 / 按字母
+  // 搜索框下排序切换：按距离 / 按字母 / 按频率
   const handleSelectSort = async (mode: SortMode) => {
     if (isLocatingSort) return;
+
+    if (mode === 'frequency') {
+      if (!currentUser || !authToken) {
+        flashSortNotice('请先登录账号');
+        return;
+      }
+      manualSortChoiceRef.current = 'frequency';
+      setFreqSortSnapshot(frequencyScoresRef.current);
+      setSortBy('frequency');
+      setExpandedSuid(null);
+      setRenderedCount(INITIAL_RENDER_SLICE);
+      scheduleLazyFlush();
+      return;
+    }
 
     if (mode === 'alphabetical') {
       manualSortChoiceRef.current = 'alphabetical';
@@ -388,12 +576,22 @@ export const App: React.FC = () => {
     }
   };
 
-  // 合并置顶顺序与基础排序（置顶充电桩按用户自定义顺序固定在最前，其余按距离或字母排序）
+  // 合并置顶顺序与基础排序（按距离 / 按字母 / 按时间衰减查询频率）
   const orderedPiles = useMemo(() => {
-    const base =
-      sortBy === 'alphabetical'
-        ? piles.slice().sort((a, b) => (a.alphaRank ?? 0) - (b.alphaRank ?? 0))
-        : piles;
+    let base: ChargingPileItem[];
+    if (sortBy === 'alphabetical') {
+      base = piles.slice().sort((a, b) => (a.alphaRank ?? 0) - (b.alphaRank ?? 0));
+    } else if (sortBy === 'frequency') {
+      base = piles.slice().sort((a, b) => {
+        const sa = freqSortSnapshot[a.suid] ?? 0;
+        const sb = freqSortSnapshot[b.suid] ?? 0;
+        if (sb !== sa) return sb - sa;
+        // 未曾查询或同分桩保持距离序（无定位则为字母序）兜底
+        return 0;
+      });
+    } else {
+      base = piles;
+    }
 
     if (pinnedSuids.length === 0) return base;
 
@@ -413,26 +611,35 @@ export const App: React.FC = () => {
 
     pinnedGroup.sort((a, b) => (pinRankMap.get(a.suid) ?? 0) - (pinRankMap.get(b.suid) ?? 0));
     return [...pinnedGroup, ...unpinnedGroup];
-  }, [piles, sortBy, pinnedSuids]);
+  }, [piles, sortBy, freqSortSnapshot, pinnedSuids]);
 
-  // 当前校区的置顶充电桩列表（用于计算同校区第几位及顶部菜单展示）
-  const currentCampusPinnedPiles = useMemo(() => {
-    if (pinnedSuids.length === 0) return [];
-    const pileBySuid = new Map<string, ChargingPileItem>();
-    piles.forEach((p) => pileBySuid.set(p.suid, p));
-    const list: ChargingPileItem[] = [];
-    for (const s of pinnedSuids) {
-      const found = pileBySuid.get(s);
-      if (found) list.push(found);
+  // 跨校区全量置顶条目与同校区排序位次（供展开菜单管理置顶顺序）
+  const { allPinnedSummaries, campusPinnedCounts, campusPinnedRanks } = useMemo(() => {
+    const counts: Record<CampusCode, number> = { nh: 0, wc: 0 };
+    const ranks = new Map<string, number>();
+    const summaries: PinnedPileSummary[] = [];
+
+    for (const suid of pinnedSuids) {
+      const meta = GLOBAL_PILE_META.get(suid);
+      if (!meta) continue;
+      const idxInCampus = counts[meta.campusCode];
+      ranks.set(suid, idxInCampus);
+      counts[meta.campusCode] += 1;
+      summaries.push({
+        suid,
+        name: meta.name,
+        campusCode: meta.campusCode,
+      });
     }
-    return list;
-  }, [piles, pinnedSuids]);
 
-  const campusPinIndexMap = useMemo(() => {
-    const map = new Map<string, number>();
-    currentCampusPinnedPiles.forEach((p, idx) => map.set(p.suid, idx));
-    return map;
-  }, [currentCampusPinnedPiles]);
+    return {
+      allPinnedSummaries: summaries,
+      campusPinnedCounts: counts,
+      campusPinnedRanks: ranks,
+    };
+  }, [pinnedSuids]);
+
+  const pinnedSet = useMemo(() => new Set(pinnedSuids), [pinnedSuids]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredPiles = useMemo(() => {
@@ -445,14 +652,31 @@ export const App: React.FC = () => {
     );
   }, [orderedPiles, normalizedQuery]);
 
-  // 确保所有置顶桩即使在首屏切片内也能始终被包含渲染
-  const effectiveRenderLimit = Math.max(renderedCount, currentCampusPinnedPiles.length + 4);
+  // 输入搜索停顿 1.1s 且存在匹配结果时，自动记入当前校区搜索历史
+  useEffect(() => {
+    if (searchCommitTimerRef.current !== null) {
+      window.clearTimeout(searchCommitTimerRef.current);
+      searchCommitTimerRef.current = null;
+    }
+    const clean = searchQuery.trim();
+    if (!clean || filteredPiles.length === 0) return;
+
+    searchCommitTimerRef.current = window.setTimeout(() => {
+      commitSearchKeyword(
+        campusRef.current,
+        clean,
+        filteredPiles.slice(0, 4).map((p) => p.suid)
+      );
+    }, 1100);
+  }, [searchQuery, filteredPiles, commitSearchKeyword]);
+
+  const currentCampusPinCount = campusPinnedCounts[campus] ?? 0;
+  const effectiveRenderLimit = Math.max(renderedCount, currentCampusPinCount + 4);
   const visiblePilesSlice = useMemo(() => {
     if (normalizedQuery) return filteredPiles;
     return filteredPiles.slice(0, effectiveRenderLimit);
   }, [filteredPiles, normalizedQuery, effectiveRenderLimit]);
 
-  // 前端节点按顺序懒显示
   useEffect(() => {
     if (normalizedQuery) return;
     const sentinel = bottomSentinelRef.current;
@@ -470,7 +694,6 @@ export const App: React.FC = () => {
     return () => obs.disconnect();
   }, [normalizedQuery, effectiveRenderLimit, filteredPiles.length]);
 
-  // 持续访问页面时维护心跳间隔刷新
   useEffect(() => {
     const timer = window.setInterval(async () => {
       if (document.visibilityState !== 'visible' || activePage !== 'home' || menuExpanded) {
@@ -489,7 +712,7 @@ export const App: React.FC = () => {
         setStatuses((prev) => ({ ...prev, ...fresh }));
         recordStatusTimestamp(fresh);
       } catch {
-        // 心跳静默容错
+        // ignore
       }
     }, HEARTBEAT_INTERVAL_MS);
 
@@ -501,14 +724,22 @@ export const App: React.FC = () => {
       const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
       const initialTop = rowEl ? rowEl.getBoundingClientRect().top : null;
 
+      const willOpen = expandedSuid !== suid;
+      if (willOpen) {
+        trackUsage([suid], 'expand');
+        if (searchQuery.trim()) {
+          commitSearchKeyword(campusRef.current, searchQuery.trim());
+        }
+      }
+
       setExpandedSuid((prev) => {
-        const willOpen = prev !== suid;
-        if (willOpen && rowEl && initialTop !== null) {
+        const openNext = prev !== suid;
+        if (openNext && rowEl && initialTop !== null) {
           smoothScrollRowToTop(rowEl, initialTop);
         } else {
           scrollAnimCleanupRef.current?.();
         }
-        return willOpen ? suid : null;
+        return openNext ? suid : null;
       });
 
       if (!queriedSuidsRef.current.has(suid) && !inflightSuidsRef.current.has(suid)) {
@@ -516,10 +747,29 @@ export const App: React.FC = () => {
         scheduleLazyFlush();
       }
     },
-    [scheduleLazyFlush, smoothScrollRowToTop]
+    [
+      expandedSuid,
+      searchQuery,
+      trackUsage,
+      commitSearchKeyword,
+      scheduleLazyFlush,
+      smoothScrollRowToTop,
+    ]
   );
 
-  // 置顶 / 取消置顶操作
+  // 点击或横向滑动查看充电口时记录频率（同一桩 20s 内节流合并为一次）
+  const handleInspectPort = useCallback(
+    (suid: string) => {
+      if (!authToken || !currentUser) return;
+      const now = Date.now();
+      const prev = lastInspectReportMapRef.current.get(suid) ?? 0;
+      if (now - prev < 20000) return;
+      lastInspectReportMapRef.current.set(suid, now);
+      trackUsage([suid], 'inspect_port');
+    },
+    [authToken, currentUser, trackUsage]
+  );
+
   const handlePinToggle = useCallback(
     async (suid: string, currentlyPinned: boolean) => {
       if (!authToken || !currentUser) {
@@ -536,7 +786,6 @@ export const App: React.FC = () => {
         setPinnedSuids(nextPinned);
         scheduleLazyFlush();
 
-        // 若该桩当前处于展开状态，平滑跟随其新位置吸顶，保持视觉焦点不丢失
         if (expandedSuid === suid && !menuExpanded) {
           window.requestAnimationFrame(() => {
             const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
@@ -569,61 +818,51 @@ export const App: React.FC = () => {
     ]
   );
 
-  // 置顶上下移动操作
   const handlePinMove = useCallback(
     async (suid: string, direction: 'up' | 'down') => {
-      if (!authToken || !currentUser) {
-        setMenuExpanded(true);
-        return;
-      }
-      if (pinBusy) return;
+      if (!authToken || !currentUser || pinBusy) return;
 
       setPinBusy(true);
       try {
         const nextPinned = await movePinnedChargingPile(authToken, suid, direction);
         setPinnedSuids(nextPinned);
         scheduleLazyFlush();
-
-        if (expandedSuid === suid && !menuExpanded) {
-          window.requestAnimationFrame(() => {
-            const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
-            if (rowEl) {
-              smoothScrollRowToTop(rowEl, rowEl.getBoundingClientRect().top);
-            }
-          });
-        }
       } catch (err) {
         if (err instanceof ApiRequestError && err.status === 401) {
           handleLogout();
-          setMenuExpanded(true);
-        } else {
-          flashSortNotice(err instanceof Error ? err.message : '调整顺序失败');
         }
       } finally {
         setPinBusy(false);
       }
     },
-    [
-      authToken,
-      currentUser,
-      pinBusy,
-      expandedSuid,
-      menuExpanded,
-      scheduleLazyFlush,
-      smoothScrollRowToTop,
-      handleLogout,
-      flashSortNotice,
-    ]
+    [authToken, currentUser, pinBusy, scheduleLazyFlush, handleLogout]
   );
 
-  // 右下角（刷新上方）：返回顶部按钮
+  // 在展开菜单中点击某条搜索记录：若跨校区则自动切过去并填入关键词
+  const handleSelectHistoryFromMenu = useCallback(
+    (targetCampus: CampusCode, keyword: string) => {
+      setMenuExpanded(false);
+      setActivePage('home');
+      setExpandedSuid(null);
+      if (targetCampus !== campusRef.current) {
+        hasManualCampusChoiceRef.current = true;
+        campusRef.current = targetCampus;
+        void loadCampusFlow({ targetCampus, acquireLocation: false }).then(() => {
+          setSearchQuery(keyword);
+        });
+      } else {
+        setSearchQuery(keyword);
+      }
+    },
+    [loadCampusFlow]
+  );
+
   const handleScrollToTop = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     scrollAnimCleanupRef.current?.();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // 左下角校区切换
   const handleSwitchCampus = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     const nextCampus: CampusCode = campus === 'nh' ? 'wc' : 'nh';
@@ -637,7 +876,6 @@ export const App: React.FC = () => {
     void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false });
   };
 
-  // 右下角手动刷新
   const handleManualRefresh = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     if (isRefreshing || isInitialLoading) return;
@@ -645,6 +883,10 @@ export const App: React.FC = () => {
     if (piles.length === 0) {
       await loadCampusFlow({ targetCampus: campusRef.current, acquireLocation: false });
       return;
+    }
+
+    if (expandedSuid) {
+      trackUsage([expandedSuid], 'refresh_focus');
     }
 
     setIsRefreshing(true);
@@ -688,14 +930,19 @@ export const App: React.FC = () => {
     }
   };
 
+  const currentCampusHistory = searchHistory[campus] || [];
+
   return (
     <div className="min-h-dvh bg-white text-[#161617]">
       <TopNav
         activePage={activePage}
         menuExpanded={menuExpanded}
+        authToken={authToken}
         currentUser={currentUser}
-        currentCampusPinnedPiles={currentCampusPinnedPiles}
-        totalPinnedCount={pinnedSuids.length}
+        pinnedPiles={allPinnedSummaries}
+        campusPinnedCounts={campusPinnedCounts}
+        campusPinnedRanks={campusPinnedRanks}
+        searchHistory={searchHistory}
         pinBusy={pinBusy}
         onToggleMenu={() => setMenuExpanded((v) => !v)}
         onToggleMapPage={() => {
@@ -710,6 +957,9 @@ export const App: React.FC = () => {
         onLogout={handleLogout}
         onUnpinPile={(suid) => void handlePinToggle(suid, true)}
         onMovePinnedPile={(suid, dir) => void handlePinMove(suid, dir)}
+        onSelectHistoryKeyword={handleSelectHistoryFromMenu}
+        onDeleteHistoryKeyword={handleDeleteSearchKeyword}
+        onClearAllHistory={handleClearAllHistory}
       />
 
       {/* 顶部 48px 导航占位、主体内容与页面底部署名 */}
@@ -724,10 +974,24 @@ export const App: React.FC = () => {
           <MapPagePlaceholder onBackHome={() => setActivePage('home')} />
         ) : (
           <main className="w-full max-w-[640px] mx-auto px-4 flex-1 bg-white">
-            {/* 正文顶部第一层：左侧搜索框 + 右侧纵向三态图例（可用 / 将满 / 占用） */}
+            {/* 正文顶部第一层：左侧防填充搜索框 + 右侧可点击展开说明的纵向三态图例 */}
             <div className="pt-2.5 pb-1.5 flex items-center justify-between gap-3 bg-white">
               <div className="flex-1 min-w-0">
-                <div className="relative flex items-center h-9 px-3 rounded-lg border border-black/10 focus-within:border-[#161617]/35 bg-white transition-colors">
+                <form
+                  role="search"
+                  autoComplete="off"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (searchQuery.trim()) {
+                      commitSearchKeyword(
+                        campus,
+                        searchQuery.trim(),
+                        filteredPiles.slice(0, 4).map((p) => p.suid)
+                      );
+                    }
+                  }}
+                  className="relative flex items-center h-9 px-3 rounded-lg border border-black/10 focus-within:border-[#161617]/35 bg-white transition-colors"
+                >
                   <svg
                     width="15"
                     height="15"
@@ -743,9 +1007,20 @@ export const App: React.FC = () => {
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
                   <input
-                    type="text"
+                    id="cumt-pile-keyword-search"
+                    name="cumt_pile_filter_q"
+                    type="search"
                     inputMode="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    data-form-type="other"
+                    data-1p-ignore="true"
+                    data-lpignore="true"
                     value={searchQuery}
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => window.setTimeout(() => setSearchFocused(false), 160)}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={`搜索${campus === 'nh' ? '南湖' : '文昌'}校区充电桩...`}
                     aria-label="搜索充电桩"
@@ -764,10 +1039,16 @@ export const App: React.FC = () => {
                       </svg>
                     </button>
                   )}
-                </div>
+                </form>
               </div>
 
-              <div className="shrink-0 flex flex-col justify-center gap-[3px] text-[11px] leading-tight text-[#8E8E93] select-none">
+              <button
+                type="button"
+                aria-expanded={legendExpanded}
+                aria-label="展开或收起状态图例说明"
+                onClick={() => setLegendExpanded((v) => !v)}
+                className="shrink-0 flex flex-col justify-center gap-[3px] text-[11px] leading-tight text-[#8E8E93] hover:text-[#161617] active:opacity-70 transition-colors select-none text-left focus:outline-none"
+              >
                 <span className="inline-flex items-center gap-1.5">
                   <i className="w-[3.5px] h-2.5 rounded-full bg-[#428675] inline-block" />
                   <span>可用</span>
@@ -780,10 +1061,43 @@ export const App: React.FC = () => {
                   <i className="w-[3.5px] h-2.5 rounded-full bg-[#AB372F] inline-block" />
                   <span>占用</span>
                 </span>
-              </div>
+              </button>
             </div>
 
-            {/* 正文顶部第二层（搜索框下）：左对齐排序选项 + 右对齐数据更新时间 */}
+            {/* 搜索框聚焦时的当前校区最近 5 条搜索记录快捷条（支持点击复用与单条删除） */}
+            {searchFocused && !searchQuery && currentCampusHistory.length > 0 && (
+              <div className="pb-2 flex flex-wrap items-center gap-1.5 bg-white">
+                {currentCampusHistory.map((kw) => (
+                  <span
+                    key={kw}
+                    className="inline-flex items-center rounded-md border border-black/[0.08] bg-white text-[12px] text-[#3A3A3C]"
+                  >
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setSearchQuery(kw);
+                        setSearchFocused(false);
+                      }}
+                      className="pl-2 pr-1 py-0.5 hover:text-[#161617]"
+                    >
+                      {kw}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`删除搜索记录 ${kw}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleDeleteSearchKeyword(campus, kw)}
+                      className="px-1.5 py-0.5 text-[#8E8E93] hover:text-[#161617]"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* 正文顶部第二层（搜索框下）：左对齐排序选项（按距离 / 按字母 / 按频率） + 右对齐数据更新时间 */}
             <div className="pb-2.5 pt-0.5 flex items-center justify-between gap-2 bg-white select-none">
               <div className="flex items-center gap-3.5 text-[12px]">
                 <button
@@ -814,6 +1128,20 @@ export const App: React.FC = () => {
                     <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] rounded-full bg-[#428675]" />
                   )}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSelectSort('frequency')}
+                  className={`relative py-0.5 transition-colors focus:outline-none ${
+                    sortBy === 'frequency'
+                      ? 'text-[#161617] font-medium'
+                      : 'text-[#8E8E93] hover:text-[#161617]'
+                  }`}
+                >
+                  按频率
+                  {sortBy === 'frequency' && (
+                    <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] rounded-full bg-[#428675]" />
+                  )}
+                </button>
                 {sortNotice && (
                   <span className="text-[11px] text-[#AB372F]">{sortNotice}</span>
                 )}
@@ -827,6 +1155,36 @@ export const App: React.FC = () => {
                   : '等待加载'}
               </div>
             </div>
+
+            {/* 点击右侧三态图例展开的状态详细说明 */}
+            <div
+              aria-hidden={!legendExpanded}
+              className={`grid transition-[grid-template-rows,opacity] duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)] bg-white ${
+                legendExpanded ? '' : 'pointer-events-none'
+              }`}
+              style={{
+                gridTemplateRows: legendExpanded ? '1fr' : '0fr',
+                opacity: legendExpanded ? 1 : 0,
+              }}
+            >
+              <div className="overflow-hidden">
+                <div className="pb-3 pt-1 space-y-1.5 text-[12px] leading-relaxed text-[#6E6E73] border-t border-black/[0.05]">
+                  <div className="flex items-baseline gap-2">
+                    <span className="shrink-0 font-medium text-[#428675]">可用</span>
+                    <span>插座在线且空闲，可直接插电扫码开启充电。</span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="shrink-0 font-medium text-[#007AFF]">将满</span>
+                    <span>已进入涓流浮充阶段（功率 &lt; 35 W 且已充 ≥ 30m，或功率 &lt; 15 W），预计即将充满。</span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="shrink-0 font-medium text-[#AB372F]">占用</span>
+                    <span>插座正在正常大功率供电，或设备当前处于离线 / 过载保护状态。</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="pile-divider" />
 
             {errorMsg && (
@@ -856,31 +1214,25 @@ export const App: React.FC = () => {
               </div>
             ) : (
               <div className="bg-white">
-                {visiblePilesSlice.map((pile, idx) => {
-                  const pinIdx = campusPinIndexMap.get(pile.suid) ?? -1;
-                  return (
-                    <React.Fragment key={pile.suid}>
-                      <PileRow
-                        pile={pile}
-                        status={statuses[pile.suid]}
-                        expanded={expandedSuid === pile.suid}
-                        isLoggedIn={Boolean(currentUser)}
-                        isPinned={pinIdx >= 0}
-                        pinIndexInCampus={pinIdx}
-                        totalPinnedInCampus={currentCampusPinnedPiles.length}
-                        pinBusy={pinBusy}
-                        onToggleExpand={handleToggleExpand}
-                        onObserveChange={handleObserveChange}
-                        onRequireAuthForPin={() => setMenuExpanded(true)}
-                        onPinToggle={(suid, pinned) => void handlePinToggle(suid, pinned)}
-                        onPinMove={(suid, dir) => void handlePinMove(suid, dir)}
-                      />
-                      {idx < visiblePilesSlice.length - 1 && <div className="pile-divider" />}
-                    </React.Fragment>
-                  );
-                })}
+                {visiblePilesSlice.map((pile, idx) => (
+                  <React.Fragment key={pile.suid}>
+                    <PileRow
+                      pile={pile}
+                      status={statuses[pile.suid]}
+                      expanded={expandedSuid === pile.suid}
+                      isLoggedIn={Boolean(currentUser)}
+                      isPinned={pinnedSet.has(pile.suid)}
+                      pinBusy={pinBusy}
+                      onToggleExpand={handleToggleExpand}
+                      onObserveChange={handleObserveChange}
+                      onRequireAuthForPin={() => setMenuExpanded(true)}
+                      onPinToggle={(suid, pinned) => void handlePinToggle(suid, pinned)}
+                      onInspectPort={handleInspectPort}
+                    />
+                    {idx < visiblePilesSlice.length - 1 && <div className="pile-divider" />}
+                  </React.Fragment>
+                ))}
 
-                {/* 滚动懒渲染哨兵节点 */}
                 {!normalizedQuery && effectiveRenderLimit < filteredPiles.length && (
                   <div ref={bottomSentinelRef} className="py-6 text-center text-xs text-[#8E8E93] bg-white">
                     继续下滑加载更多（{effectiveRenderLimit}/{filteredPiles.length}）

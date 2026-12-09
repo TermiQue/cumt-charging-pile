@@ -1,15 +1,22 @@
 import crypto from 'crypto';
 import { NextFunction, Request, Response, Router } from 'express';
 import { config } from '../config';
-import { AppHttpError, authRepository } from '../db/authRepository';
+import { AppHttpError, authRepository, UsageActionType } from '../db/authRepository';
 import { createLogger } from '../logger';
 import { hashPassword, signAuthToken, verifyAuthToken, verifyPassword } from '../services/authToken';
 import { mailService } from '../services/mailService';
+import { CampusCode } from '../types';
 
 const log = createLogger('AuthAPI');
 export const authRouter = Router();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const VALID_ACTIONS = new Set<UsageActionType>([
+  'expand',
+  'inspect_port',
+  'search_hit',
+  'refresh_focus',
+]);
 
 function normalizeEmail(raw: unknown): string {
   if (typeof raw !== 'string') return '';
@@ -68,9 +75,6 @@ function handleRouteError(res: Response, err: unknown, fallbackMsg: string): voi
   res.status(500).json({ error: fallbackMsg });
 }
 
-/**
- * 发送注册邮箱验证码（带四级防刷限流 + 阿里云 DirectMail SMTP 投递）
- */
 authRouter.post('/auth/send-code', async (req: Request, res: Response) => {
   const email = normalizeEmail((req.body as { email?: unknown })?.email);
   if (!validateEmail(email)) {
@@ -103,9 +107,6 @@ authRouter.post('/auth/send-code', async (req: Request, res: Response) => {
   }
 });
 
-/**
- * 验证邮箱验证码并注册新账号（注册成功后自动签发登录凭证）
- */
 authRouter.post('/auth/register', async (req: Request, res: Response) => {
   try {
     const body = req.body as { email?: unknown; code?: unknown; password?: unknown };
@@ -135,15 +136,14 @@ authRouter.post('/auth/register', async (req: Request, res: Response) => {
       token,
       user,
       pinnedSuids: [],
+      searchHistory: { nh: [], wc: [] },
+      frequencyScores: {},
     });
   } catch (err) {
     handleRouteError(res, err, '注册失败，请稍后重试');
   }
 });
 
-/**
- * 邮箱 + 密码登录
- */
 authRouter.post('/auth/login', async (req: Request, res: Response) => {
   try {
     const body = req.body as { email?: unknown; password?: unknown };
@@ -167,7 +167,12 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    const pinnedSuids = await authRepository.listPinnedSuids(userRecord.id);
+    const [pinnedSuids, searchHistory, frequencyScores] = await Promise.all([
+      authRepository.listPinnedSuids(userRecord.id),
+      authRepository.getSearchHistory(userRecord.id),
+      authRepository.getFrequencyScores(userRecord.id),
+    ]);
+
     const user = { id: userRecord.id, email: userRecord.email };
     const token = signAuthToken(user);
 
@@ -176,22 +181,27 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
       token,
       user,
       pinnedSuids,
+      searchHistory,
+      frequencyScores,
     });
   } catch (err) {
     handleRouteError(res, err, '登录失败，请稍后重试');
   }
 });
 
-/**
- * 恢复当前会话信息与置顶充电桩列表
- */
 authRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = req.authUser!;
-    const pinnedSuids = await authRepository.listPinnedSuids(user.id);
+    const [pinnedSuids, searchHistory, frequencyScores] = await Promise.all([
+      authRepository.listPinnedSuids(user.id),
+      authRepository.getSearchHistory(user.id),
+      authRepository.getFrequencyScores(user.id),
+    ]);
     res.json({
       user,
       pinnedSuids,
+      searchHistory,
+      frequencyScores,
     });
   } catch (err) {
     handleRouteError(res, err, '获取账号信息失败');
@@ -199,8 +209,44 @@ authRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res: R
 });
 
 /**
- * 获取用户全部置顶充电桩顺序
+ * 修改账户密码
  */
+authRouter.patch('/auth/password', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body as { currentPassword?: unknown; newPassword?: unknown };
+    const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+
+    if (!currentPassword || !newPassword) {
+      res.status(400).json({ error: '请输入当前密码与新密码' });
+      return;
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      res.status(400).json({ error: '新密码长度需在 8 到 72 位之间' });
+      return;
+    }
+
+    const userRecord = await authRepository.findUserById(req.authUser!.id);
+    if (!userRecord) {
+      res.status(401).json({ error: '账号不存在' });
+      return;
+    }
+
+    const match = await verifyPassword(currentPassword, userRecord.passwordHash);
+    if (!match) {
+      res.status(400).json({ error: '当前密码不正确' });
+      return;
+    }
+
+    const nextHash = await hashPassword(newPassword);
+    await authRepository.updateUserPassword(userRecord.id, nextHash);
+    log.info('用户修改密码成功', { userId: userRecord.id });
+    res.json({ ok: true });
+  } catch (err) {
+    handleRouteError(res, err, '修改密码失败');
+  }
+});
+
 authRouter.get('/pins', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const pinnedSuids = await authRepository.listPinnedSuids(req.authUser!.id);
@@ -210,14 +256,12 @@ authRouter.get('/pins', requireAuth, async (req: AuthenticatedRequest, res: Resp
   }
 });
 
-/**
- * 新增置顶充电桩
- */
 authRouter.post('/pins', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const suid = typeof (req.body as { suid?: unknown })?.suid === 'string'
-      ? String((req.body as { suid: string }).suid).trim()
-      : '';
+    const suid =
+      typeof (req.body as { suid?: unknown })?.suid === 'string'
+        ? String((req.body as { suid: string }).suid).trim()
+        : '';
     const pinnedSuids = await authRepository.pinPile(req.authUser!.id, suid);
     res.json({ pinnedSuids });
   } catch (err) {
@@ -225,9 +269,6 @@ authRouter.post('/pins', requireAuth, async (req: AuthenticatedRequest, res: Res
   }
 });
 
-/**
- * 取消置顶充电桩
- */
 authRouter.delete('/pins/:suid', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const suid = String(req.params.suid || '').trim();
@@ -238,9 +279,6 @@ authRouter.delete('/pins/:suid', requireAuth, async (req: AuthenticatedRequest, 
   }
 });
 
-/**
- * 调整置顶充电桩上下顺序（同校区内上移 / 下移）
- */
 authRouter.patch('/pins/:suid/move', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const suid = String(req.params.suid || '').trim();
@@ -253,5 +291,87 @@ authRouter.patch('/pins/:suid/move', requireAuth, async (req: AuthenticatedReque
     res.json({ pinnedSuids });
   } catch (err) {
     handleRouteError(res, err, '调整置顶顺序失败');
+  }
+});
+
+/**
+ * 新增或更新单校区搜索历史（南湖/文昌各保留最近 5 条）
+ */
+authRouter.post('/user/search-history', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body as { campus?: unknown; keyword?: unknown };
+    const campus = body?.campus;
+    const keyword = typeof body?.keyword === 'string' ? body.keyword.trim() : '';
+    if (campus !== 'nh' && campus !== 'wc') {
+      res.status(400).json({ error: '无效的校区标识' });
+      return;
+    }
+    if (!keyword) {
+      const searchHistory = await authRepository.getSearchHistory(req.authUser!.id);
+      res.json({ searchHistory });
+      return;
+    }
+    const searchHistory = await authRepository.addSearchHistory(req.authUser!.id, campus, keyword);
+    res.json({ searchHistory });
+  } catch (err) {
+    handleRouteError(res, err, '保存搜索记录失败');
+  }
+});
+
+/**
+ * 删除单条搜索历史
+ */
+authRouter.delete('/user/search-history', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body as { campus?: unknown; keyword?: unknown };
+    const campus = body?.campus;
+    const keyword = typeof body?.keyword === 'string' ? body.keyword.trim() : '';
+    if (campus !== 'nh' && campus !== 'wc') {
+      res.status(400).json({ error: '无效的校区标识' });
+      return;
+    }
+    const searchHistory = await authRepository.removeSearchHistoryItem(
+      req.authUser!.id,
+      campus as CampusCode,
+      keyword
+    );
+    res.json({ searchHistory });
+  } catch (err) {
+    handleRouteError(res, err, '删除搜索记录失败');
+  }
+});
+
+/**
+ * 上报用户主动查询某充电桩的行为，用于时间衰减频率排序算法
+ */
+authRouter.post('/user/usage', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body as { suids?: unknown; action?: unknown };
+    const suids = Array.isArray(body?.suids)
+      ? body.suids.filter((s): s is string => typeof s === 'string')
+      : [];
+    const rawAction = typeof body?.action === 'string' ? (body.action as UsageActionType) : 'expand';
+    const action: UsageActionType = VALID_ACTIONS.has(rawAction) ? rawAction : 'expand';
+
+    const frequencyScores = await authRepository.recordPileUsage(req.authUser!.id, suids, action);
+    res.json({ frequencyScores });
+  } catch (err) {
+    handleRouteError(res, err, '更新查询频率失败');
+  }
+});
+
+/**
+ * 一键清空用户搜索记录与频率历史
+ */
+authRouter.delete('/user/history', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await authRepository.clearUserHistory(req.authUser!.id);
+    res.json({
+      ok: true,
+      searchHistory: { nh: [], wc: [] },
+      frequencyScores: {},
+    });
+  } catch (err) {
+    handleRouteError(res, err, '清空历史失败');
   }
 });
