@@ -235,28 +235,29 @@ export const PileRow: React.FC<PileRowProps> = React.memo(
             : 'bg-white'
         }`}
       >
-        <div className="py-3">
-          {/* 第一行：左起【充电桩名 + 选口提示】，右侧始终保持【置顶图标（距离左侧） + 距离 + 三个点】统一布局 */}
-          <div className="flex items-center justify-between gap-2 min-h-[28px]">
+        <div>
+          {/* 第一行（整行可点击切换详情展开/收起：覆盖充电桩名、行内空白处、距离与三个点；内部选口提示与展开态置顶按钮独立拦截冒泡） */}
+          <div
+            data-pile-header="true"
+            onClick={() => onToggleExpand(pile.suid)}
+            className={`group/header flex items-center justify-between gap-2 min-h-[28px] pt-3 ${
+              inlineExpanded ? 'pb-3' : 'pb-2'
+            } ${desktopSplitMode ? '-mx-3 px-3' : ''} cursor-pointer select-none`}
+          >
             <div className="flex items-baseline gap-2.5 min-w-0">
-              {desktopSplitMode ? (
-                <button
-                  type="button"
-                  onClick={() => onToggleExpand(pile.suid)}
-                  className="text-left text-[15.5px] font-medium text-[#161617] hover:text-[#428675] transition-colors truncate min-w-0 focus:outline-none"
-                >
-                  {pile.name}
-                </button>
-              ) : (
-                <h2 className="text-[15.5px] font-medium text-[#161617] truncate min-w-0">
-                  {pile.name}
-                </h2>
-              )}
+              <h2
+                className={`text-[15.5px] font-medium text-[#161617] truncate min-w-0 transition-colors ${
+                  desktopSplitMode ? 'group-hover/header:text-[#428675]' : ''
+                }`}
+              >
+                {pile.name}
+              </h2>
 
               {activePreviewPort !== null && (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     setSelectedPort(null);
                     setHoveredPort(null);
                   }}
@@ -290,7 +291,8 @@ export const PileRow: React.FC<PileRowProps> = React.memo(
                     disabled={pinBusy}
                     aria-label={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
                     title={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       if (!isLoggedIn) {
                         onRequireAuthForPin();
                         return;
@@ -349,11 +351,14 @@ export const PileRow: React.FC<PileRowProps> = React.memo(
                 type="button"
                 aria-label={`${pile.name} 详细信息`}
                 aria-expanded={isRowActive}
-                onClick={() => onToggleExpand(pile.suid)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleExpand(pile.suid);
+                }}
                 className={`w-8 h-8 -mr-1.5 flex items-center justify-center transition-colors duration-200 ${
                   isRowActive
                     ? 'text-[#161617]'
-                    : 'text-[#8E8E93] hover:text-[#161617] active:text-[#161617]'
+                    : 'text-[#8E8E93] group-hover/header:text-[#161617] hover:text-[#161617] active:text-[#161617]'
                 }`}
               >
                 <svg
@@ -385,7 +390,7 @@ export const PileRow: React.FC<PileRowProps> = React.memo(
             }}
           >
             <div className="overflow-hidden">
-              <div className="pt-2 select-none">
+              <div className="pb-3 select-none">
                 <div
                   ref={barsTrackRef}
                   style={{ touchAction: 'pan-y' }}
