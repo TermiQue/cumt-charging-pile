@@ -1,9 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchLazyPileStatuses, fetchPileNodes, requestUserLocationOnce, UserCoordinates } from './api';
+import {
+  ApiRequestError,
+  fetchCurrentSession,
+  fetchLazyPileStatuses,
+  fetchPileNodes,
+  getStoredAuthToken,
+  movePinnedChargingPile,
+  pinChargingPile,
+  requestUserLocationOnce,
+  setStoredAuthToken,
+  unpinChargingPile,
+  UserCoordinates,
+} from './api';
 import { MapPagePlaceholder } from './components/MapPagePlaceholder';
 import { PileRow } from './components/PileRow';
 import { TopNav } from './components/TopNav';
-import { CampusCode, ChargingPileItem, PileLiveStatus } from './types';
+import { AuthSessionResponse, AuthUser, CampusCode, ChargingPileItem, PileLiveStatus } from './types';
 
 const INITIAL_RENDER_SLICE = 16;
 const RENDER_STEP = 16;
@@ -29,10 +41,6 @@ function formatUpdateClock(ts: number): string {
   return `${hh}:${mm}:${ss}`;
 }
 
-/**
- * 精确求解与 CSS `cubic-bezier(0.32, 0.72, 0, 1)` 完全一致的缓动曲线，
- * 确保上一个详情收起、当前简略条收起与当前充电桩滑至顶部三者逐帧同步不打架。
- */
 function solveAppleBezier(t: number): number {
   if (t <= 0) return 0;
   if (t >= 1) return 1;
@@ -53,6 +61,12 @@ function solveAppleBezier(t: number): number {
 export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<'home' | 'map'>('home');
   const [menuExpanded, setMenuExpanded] = useState(false);
+
+  // 登录账号与置顶状态
+  const [authToken, setAuthToken] = useState<string | null>(() => getStoredAuthToken());
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [pinnedSuids, setPinnedSuids] = useState<string[]>([]);
+  const [pinBusy, setPinBusy] = useState(false);
 
   const [campus, setCampus] = useState<CampusCode>('nh');
   const [sortBy, setSortBy] = useState<SortMode>('alphabetical');
@@ -115,11 +129,6 @@ export const App: React.FC = () => {
     setLastUpdatedAt(latest > 0 ? latest : Date.now());
   }, []);
 
-  /**
-   * 在视口坐标系（getBoundingClientRect().top）中锁定目标充电桩轨迹：
-   * 从点击瞬间的屏幕位置 initialViewportTop 沿同一 300ms 贝塞尔曲线单调滑向 48px，
-   * 无论上方旧详情正在收起多少像素，均在同一帧内抵消布局位移，彻底消除两个动画打架。
-   */
   const smoothScrollRowToTop = useCallback((rowEl: HTMLElement, initialViewportTop: number) => {
     scrollAnimCleanupRef.current?.();
 
@@ -175,7 +184,7 @@ export const App: React.FC = () => {
     rafId = window.requestAnimationFrame(step);
   }, []);
 
-  // 合并执行懒加载状态请求（仅请求进入视口或预加载缓冲窗口且尚未加载的充电桩）
+  // 合并执行懒加载状态请求
   const flushLazyStatusQueue = useCallback(async () => {
     const pending: string[] = [];
     nearSuidsRef.current.forEach((suid) => {
@@ -217,6 +226,44 @@ export const App: React.FC = () => {
       void flushLazyStatusQueue();
     }, 80);
   }, [flushLazyStatusQueue]);
+
+  // 页面启动时恢复本地登录态与置顶列表
+  useEffect(() => {
+    const token = getStoredAuthToken();
+    if (!token) return;
+    void fetchCurrentSession(token)
+      .then((res) => {
+        setAuthToken(token);
+        setCurrentUser(res.user);
+        setPinnedSuids(res.pinnedSuids);
+        scheduleLazyFlush();
+      })
+      .catch(() => {
+        setStoredAuthToken(null);
+        setAuthToken(null);
+        setCurrentUser(null);
+        setPinnedSuids([]);
+      });
+  }, [scheduleLazyFlush]);
+
+  const handleAuthSuccess = useCallback(
+    (session: AuthSessionResponse) => {
+      setStoredAuthToken(session.token);
+      setAuthToken(session.token);
+      setCurrentUser(session.user);
+      setPinnedSuids(session.pinnedSuids);
+      setMenuExpanded(false);
+      scheduleLazyFlush();
+    },
+    [scheduleLazyFlush]
+  );
+
+  const handleLogout = useCallback(() => {
+    setStoredAuthToken(null);
+    setAuthToken(null);
+    setCurrentUser(null);
+    setPinnedSuids([]);
+  }, []);
 
   const handleObserveChange = useCallback(
     (suid: string, isNear: boolean, isStrictlyVisible: boolean) => {
@@ -289,7 +336,6 @@ export const App: React.FC = () => {
     [scheduleLazyFlush]
   );
 
-  // 首次进入网页：自动定位决定默认校区与组中心距离排序
   useEffect(() => {
     void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true });
   }, [loadCampusFlow]);
@@ -309,7 +355,6 @@ export const App: React.FC = () => {
       return;
     }
 
-    // 切换至“按距离”：若已有坐标直接零延迟切换，若尚无坐标则主动请求定位
     manualSortChoiceRef.current = 'distance';
     if (coordsRef.current) {
       if (sortBy !== 'distance') {
@@ -343,15 +388,51 @@ export const App: React.FC = () => {
     }
   };
 
-  // 根据当前选中的排序模式派生列表顺序（piles 原始顺序为后端组中心距离序或初始字母序，alphaRank 为严格字母序）
+  // 合并置顶顺序与基础排序（置顶充电桩按用户自定义顺序固定在最前，其余按距离或字母排序）
   const orderedPiles = useMemo(() => {
-    if (sortBy === 'alphabetical') {
-      return piles
-        .slice()
-        .sort((a, b) => (a.alphaRank ?? 0) - (b.alphaRank ?? 0));
+    const base =
+      sortBy === 'alphabetical'
+        ? piles.slice().sort((a, b) => (a.alphaRank ?? 0) - (b.alphaRank ?? 0))
+        : piles;
+
+    if (pinnedSuids.length === 0) return base;
+
+    const pinRankMap = new Map<string, number>();
+    pinnedSuids.forEach((s, idx) => pinRankMap.set(s, idx));
+
+    const pinnedGroup: ChargingPileItem[] = [];
+    const unpinnedGroup: ChargingPileItem[] = [];
+
+    for (const item of base) {
+      if (pinRankMap.has(item.suid)) {
+        pinnedGroup.push(item);
+      } else {
+        unpinnedGroup.push(item);
+      }
     }
-    return piles;
-  }, [piles, sortBy]);
+
+    pinnedGroup.sort((a, b) => (pinRankMap.get(a.suid) ?? 0) - (pinRankMap.get(b.suid) ?? 0));
+    return [...pinnedGroup, ...unpinnedGroup];
+  }, [piles, sortBy, pinnedSuids]);
+
+  // 当前校区的置顶充电桩列表（用于计算同校区第几位及顶部菜单展示）
+  const currentCampusPinnedPiles = useMemo(() => {
+    if (pinnedSuids.length === 0) return [];
+    const pileBySuid = new Map<string, ChargingPileItem>();
+    piles.forEach((p) => pileBySuid.set(p.suid, p));
+    const list: ChargingPileItem[] = [];
+    for (const s of pinnedSuids) {
+      const found = pileBySuid.get(s);
+      if (found) list.push(found);
+    }
+    return list;
+  }, [piles, pinnedSuids]);
+
+  const campusPinIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    currentCampusPinnedPiles.forEach((p, idx) => map.set(p.suid, idx));
+    return map;
+  }, [currentCampusPinnedPiles]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredPiles = useMemo(() => {
@@ -364,16 +445,18 @@ export const App: React.FC = () => {
     );
   }, [orderedPiles, normalizedQuery]);
 
+  // 确保所有置顶桩即使在首屏切片内也能始终被包含渲染
+  const effectiveRenderLimit = Math.max(renderedCount, currentCampusPinnedPiles.length + 4);
   const visiblePilesSlice = useMemo(() => {
     if (normalizedQuery) return filteredPiles;
-    return filteredPiles.slice(0, renderedCount);
-  }, [filteredPiles, normalizedQuery, renderedCount]);
+    return filteredPiles.slice(0, effectiveRenderLimit);
+  }, [filteredPiles, normalizedQuery, effectiveRenderLimit]);
 
-  // 前端节点按顺序懒显示：滚动接近列表底部时追加渲染下一批节点
+  // 前端节点按顺序懒显示
   useEffect(() => {
     if (normalizedQuery) return;
     const sentinel = bottomSentinelRef.current;
-    if (!sentinel || renderedCount >= filteredPiles.length) return;
+    if (!sentinel || effectiveRenderLimit >= filteredPiles.length) return;
 
     const obs = new IntersectionObserver(
       (entries) => {
@@ -385,9 +468,9 @@ export const App: React.FC = () => {
     );
     obs.observe(sentinel);
     return () => obs.disconnect();
-  }, [normalizedQuery, renderedCount, filteredPiles.length]);
+  }, [normalizedQuery, effectiveRenderLimit, filteredPiles.length]);
 
-  // 持续访问页面时维护心跳间隔刷新（仅当页面前台可见时触发，离开或切后台立即零请求）
+  // 持续访问页面时维护心跳间隔刷新
   useEffect(() => {
     const timer = window.setInterval(async () => {
       if (document.visibilityState !== 'visible' || activePage !== 'home' || menuExpanded) {
@@ -406,7 +489,7 @@ export const App: React.FC = () => {
         setStatuses((prev) => ({ ...prev, ...fresh }));
         recordStatusTimestamp(fresh);
       } catch {
-        // 心跳静默容错，不打断用户浏览
+        // 心跳静默容错
       }
     }, HEARTBEAT_INTERVAL_MS);
 
@@ -436,6 +519,103 @@ export const App: React.FC = () => {
     [scheduleLazyFlush, smoothScrollRowToTop]
   );
 
+  // 置顶 / 取消置顶操作
+  const handlePinToggle = useCallback(
+    async (suid: string, currentlyPinned: boolean) => {
+      if (!authToken || !currentUser) {
+        setMenuExpanded(true);
+        return;
+      }
+      if (pinBusy) return;
+
+      setPinBusy(true);
+      try {
+        const nextPinned = currentlyPinned
+          ? await unpinChargingPile(authToken, suid)
+          : await pinChargingPile(authToken, suid);
+        setPinnedSuids(nextPinned);
+        scheduleLazyFlush();
+
+        // 若该桩当前处于展开状态，平滑跟随其新位置吸顶，保持视觉焦点不丢失
+        if (expandedSuid === suid && !menuExpanded) {
+          window.requestAnimationFrame(() => {
+            const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
+            if (rowEl) {
+              smoothScrollRowToTop(rowEl, rowEl.getBoundingClientRect().top);
+            }
+          });
+        }
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.status === 401) {
+          handleLogout();
+          setMenuExpanded(true);
+        } else {
+          flashSortNotice(err instanceof Error ? err.message : '置顶操作失败');
+        }
+      } finally {
+        setPinBusy(false);
+      }
+    },
+    [
+      authToken,
+      currentUser,
+      pinBusy,
+      expandedSuid,
+      menuExpanded,
+      scheduleLazyFlush,
+      smoothScrollRowToTop,
+      handleLogout,
+      flashSortNotice,
+    ]
+  );
+
+  // 置顶上下移动操作
+  const handlePinMove = useCallback(
+    async (suid: string, direction: 'up' | 'down') => {
+      if (!authToken || !currentUser) {
+        setMenuExpanded(true);
+        return;
+      }
+      if (pinBusy) return;
+
+      setPinBusy(true);
+      try {
+        const nextPinned = await movePinnedChargingPile(authToken, suid, direction);
+        setPinnedSuids(nextPinned);
+        scheduleLazyFlush();
+
+        if (expandedSuid === suid && !menuExpanded) {
+          window.requestAnimationFrame(() => {
+            const rowEl = document.querySelector<HTMLElement>(`[data-suid="${CSS.escape(suid)}"]`);
+            if (rowEl) {
+              smoothScrollRowToTop(rowEl, rowEl.getBoundingClientRect().top);
+            }
+          });
+        }
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.status === 401) {
+          handleLogout();
+          setMenuExpanded(true);
+        } else {
+          flashSortNotice(err instanceof Error ? err.message : '调整顺序失败');
+        }
+      } finally {
+        setPinBusy(false);
+      }
+    },
+    [
+      authToken,
+      currentUser,
+      pinBusy,
+      expandedSuid,
+      menuExpanded,
+      scheduleLazyFlush,
+      smoothScrollRowToTop,
+      handleLogout,
+      flashSortNotice,
+    ]
+  );
+
   // 右下角（刷新上方）：返回顶部按钮
   const handleScrollToTop = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
@@ -443,7 +623,7 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // 左下角校区切换（图标按钮，点击松手立即恢复 80% 半透明）
+  // 左下角校区切换
   const handleSwitchCampus = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     const nextCampus: CampusCode = campus === 'nh' ? 'wc' : 'nh';
@@ -457,7 +637,7 @@ export const App: React.FC = () => {
     void loadCampusFlow({ targetCampus: nextCampus, acquireLocation: false });
   };
 
-  // 右下角手动刷新：不改变列表排序与滚动相对位置，先将状态清屏消失再重新加载显现并更新时间
+  // 右下角手动刷新
   const handleManualRefresh = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     if (isRefreshing || isInitialLoading) return;
@@ -513,6 +693,10 @@ export const App: React.FC = () => {
       <TopNav
         activePage={activePage}
         menuExpanded={menuExpanded}
+        currentUser={currentUser}
+        currentCampusPinnedPiles={currentCampusPinnedPiles}
+        totalPinnedCount={pinnedSuids.length}
+        pinBusy={pinBusy}
         onToggleMenu={() => setMenuExpanded((v) => !v)}
         onToggleMapPage={() => {
           setMenuExpanded(false);
@@ -522,6 +706,10 @@ export const App: React.FC = () => {
           setMenuExpanded(false);
           setActivePage('home');
         }}
+        onAuthSuccess={handleAuthSuccess}
+        onLogout={handleLogout}
+        onUnpinPile={(suid) => void handlePinToggle(suid, true)}
+        onMovePinnedPile={(suid, dir) => void handlePinMove(suid, dir)}
       />
 
       {/* 顶部 48px 导航占位、主体内容与页面底部署名 */}
@@ -668,28 +856,37 @@ export const App: React.FC = () => {
               </div>
             ) : (
               <div className="bg-white">
-                {visiblePilesSlice.map((pile, idx) => (
-                  <React.Fragment key={pile.suid}>
-                    <PileRow
-                      pile={pile}
-                      status={statuses[pile.suid]}
-                      expanded={expandedSuid === pile.suid}
-                      onToggleExpand={handleToggleExpand}
-                      onObserveChange={handleObserveChange}
-                      onRequireAuthForPin={() => setMenuExpanded(true)}
-                    />
-                    {idx < visiblePilesSlice.length - 1 && <div className="pile-divider" />}
-                  </React.Fragment>
-                ))}
+                {visiblePilesSlice.map((pile, idx) => {
+                  const pinIdx = campusPinIndexMap.get(pile.suid) ?? -1;
+                  return (
+                    <React.Fragment key={pile.suid}>
+                      <PileRow
+                        pile={pile}
+                        status={statuses[pile.suid]}
+                        expanded={expandedSuid === pile.suid}
+                        isLoggedIn={Boolean(currentUser)}
+                        isPinned={pinIdx >= 0}
+                        pinIndexInCampus={pinIdx}
+                        totalPinnedInCampus={currentCampusPinnedPiles.length}
+                        pinBusy={pinBusy}
+                        onToggleExpand={handleToggleExpand}
+                        onObserveChange={handleObserveChange}
+                        onRequireAuthForPin={() => setMenuExpanded(true)}
+                        onPinToggle={(suid, pinned) => void handlePinToggle(suid, pinned)}
+                        onPinMove={(suid, dir) => void handlePinMove(suid, dir)}
+                      />
+                      {idx < visiblePilesSlice.length - 1 && <div className="pile-divider" />}
+                    </React.Fragment>
+                  );
+                })}
 
                 {/* 滚动懒渲染哨兵节点 */}
-                {!normalizedQuery && renderedCount < filteredPiles.length && (
+                {!normalizedQuery && effectiveRenderLimit < filteredPiles.length && (
                   <div ref={bottomSentinelRef} className="py-6 text-center text-xs text-[#8E8E93] bg-white">
-                    继续下滑加载更多（{renderedCount}/{filteredPiles.length}）
+                    继续下滑加载更多（{effectiveRenderLimit}/{filteredPiles.length}）
                   </div>
                 )}
 
-                {/* 仅在列表末尾两项展开详情时补充滚动余量，确保最末项也能平滑滑至顶栏下方 */}
                 {expandedSuid !== null &&
                   visiblePilesSlice.slice(-2).some((p) => p.suid === expandedSuid) && (
                     <div className="h-[22dvh]" aria-hidden="true" />
@@ -709,7 +906,7 @@ export const App: React.FC = () => {
         </footer>
       </div>
 
-      {/* 左下角：切换图标按钮；右下角：上方返回顶部按钮 + 下方刷新按钮（均保持 80% 半透明毛玻璃态） */}
+      {/* 左下角：切换图标按钮；右下角：上方返回顶部按钮 + 下方刷新按钮 */}
       {activePage === 'home' && !menuExpanded && (
         <>
           <button

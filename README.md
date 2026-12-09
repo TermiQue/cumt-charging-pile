@@ -26,6 +26,6 @@
 npm run install:all
 npm run build
 
-# 2. 配置 server/.env（参考 server/.env.example），启动生产服务
+# 2. 配置 server/.env（参考 server/.env.example）与独立密钥文件 server/secrets.config.json（参考 server/secrets.config.example.json，已加入 .gitignore），启动生产服务
 npm start
 ```

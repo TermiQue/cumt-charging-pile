@@ -1,9 +1,48 @@
+import crypto from 'crypto';
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 export type LogLevelName = 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'FATAL';
+
+interface SecretsFileSchema {
+  smtp?: {
+    host?: string;
+    port?: number;
+    secure?: boolean;
+    user?: string;
+    pass?: string;
+    fromName?: string;
+  };
+  auth?: {
+    jwtSecret?: string;
+    tokenExpiresDays?: number;
+  };
+}
+
+function loadSecretsFile(): SecretsFileSchema {
+  const candidates = [
+    process.env.SECRETS_FILE_PATH ? path.resolve(process.env.SECRETS_FILE_PATH) : '',
+    path.resolve(__dirname, '../secrets.config.json'),
+    path.resolve(process.cwd(), 'secrets.config.json'),
+  ].filter(Boolean);
+
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) {
+      try {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        return JSON.parse(raw) as SecretsFileSchema;
+      } catch (err) {
+        console.error(`[Config] 解析密钥配置文件失败 (${filePath}):`, err);
+      }
+    }
+  }
+  return {};
+}
+
+const secrets = loadSecretsFile();
 
 export const config = {
   port: Number(process.env.PORT || 3001),
@@ -18,6 +57,34 @@ export const config = {
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'cumt_charging',
     allowSeedFallback: process.env.DB_FALLBACK_SEED !== 'false',
+  },
+
+  smtp: {
+    host: process.env.SMTP_HOST || secrets.smtp?.host || 'smtpdm.aliyun.com',
+    port: Number(process.env.SMTP_PORT || secrets.smtp?.port || 465),
+    secure:
+      process.env.SMTP_SECURE !== undefined
+        ? process.env.SMTP_SECURE !== 'false'
+        : (secrets.smtp?.secure ?? true),
+    user: process.env.SMTP_USER || secrets.smtp?.user || '',
+    pass: process.env.SMTP_PASS || secrets.smtp?.pass || '',
+    fromName: process.env.SMTP_FROM_NAME || secrets.smtp?.fromName || '拉煤车主 Tool',
+  },
+
+  auth: {
+    jwtSecret:
+      process.env.JWT_SECRET ||
+      secrets.auth?.jwtSecret ||
+      crypto.randomBytes(32).toString('hex'),
+    tokenExpiresDays: Number(process.env.JWT_EXPIRES_DAYS || secrets.auth?.tokenExpiresDays || 30),
+    rateLimit: {
+      cooldownSeconds: 60,
+      maxPerEmailPerDay: 6,
+      maxPerIpPerHour: 10,
+      maxGlobalPerHour: 120,
+      codeExpireMinutes: 10,
+      maxVerifyFailuresPerWindow: 5,
+    },
   },
 
   upstream: {

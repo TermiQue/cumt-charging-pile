@@ -6,9 +6,16 @@ interface PileRowProps {
   pile: ChargingPileItem;
   status: PileLiveStatus | undefined;
   expanded: boolean;
+  isLoggedIn: boolean;
+  isPinned: boolean;
+  pinIndexInCampus: number;
+  totalPinnedInCampus: number;
+  pinBusy: boolean;
   onToggleExpand: (suid: string) => void;
   onObserveChange: (suid: string, isNear: boolean, isStrictlyVisible: boolean) => void;
   onRequireAuthForPin: () => void;
+  onPinToggle: (suid: string, currentlyPinned: boolean) => void;
+  onPinMove: (suid: string, direction: 'up' | 'down') => void;
 }
 
 const BAR_COLOR_CLASS: Record<PortBarState, string> = {
@@ -46,9 +53,16 @@ export const PileRow: React.FC<PileRowProps> = ({
   pile,
   status,
   expanded,
+  isLoggedIn,
+  isPinned,
+  pinIndexInCampus,
+  totalPinnedInCampus,
+  pinBusy,
   onToggleExpand,
   onObserveChange,
   onRequireAuthForPin,
+  onPinToggle,
+  onPinMove,
 }) => {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const barsTrackRef = useRef<HTMLDivElement | null>(null);
@@ -77,6 +91,12 @@ export const PileRow: React.FC<PileRowProps> = ({
     abortedVertical: false,
   });
   const suppressClickUntilRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      setShowPinPrompt(false);
+    }
+  }, [isLoggedIn]);
 
   useEffect(() => {
     let raf1 = 0;
@@ -233,14 +253,23 @@ export const PileRow: React.FC<PileRowProps> = ({
       : null;
 
   const distTag = formatDistanceTag(pile.distanceMeters);
+  const canMoveUp = isPinned && pinIndexInCampus > 0 && !pinBusy;
+  const canMoveDown =
+    isPinned && pinIndexInCampus >= 0 && pinIndexInCampus < totalPinnedInCampus - 1 && !pinBusy;
 
   return (
     <div ref={rowRef} className="w-full bg-white" data-suid={pile.suid}>
       <div className="py-3 bg-white">
-        {/* 第一行：左起【充电桩名】，中间【01 状态[ 2.0 W]】（展开详情时随简略信息一并隐去，关闭再现），右侧【距离 + 三个点】 */}
+        {/* 第一行：左起【充电桩名（含置顶小标）】，中间【01 状态[ 2.0 W]】，右侧【距离 + 三个点】 */}
         <div className="flex items-center justify-between gap-2 min-h-[28px]">
-          <div className="flex items-baseline gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <h2 className="text-[15.5px] font-medium text-[#161617] truncate min-w-0">{pile.name}</h2>
+
+            {isPinned && (
+              <span className="shrink-0 px-1.5 py-[1px] rounded text-[10.5px] leading-tight font-medium bg-[#428675]/12 text-[#428675] select-none">
+                置顶
+              </span>
+            )}
 
             {selectedPort !== null && (
               <button
@@ -366,7 +395,7 @@ export const PileRow: React.FC<PileRowProps> = ({
             >
               <SplitMiniMap pile={pile} status={status} />
 
-              {/* 四列表格展示：采用均衡列宽消除功率与时长之间的过大间距 */}
+              {/* 四列表格展示 */}
               <div className="overflow-x-auto bg-white">
                 <table className="w-full table-fixed text-left border-collapse text-[12.5px] tabular-nums">
                   <colgroup>
@@ -415,10 +444,10 @@ export const PileRow: React.FC<PileRowProps> = ({
                 </table>
               </div>
 
-              {/* 置顶操作栏：未登录提示左居中，上下移动位于置顶充电桩左侧，置顶充电桩右侧对齐 */}
+              {/* 置顶操作栏：左侧提示/状态左居中，上下移动在置顶按钮左侧，置顶/取消置顶右侧对齐 */}
               <div className="pt-1 flex items-center justify-between gap-2 min-h-[32px] text-xs bg-white">
                 <div className="flex items-center gap-1.5 min-w-0 text-[12px] text-[#6E6E73]">
-                  {showPinPrompt && (
+                  {!isLoggedIn && showPinPrompt && (
                     <>
                       <span className="truncate">需登录后置顶</span>
                       <button
@@ -430,31 +459,61 @@ export const PileRow: React.FC<PileRowProps> = ({
                       </button>
                     </>
                   )}
+                  {isLoggedIn && isPinned && (
+                    <span className="text-[#428675] font-medium truncate">
+                      已置顶 · 第 {pinIndexInCampus + 1} 位
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                   <button
                     type="button"
-                    onClick={() => setShowPinPrompt(true)}
-                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] active:bg-black/[0.05] transition-colors"
+                    disabled={isLoggedIn && !canMoveUp}
+                    onClick={() => {
+                      if (!isLoggedIn) {
+                        setShowPinPrompt(true);
+                        return;
+                      }
+                      if (canMoveUp) onPinMove(pile.suid, 'up');
+                    }}
+                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] active:bg-black/[0.05] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                     title="置顶顺序上移"
                   >
                     ↑ 上移
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowPinPrompt(true)}
-                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] active:bg-black/[0.05] transition-colors"
+                    disabled={isLoggedIn && !canMoveDown}
+                    onClick={() => {
+                      if (!isLoggedIn) {
+                        setShowPinPrompt(true);
+                        return;
+                      }
+                      if (canMoveDown) onPinMove(pile.suid, 'down');
+                    }}
+                    className="px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-[#8E8E93] hover:text-[#161617] active:bg-black/[0.05] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                     title="置顶顺序下移"
                   >
                     ↓ 下移
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowPinPrompt(true)}
-                    className="px-3 py-1.5 rounded-md border border-black/10 bg-white text-[#161617] hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors"
+                    disabled={pinBusy}
+                    onClick={() => {
+                      if (!isLoggedIn) {
+                        setShowPinPrompt(true);
+                        return;
+                      }
+                      onPinToggle(pile.suid, isPinned);
+                    }}
+                    className={`px-3 py-1.5 rounded-md border bg-white disabled:opacity-50 transition-colors ${
+                      isLoggedIn && isPinned
+                        ? 'border-[#AB372F]/25 text-[#AB372F] hover:bg-[#AB372F]/[0.04] active:bg-[#AB372F]/[0.08]'
+                        : 'border-black/10 text-[#161617] hover:bg-black/[0.03] active:bg-black/[0.06]'
+                    }`}
                   >
-                    置顶充电桩
+                    {isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
                   </button>
                 </div>
               </div>

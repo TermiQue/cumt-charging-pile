@@ -48,3 +48,14 @@ export interface PilesListResponse {
   count: number;
   piles: ChargingPileItem[];
 }
+
+export interface AuthUser {
+  id: number;
+  email: string;
+}
+
+export interface AuthSessionResponse {
+  token: string;
+  user: AuthUser;
+  pinnedSuids: string[];
+}

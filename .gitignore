@@ -1,7 +1,11 @@
 node_modules/
 dist/
 .env
-.env.local
+.env.*
+!.env.example
+secrets.config.json
+**/secrets.config.json
+*.secrets.json
 .DS_Store
 *.log
 coverage/

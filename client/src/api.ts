@@ -1,8 +1,63 @@
-import { CampusCode, PileLiveStatus, PilesListResponse } from './types';
+import {
+  AuthSessionResponse,
+  AuthUser,
+  CampusCode,
+  PileLiveStatus,
+  PilesListResponse,
+} from './types';
 
 export interface UserCoordinates {
   latitude: number;
   longitude: number;
+}
+
+const AUTH_TOKEN_STORAGE_KEY = 'lameichezhu_auth_token';
+
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly cooldownSeconds?: number;
+
+  constructor(message: string, status: number, cooldownSeconds?: number) {
+    super(message);
+    this.status = status;
+    this.cooldownSeconds = cooldownSeconds;
+  }
+}
+
+export function getStoredAuthToken(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage quota / private mode restrictions
+  }
+}
+
+async function parseJsonOrThrow<T>(res: Response, fallbackMsg: string): Promise<T> {
+  let payload: Record<string, unknown> = {};
+  try {
+    payload = (await res.json()) as Record<string, unknown>;
+  } catch {
+    // ignore non-JSON body
+  }
+  if (!res.ok) {
+    const msg = typeof payload.error === 'string' && payload.error ? payload.error : fallbackMsg;
+    const cooldown =
+      typeof payload.cooldownSeconds === 'number' ? payload.cooldownSeconds : undefined;
+    throw new ApiRequestError(msg, res.status, cooldown);
+  }
+  return payload as T;
 }
 
 /**
@@ -30,12 +85,10 @@ function acquireBrowserCoordinates(): Promise<UserCoordinates | null> {
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve(toCoords(pos)),
       (err) => {
-        // code === 1 (PERMISSION_DENIED)：用户拒绝定位授权，直接降级不重试
         if (err.code === 1) {
           resolve(null);
           return;
         }
-        // 室内无卫星信号或桌面端无 GPS 芯片时，降级至网络/基站定位
         navigator.geolocation.getCurrentPosition(
           (pos) => resolve(toCoords(pos)),
           () => resolve(null),
@@ -93,10 +146,7 @@ export async function fetchPileNodes(
     params.set('lng', String(coords.longitude));
   }
   const res = await fetch(`/api/piles?${params.toString()}`);
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-  return (await res.json()) as PilesListResponse;
+  return parseJsonOrThrow<PilesListResponse>(res, `HTTP ${res.status}`);
 }
 
 export async function fetchLazyPileStatuses(
@@ -113,9 +163,93 @@ export async function fetchLazyPileStatuses(
       trigger: options.trigger || 'lazy',
     }),
   });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as { statuses?: Record<string, PileLiveStatus> };
+  const data = await parseJsonOrThrow<{ statuses?: Record<string, PileLiveStatus> }>(
+    res,
+    `HTTP ${res.status}`
+  );
   return data.statuses || {};
+}
+
+export async function sendRegisterCode(
+  email: string
+): Promise<{ ok: boolean; cooldownSeconds: number; expireMinutes: number }> {
+  const res = await fetch('/api/auth/send-code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  return parseJsonOrThrow(res, '验证码发送失败');
+}
+
+export async function registerAccount(
+  email: string,
+  code: string,
+  password: string
+): Promise<AuthSessionResponse> {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code, password }),
+  });
+  return parseJsonOrThrow<AuthSessionResponse>(res, '注册失败');
+}
+
+export async function loginAccount(
+  email: string,
+  password: string
+): Promise<AuthSessionResponse> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  return parseJsonOrThrow<AuthSessionResponse>(res, '登录失败');
+}
+
+export async function fetchCurrentSession(
+  token: string
+): Promise<{ user: AuthUser; pinnedSuids: string[] }> {
+  const res = await fetch('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonOrThrow(res, '登录状态校验失败');
+}
+
+export async function pinChargingPile(token: string, suid: string): Promise<string[]> {
+  const res = await fetch('/api/pins', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ suid }),
+  });
+  const data = await parseJsonOrThrow<{ pinnedSuids: string[] }>(res, '置顶失败');
+  return data.pinnedSuids;
+}
+
+export async function unpinChargingPile(token: string, suid: string): Promise<string[]> {
+  const res = await fetch(`/api/pins/${encodeURIComponent(suid)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await parseJsonOrThrow<{ pinnedSuids: string[] }>(res, '取消置顶失败');
+  return data.pinnedSuids;
+}
+
+export async function movePinnedChargingPile(
+  token: string,
+  suid: string,
+  direction: 'up' | 'down'
+): Promise<string[]> {
+  const res = await fetch(`/api/pins/${encodeURIComponent(suid)}/move`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ direction }),
+  });
+  const data = await parseJsonOrThrow<{ pinnedSuids: string[] }>(res, '调整置顶顺序失败');
+  return data.pinnedSuids;
 }

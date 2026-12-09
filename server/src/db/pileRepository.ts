@@ -52,6 +52,7 @@ export class PileRepository {
   private storageMode: 'mysql' | 'seed_fallback' = 'seed_fallback';
   private seedRecords: ChargingPileRecord[] = [];
   private validSuidSet: Set<string> = new Set();
+  private suidCampusMap: Map<string, CampusCode> = new Map();
 
   private loadSeedFile(): ChargingPileRecord[] {
     const seedPath = path.resolve(__dirname, '../../data/piles_seed.json');
@@ -75,6 +76,7 @@ export class PileRepository {
   async init(): Promise<void> {
     this.seedRecords = this.loadSeedFile();
     this.validSuidSet = new Set(this.seedRecords.map((r) => r.suid));
+    this.suidCampusMap = new Map(this.seedRecords.map((r) => [r.suid, r.campus_code]));
 
     try {
       const bootstrapConn = await mysql.createConnection({
@@ -178,8 +180,21 @@ export class PileRepository {
     ]);
     await this.pool.query(sql, [values]);
 
-    const [rows] = await this.pool.query<RowDataPacket[]>('SELECT suid FROM charging_piles WHERE is_active = 1');
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT suid, campus_code FROM charging_piles WHERE is_active = 1'
+    );
     this.validSuidSet = new Set(rows.map((row) => String(row.suid)));
+    this.suidCampusMap = new Map(
+      rows.map((row) => [String(row.suid), String(row.campus_code) as CampusCode])
+    );
+  }
+
+  getPool(): Pool | null {
+    return this.pool;
+  }
+
+  getCampusBySuid(suid: string): CampusCode | null {
+    return this.suidCampusMap.get(suid) ?? null;
   }
 
   getStorageMode(): 'mysql' | 'seed_fallback' {
