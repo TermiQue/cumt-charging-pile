@@ -1,3 +1,4 @@
+import { Resvg } from '@resvg/resvg-js';
 import crypto from 'crypto';
 import { Request, Response, Router } from 'express';
 import fs from 'fs';
@@ -37,8 +38,79 @@ const adminStatsLimiter = createIpRateLimiter({
 // 基于文件 mtime 的零磁盘开销热加载缓存：替换 server/data/help.md 后无需重启自动生效
 let cachedHelpDoc: { mtimeMs: number; markdown: string } | null = null;
 
-// 充电桩微信扫码 PNG 二维码内存缓存（107 台桩总计不足 300KB，零磁盘 I/O）
+// 充电桩微信扫码 PNG 二维码与原生预览卡片内存缓存（零磁盘 I/O）
 const pileQrPngCache = new Map<string, Buffer>();
+const pileQrCardPngCache = new Map<string, Buffer>();
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function renderPileQrCardPng(suid: string, pileName: string, campusCode: CampusCode): Buffer {
+  const payloadUrl = `http://iot.rebuildware.com/p/${encodeURIComponent(suid)}`;
+  const qr = QRCode.create(payloadUrl, { errorCorrectionLevel: 'M' });
+  const moduleCount = qr.modules.size;
+  const data = qr.modules.data;
+
+  const cardW = 720;
+  const cardH = 840;
+  const modulePx = Math.max(10, Math.floor(420 / moduleCount));
+  const qrSize = moduleCount * modulePx;
+  const qrX = Math.floor((cardW - qrSize) / 2);
+  const qrY = 224;
+
+  const pathParts: string[] = [];
+  for (let row = 0; row < moduleCount; row++) {
+    let col = 0;
+    while (col < moduleCount) {
+      if (data[row * moduleCount + col]) {
+        const startCol = col;
+        while (col < moduleCount && data[row * moduleCount + col]) {
+          col++;
+        }
+        const x = qrX + startCol * modulePx;
+        const y = qrY + row * modulePx;
+        const w = (col - startCol) * modulePx;
+        pathParts.push(`M${x} ${y}h${w}v${modulePx}H${x}z`);
+      } else {
+        col++;
+      }
+    }
+  }
+
+  const campusLabel = campusCode === 'wc' ? '文昌校区' : '南湖校区';
+  const safeName = escapeXml(pileName);
+  const safeSuid = escapeXml(suid);
+  const cjkFont =
+    "'PingFang SC', 'Hiragino Sans GB', 'WenQuanYi Micro Hei', 'Noto Sans CJK SC', sans-serif";
+  const monoFont =
+    "'SF Mono', 'Menlo', 'WenQuanYi Micro Hei Mono', 'DejaVu Sans Mono', monospace";
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cardW}" height="${cardH}" viewBox="0 0 ${cardW} ${cardH}">
+  <rect width="${cardW}" height="${cardH}" fill="#FFFFFF"/>
+  <text x="360" y="96" text-anchor="middle" font-family="${cjkFont}" font-size="36" font-weight="600" fill="#161617">${safeName}</text>
+  <text x="360" y="138" text-anchor="middle" font-family="${cjkFont}" font-size="22" fill="#8E8E93">${campusLabel}</text>
+  <line x1="88" y1="172" x2="632" y2="172" stroke="#EBEBEF" stroke-width="1.5"/>
+  <path d="${pathParts.join('')}" fill="#000000" shape-rendering="crispEdges"/>
+  <text x="360" y="704" text-anchor="middle" font-family="${cjkFont}" font-size="28" font-weight="600" fill="#161617">长按二维码扫描前往微信小程序</text>
+  <text x="360" y="748" text-anchor="middle" font-family="${monoFont}" font-size="21" fill="#8E8E93">${safeSuid}</text>
+  <text x="360" y="792" text-anchor="middle" font-family="${cjkFont}" font-size="19" fill="#AEAEB2">轻点画面即可返回</text>
+</svg>`;
+
+  const resvg = new Resvg(svg, {
+    background: '#FFFFFF',
+    font: {
+      loadSystemFonts: true,
+      defaultFontFamily: 'WenQuanYi Micro Hei',
+    },
+  });
+  return resvg.render().asPng();
+}
 
 function resolveHelpMarkdownPath(): string {
   const candidates = [
@@ -155,6 +227,36 @@ apiRouter.get('/admin/stats', adminStatsLimiter, async (req: Request, res: Respo
       error: err instanceof Error ? err.message : String(err),
     });
     res.status(500).json({ error: '获取统计数据失败' });
+  }
+});
+
+/**
+ * 获取单座充电桩自带标题与提示语的高清二维码卡片 PNG（供微信原生 WeixinJSBridge imagePreview 全屏预览长按识别，彻底绕开 iOS WKWebView 系统菜单抢占）
+ */
+apiRouter.get('/piles/:suid/qrcode-card.png', statusQueryLimiter, (req: Request, res: Response) => {
+  try {
+    const suid = String(req.params.suid || '').trim();
+    const brief = pileRepository.getBriefBySuid(suid);
+    if (!brief) {
+      res.status(404).end();
+      return;
+    }
+
+    let pngBuffer = pileQrCardPngCache.get(suid);
+    if (!pngBuffer) {
+      pngBuffer = renderPileQrCardPng(brief.suid, brief.name, brief.campusCode);
+      pileQrCardPngCache.set(suid, pngBuffer);
+    }
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', String(pngBuffer.length));
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.status(200).send(pngBuffer);
+  } catch (err) {
+    log.error('生成充电桩微信预览二维码卡片 PNG 失败', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    res.status(500).end();
   }
 });
 

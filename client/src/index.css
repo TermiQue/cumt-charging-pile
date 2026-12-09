@@ -83,11 +83,9 @@
   }
 }
 
-/* 微信内置浏览器长按识别专用二维码图片：
-   配合服务端真实 https://.../qrcode.png 地址，禁止 iOS 文本/元素范围选中与拖拽，
-   防止 iPhone WebKit 抢先弹出「共享 / 拷贝 / 查询」系统菜单，确保由微信原生菜单接管 */
+/* 降级弹窗二维码图片样式：保持与微信默认一致的 -webkit-touch-callout: none，避免覆盖微信注入样式而触发 iOS 原生菜单 */
 .wechat-qr-img {
-  -webkit-touch-callout: default !important;
+  -webkit-touch-callout: none !important;
   -webkit-user-select: none !important;
   user-select: none !important;
   -webkit-user-drag: none !important;

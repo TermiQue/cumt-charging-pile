@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChargingPileItem } from '../types';
 import {
   buildAlipayJumpTarget,
   buildPileQrImageUrl,
   isWeChatBrowser,
+  openWeChatNativeQrPreview,
   preloadPileQrImage,
 } from '../utils/miniProgramJump';
 
@@ -17,13 +18,13 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
   ({ pile, layout = 'stacked' }) => {
     const inWeChat = useMemo(() => isWeChatBrowser(), []);
     const alipayTarget = useMemo(() => buildAlipayJumpTarget(pile.suid), [pile.suid]);
-    const qrImageUrl = useMemo(() => buildPileQrImageUrl(pile.suid), [pile.suid]);
+    const qrFallbackImageUrl = useMemo(() => buildPileQrImageUrl(pile.suid), [pile.suid]);
 
     const [qrOpen, setQrOpen] = useState(false);
     const [qrLoaded, setQrLoaded] = useState(false);
     const [qrError, setQrError] = useState(false);
 
-    // 微信环境下提前预加载真实 HTTPS PNG 二维码到浏览器缓存，打开弹窗零延迟呈现
+    // 微信环境下静默预热高清卡片 PNG 到浏览器缓存，点击「前往微信小程序」零延迟进入原生预览
     useEffect(() => {
       setQrLoaded(false);
       setQrError(false);
@@ -44,6 +45,12 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
       return () => window.removeEventListener('keydown', handleKeyDown);
     }, [qrOpen, pile.suid]);
 
+    const handleOpenWeChatQr = useCallback(() => {
+      openWeChatNativeQrPreview(pile.suid, () => {
+        setQrOpen(true);
+      });
+    }, [pile.suid]);
+
     const textBtnClass =
       'group inline-flex items-center gap-0.5 text-left text-[12px] leading-snug text-[#161617]/85 hover:text-[#161617] active:opacity-60 transition-opacity whitespace-nowrap focus:outline-none';
 
@@ -60,7 +67,7 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
             <button
               type="button"
               data-action="open-wechat-mp-qr"
-              onClick={() => setQrOpen(true)}
+              onClick={handleOpenWeChatQr}
               className={textBtnClass}
             >
               <span className="underline decoration-black/20 underline-offset-[3px] group-hover:decoration-black/55">
@@ -108,7 +115,6 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
               }}
               className="fixed inset-0 z-[75] bg-black/50 flex items-center justify-center px-6 select-none animate-[fadeIn_140ms_ease-out]"
             >
-              {/* 卡片容器不绑定 stopPropagation、不附加 transform / backdrop-filter，保证微信 WKWebView 原生手势命中 */}
               <div className="w-full max-w-[280px] bg-white rounded-xl px-5 pt-4 pb-5 shadow-[0_16px_42px_rgba(0,0,0,0.22)] text-center select-none">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06]">
                   <span className="text-[14.5px] font-medium text-[#161617] truncate text-left select-none pointer-events-none">
@@ -150,29 +156,11 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
                             setQrLoaded(true);
                           }
                         }}
-                        src={qrImageUrl}
+                        src={qrFallbackImageUrl}
                         alt=""
                         draggable={false}
                         onLoad={() => setQrLoaded(true)}
                         onError={() => setQrError(true)}
-                        onClick={() => {
-                          const bridge = (
-                            window as unknown as {
-                              WeixinJSBridge?: {
-                                invoke?: (
-                                  api: string,
-                                  params: { current: string; urls: string[] }
-                                ) => void;
-                              };
-                            }
-                          ).WeixinJSBridge;
-                          if (bridge && typeof bridge.invoke === 'function') {
-                            bridge.invoke('imagePreview', {
-                              current: qrImageUrl,
-                              urls: [qrImageUrl],
-                            });
-                          }
-                        }}
                         className={`wechat-qr-img w-[216px] h-[216px] block bg-white rounded transition-opacity duration-150 ${
                           qrLoaded ? 'opacity-100' : 'opacity-0'
                         }`}

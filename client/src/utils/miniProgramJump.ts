@@ -2,6 +2,21 @@ const PILE_QR_BASE_URL = 'http://iot.rebuildware.com/p/';
 
 const preloadedQrUrls = new Set<string>();
 
+interface WeixinJSBridgeInstance {
+  invoke?: (
+    api: string,
+    params: Record<string, unknown>,
+    callback?: (res?: { err_msg?: string }) => void
+  ) => void;
+}
+
+function getWeixinJSBridge(): WeixinJSBridgeInstance | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as unknown as { WeixinJSBridge?: WeixinJSBridgeInstance })
+    .WeixinJSBridge;
+  return bridge && typeof bridge.invoke === 'function' ? bridge : null;
+}
+
 /**
  * 判断当前是否处于微信内置浏览器环境（MicroMessenger）
  */
@@ -46,8 +61,18 @@ export function buildPileQrPayloadUrl(suid: string): string {
 }
 
 /**
- * 生成服务端真实 HTTPS PNG 二维码地址（如 https://cdz.termique.top/api/piles/{suid}/qrcode.png）
- * 避免使用 data:image Base64 导致 iOS 微信放弃接管而回退触发 iPhone 系统「共享/拷贝/查询」菜单
+ * 生成自带桩名与长按提示语的高清卡片 PNG 地址（专供微信原生 imagePreview 全屏预览长按识别）
+ */
+export function buildPileQrCardImageUrl(suid: string): string {
+  const pathPart = `/api/piles/${encodeURIComponent(suid.trim())}/qrcode-card.png`;
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}${pathPart}`;
+  }
+  return pathPart;
+}
+
+/**
+ * 生成纯二维码 HTTPS PNG 地址（供非 Bridge 降级弹窗使用）
  */
 export function buildPileQrImageUrl(suid: string): string {
   const pathPart = `/api/piles/${encodeURIComponent(suid.trim())}/qrcode.png`;
@@ -58,15 +83,87 @@ export function buildPileQrImageUrl(suid: string): string {
 }
 
 /**
- * 在微信环境下静默预热该桩 HTTPS PNG 二维码到浏览器缓存，点击弹窗时零等待呈现
+ * 在微信环境下静默预热该桩高清卡片 PNG，调起原生预览时零等待
  */
 export function preloadPileQrImage(suid: string): void {
   if (typeof Image === 'undefined') return;
-  const url = buildPileQrImageUrl(suid);
-  if (preloadedQrUrls.has(url)) return;
-  preloadedQrUrls.add(url);
+  const cardUrl = buildPileQrCardImageUrl(suid);
+  if (preloadedQrUrls.has(cardUrl)) return;
+  preloadedQrUrls.add(cardUrl);
   const img = new Image();
-  img.src = url;
+  img.src = cardUrl;
+}
+
+/**
+ * 优先调用微信原生全屏图片查看器（WeixinJSBridge imagePreview）展示二维码卡片：
+ * 原生预览运行在微信客户端独立 UIViewController 中，完全脱离 iOS WKWebView 容器，
+ * 从根源上杜绝 iPhone 系统 VisionKit / 实况文本抢先弹出「共享 / 拷贝 / 查询」菜单。
+ * 若当前环境无 WeixinJSBridge，则回调 onFallback 弹出网页层二维码。
+ */
+export function openWeChatNativeQrPreview(
+  suid: string,
+  onFallback: () => void
+): void {
+  const cardUrl = buildPileQrCardImageUrl(suid);
+
+  const invokeBridge = (bridge: WeixinJSBridgeInstance) => {
+    try {
+      bridge.invoke!(
+        'imagePreview',
+        {
+          current: cardUrl,
+          urls: [cardUrl],
+        },
+        (res) => {
+          const msg = res?.err_msg || '';
+          if (msg && !/ok/i.test(msg) && /fail|denied|no_permission/i.test(msg)) {
+            onFallback();
+          }
+        }
+      );
+    } catch {
+      onFallback();
+    }
+  };
+
+  const existing = getWeixinJSBridge();
+  if (existing) {
+    invokeBridge(existing);
+    return;
+  }
+
+  if (typeof document === 'undefined') {
+    onFallback();
+    return;
+  }
+
+  let handled = false;
+  const timer = window.setTimeout(() => {
+    if (handled) return;
+    handled = true;
+    document.removeEventListener('WeixinJSBridgeReady', onReady);
+    const lateBridge = getWeixinJSBridge();
+    if (lateBridge) {
+      invokeBridge(lateBridge);
+    } else {
+      onFallback();
+    }
+  }, 180);
+
+  function onReady() {
+    if (handled) return;
+    handled = true;
+    window.clearTimeout(timer);
+    document.removeEventListener('WeixinJSBridgeReady', onReady);
+    const readyBridge = getWeixinJSBridge();
+    if (readyBridge) {
+      invokeBridge(readyBridge);
+    } else {
+      onFallback();
+    }
+  }
+
+  document.addEventListener('WeixinJSBridgeReady', onReady, false);
 }
 
 /**

@@ -29,6 +29,7 @@ export interface PileCatalogBrief {
 export class PileRepository {
   private validSuidSet = new Set<string>();
   private suidCampusMap = new Map<string, CampusCode>();
+  private suidBriefMap = new Map<string, PileCatalogBrief>();
   private catalogBriefs: PileCatalogBrief[] = [];
   private campusSnapshots: Record<CampusCode, CampusMemorySnapshot> = {
     nh: { entries: [], alphaList: [], groupCenters: new Map() },
@@ -152,17 +153,20 @@ export class PileRepository {
   private buildMemorySnapshots(records: ChargingPileRecord[]): void {
     const nextValid = new Set<string>();
     const nextCampusMap = new Map<string, CampusCode>();
+    const nextBriefMap = new Map<string, PileCatalogBrief>();
     const nextBriefs: PileCatalogBrief[] = [];
 
     const byCampus: Record<CampusCode, ChargingPileRecord[]> = { nh: [], wc: [] };
     for (const r of records) {
       nextValid.add(r.suid);
       nextCampusMap.set(r.suid, r.campus_code);
-      nextBriefs.push({
+      const brief: PileCatalogBrief = {
         suid: r.suid,
         name: r.display_name,
         campusCode: r.campus_code,
-      });
+      };
+      nextBriefMap.set(r.suid, brief);
+      nextBriefs.push(brief);
       byCampus[r.campus_code].push(r);
     }
 
@@ -220,6 +224,7 @@ export class PileRepository {
 
     this.validSuidSet = nextValid;
     this.suidCampusMap = nextCampusMap;
+    this.suidBriefMap = nextBriefMap;
     this.catalogBriefs = nextBriefs;
     this.campusSnapshots = {
       nh: buildForCampus('nh'),
@@ -233,6 +238,10 @@ export class PileRepository {
 
   getCampusBySuid(suid: string): CampusCode | null {
     return this.suidCampusMap.get(suid) ?? null;
+  }
+
+  getBriefBySuid(suid: string): PileCatalogBrief | null {
+    return this.suidBriefMap.get(suid) ?? null;
   }
 
   getCatalogBriefs(): PileCatalogBrief[] {
