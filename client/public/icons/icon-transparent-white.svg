@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="64 64 384 384">
+  <defs>
+    <linearGradient id="pileDivTransWhite" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#161617" stop-opacity="0" />
+      <stop offset="16%" stop-color="#161617" stop-opacity="0.12" />
+      <stop offset="84%" stop-color="#161617" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#161617" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <!-- 无底透明 · 纯白桩体与线缆（适用于 #161617 顶部导航栏等深色背景） -->
+  <rect x="76" y="100" width="218" height="312" rx="50" fill="#FFFFFF" />
+  <path
+    d="M 196 130 L 154 183 H 184 L 174 226 L 216 173 H 186 Z"
+    fill="#428675"
+    stroke="#428675"
+    stroke-width="7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <rect x="100" y="248" width="170" height="4" rx="2" fill="url(#pileDivTransWhite)" />
+  <rect x="122.5" y="276" width="27" height="96" rx="13.5" fill="#428675" />
+  <rect x="171.5" y="276" width="27" height="96" rx="13.5" fill="#007AFF" />
+  <rect x="220.5" y="276" width="27" height="96" rx="13.5" fill="#AB372F" />
+  <path
+    d="M 286 290 H 303 A 37 37 0 0 1 340 327 V 342 A 35 35 0 0 0 410 342 V 206"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M 392 160 H 428 A 10 10 0 0 1 438 170 V 186 A 28 28 0 0 1 382 186 V 170 A 10 10 0 0 1 392 160 Z"
+    fill="#FFFFFF"
+  />
+  <line x1="397" y1="128" x2="397" y2="164" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" />
+  <line x1="423" y1="128" x2="423" y2="164" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" />
+</svg>

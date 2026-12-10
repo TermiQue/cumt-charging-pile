@@ -904,11 +904,70 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           type="button"
           onClick={onGoHome}
-          className={`text-[15px] font-medium tracking-tight text-white/80 hover:text-white active:text-white transition-all duration-200 ${
+          className={`group inline-flex items-center gap-2 text-[15px] font-medium tracking-tight text-white/80 hover:text-white active:text-white transition-all duration-200 ${
             menuExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100 delay-150'
           }`}
         >
-          拉煤车主 Tool
+          <svg
+            width="20"
+            height="20"
+            viewBox="64 64 384 384"
+            aria-hidden="true"
+            className="block shrink-0 opacity-90 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-200"
+          >
+            <defs>
+              <linearGradient id="topnavPileDiv" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#161617" stopOpacity="0" />
+                <stop offset="16%" stopColor="#161617" stopOpacity="0.12" />
+                <stop offset="84%" stopColor="#161617" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="#161617" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <rect x="76" y="100" width="218" height="312" rx="50" fill="#FFFFFF" />
+            <path
+              d="M 196 130 L 154 183 H 184 L 174 226 L 216 173 H 186 Z"
+              fill="#428675"
+              stroke="#428675"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <rect x="100" y="248" width="170" height="4" rx="2" fill="url(#topnavPileDiv)" />
+            <rect x="122.5" y="276" width="27" height="96" rx="13.5" fill="#428675" />
+            <rect x="171.5" y="276" width="27" height="96" rx="13.5" fill="#007AFF" />
+            <rect x="220.5" y="276" width="27" height="96" rx="13.5" fill="#AB372F" />
+            <path
+              d="M 286 290 H 303 A 37 37 0 0 1 340 327 V 342 A 35 35 0 0 0 410 342 V 206"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="24"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M 392 160 H 428 A 10 10 0 0 1 438 170 V 186 A 28 28 0 0 1 382 186 V 170 A 10 10 0 0 1 392 160 Z"
+              fill="#FFFFFF"
+            />
+            <line
+              x1="397"
+              y1="128"
+              x2="397"
+              y2="164"
+              stroke="#FFFFFF"
+              strokeWidth="12"
+              strokeLinecap="round"
+            />
+            <line
+              x1="423"
+              y1="128"
+              x2="423"
+              y2="164"
+              stroke="#FFFFFF"
+              strokeWidth="12"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span>拉煤车主 Tool</span>
         </button>
 
         <div className="flex items-center gap-1 lg:gap-2">
