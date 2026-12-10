@@ -46,7 +46,7 @@ class DatabaseManager {
    * 幂等在线表结构与覆盖索引迁移（保留全部线上已有用户数据）
    */
   private async runOnlineMigrations(pool: Pool): Promise<void> {
-    // 1. users.default_page 与 users.default_sort
+    // 1. users.default_page、users.default_sort 与 users.default_campus
     if (!(await this.hasColumn(pool, 'users', 'default_page'))) {
       await pool.query(
         "ALTER TABLE users ADD COLUMN default_page ENUM('home', 'map') NOT NULL DEFAULT 'home' AFTER status"
@@ -56,6 +56,11 @@ class DatabaseManager {
       await pool.query(
         "ALTER TABLE users ADD COLUMN default_sort ENUM('distance', 'alphabetical', 'frequency') NOT NULL DEFAULT 'distance' AFTER default_page"
       );
+    }
+    if (!(await this.hasColumn(pool, 'users', 'default_campus'))) {
+      await pool.query(
+        "ALTER TABLE users ADD COLUMN default_campus ENUM('distance', 'nh', 'wc') NOT NULL DEFAULT 'distance' AFTER default_sort"
+       );
     }
 
     // 2. charging_piles.group_key 与组团复合索引

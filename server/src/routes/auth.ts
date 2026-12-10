@@ -136,6 +136,7 @@ authRouter.post('/auth/register', authAttemptLimiter, async (req: Request, res: 
       user,
       defaultPage: profile.defaultPage,
       defaultSort: profile.defaultSort,
+      defaultCampus: profile.defaultCampus,
       pinnedSuids: [],
       searchHistory: { nh: [], wc: [] },
       frequencyScores: {},
@@ -218,6 +219,7 @@ authRouter.post('/auth/reset-password', authAttemptLimiter, async (req: Request,
       user,
       defaultPage: profile.defaultPage,
       defaultSort: profile.defaultSort,
+      defaultCampus: profile.defaultCampus,
       ...state,
     });
   } catch (err) {
@@ -261,6 +263,7 @@ authRouter.post('/auth/login', authAttemptLimiter, async (req: Request, res: Res
       user,
       defaultPage: userRecord.defaultPage,
       defaultSort: userRecord.defaultSort,
+      defaultCampus: userRecord.defaultCampus,
       ...state,
     });
   } catch (err) {
@@ -277,6 +280,7 @@ authRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res: R
       user: { id: profile.id, email: profile.email },
       defaultPage: profile.defaultPage,
       defaultSort: profile.defaultSort,
+      defaultCampus: profile.defaultCampus,
       ...state,
     });
   } catch (err) {
@@ -443,6 +447,7 @@ authRouter.post(
       const body = (req.body || {}) as LocalActivitySyncInput & {
         defaultPage?: unknown;
         defaultSort?: unknown;
+        defaultCampus?: unknown;
       };
       const patchPage =
         body.defaultPage === 'home' || body.defaultPage === 'map'
@@ -454,16 +459,25 @@ authRouter.post(
         body.defaultSort === 'frequency'
           ? body.defaultSort
           : undefined;
+      const patchCampus =
+        body.defaultCampus === 'distance' ||
+        body.defaultCampus === 'nh' ||
+        body.defaultCampus === 'wc'
+          ? body.defaultCampus
+          : undefined;
 
       let effectiveDefaultPage = req.authUser!.defaultPage;
       let effectiveDefaultSort = req.authUser!.defaultSort;
-      if (patchPage !== undefined || patchSort !== undefined) {
+      let effectiveDefaultCampus = req.authUser!.defaultCampus;
+      if (patchPage !== undefined || patchSort !== undefined || patchCampus !== undefined) {
         const updatedPrefs = await authRepository.updateUserPreferences(req.authUser!.id, {
           defaultPage: patchPage,
           defaultSort: patchSort,
+          defaultCampus: patchCampus,
         });
         effectiveDefaultPage = updatedPrefs.defaultPage;
         effectiveDefaultSort = updatedPrefs.defaultSort;
+        effectiveDefaultCampus = updatedPrefs.defaultCampus;
       }
 
       const merged = await userActivityRepository.syncLocalActivityToCloud(
@@ -474,6 +488,7 @@ authRouter.post(
         userId: req.authUser!.id,
         defaultPage: effectiveDefaultPage,
         defaultSort: effectiveDefaultSort,
+        defaultCampus: effectiveDefaultCampus,
         mergedPins: merged.pinnedSuids.length,
         mergedFreqPiles: Object.keys(merged.frequencyScores).length,
       });
@@ -481,6 +496,7 @@ authRouter.post(
         ...merged,
         defaultPage: effectiveDefaultPage,
         defaultSort: effectiveDefaultSort,
+        defaultCampus: effectiveDefaultCampus,
       });
     } catch (err) {
       handleRouteError(res, err, '同步本地使用数据至云端失败');
@@ -546,11 +562,16 @@ authRouter.patch(
   requireAuth,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const body = (req.body || {}) as { defaultPage?: unknown; defaultSort?: unknown };
+      const body = (req.body || {}) as {
+        defaultPage?: unknown;
+        defaultSort?: unknown;
+        defaultCampus?: unknown;
+      };
       const hasPage = body.defaultPage !== undefined;
       const hasSort = body.defaultSort !== undefined;
+      const hasCampus = body.defaultCampus !== undefined;
 
-      if (!hasPage && !hasSort) {
+      if (!hasPage && !hasSort && !hasCampus) {
         res.status(400).json({ error: '未提供有效的个人偏好项' });
         return;
       }
@@ -567,11 +588,23 @@ authRouter.patch(
         res.status(400).json({ error: '无效的默认排序选项' });
         return;
       }
+      if (
+        hasCampus &&
+        body.defaultCampus !== 'distance' &&
+        body.defaultCampus !== 'nh' &&
+        body.defaultCampus !== 'wc'
+      ) {
+        res.status(400).json({ error: '无效的默认校区选项' });
+        return;
+      }
 
       const prefs = await authRepository.updateUserPreferences(req.authUser!.id, {
         defaultPage: hasPage ? (body.defaultPage as 'home' | 'map') : undefined,
         defaultSort: hasSort
           ? (body.defaultSort as 'distance' | 'alphabetical' | 'frequency')
+          : undefined,
+        defaultCampus: hasCampus
+          ? (body.defaultCampus as 'distance' | 'nh' | 'wc')
           : undefined,
       });
       res.json({ ok: true, ...prefs });

@@ -8,6 +8,8 @@ export type StartPageMode = 'home' | 'map';
 
 export type SortMode = 'distance' | 'alphabetical' | 'frequency';
 
+export type DefaultCampusMode = 'distance' | 'nh' | 'wc';
+
 export type UsageActionType =
   | 'launch_miniprogram'
   | 'expand'
@@ -82,6 +84,7 @@ export interface AuthSessionResponse {
   user: AuthUser;
   defaultPage?: StartPageMode;
   defaultSort?: SortMode;
+  defaultCampus?: DefaultCampusMode;
   pinnedSuids: string[];
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;

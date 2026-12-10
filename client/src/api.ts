@@ -3,6 +3,7 @@ import {
   AuthUser,
   CampusCode,
   CampusSearchHistory,
+  DefaultCampusMode,
   PileCatalogBrief,
   PileLiveStatus,
   PilesListResponse,
@@ -429,6 +430,7 @@ export async function fetchCurrentSession(token: string): Promise<{
   user: AuthUser;
   defaultPage?: StartPageMode;
   defaultSort?: SortMode;
+  defaultCampus?: DefaultCampusMode;
   pinnedSuids: string[];
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;
@@ -543,6 +545,7 @@ export async function syncLocalActivityToCloudApi(
   frequencyScores: Record<string, number>;
   defaultPage: StartPageMode;
   defaultSort: SortMode;
+  defaultCampus: DefaultCampusMode;
 }> {
   const res = await apiFetch('/api/user/sync-local', {
     method: 'POST',
@@ -602,8 +605,13 @@ export async function updateUserPreferencesApi(
   patch: {
     defaultPage?: StartPageMode;
     defaultSort?: SortMode;
+    defaultCampus?: DefaultCampusMode;
   }
-): Promise<{ defaultPage: StartPageMode; defaultSort: SortMode }> {
+): Promise<{
+  defaultPage: StartPageMode;
+  defaultSort: SortMode;
+  defaultCampus: DefaultCampusMode;
+}> {
   const res = await apiFetch('/api/user/preferences', {
     method: 'PATCH',
     headers: {
@@ -615,12 +623,17 @@ export async function updateUserPreferencesApi(
   const data = await parseJsonOrThrow<{
     defaultPage?: StartPageMode;
     defaultSort?: SortMode;
+    defaultCampus?: DefaultCampusMode;
   }>(res, '保存偏好设置失败');
   return {
     defaultPage: data.defaultPage === 'map' ? 'map' : 'home',
     defaultSort:
       data.defaultSort === 'alphabetical' || data.defaultSort === 'frequency'
         ? data.defaultSort
+        : 'distance',
+    defaultCampus:
+      data.defaultCampus === 'nh' || data.defaultCampus === 'wc'
+        ? data.defaultCampus
         : 'distance',
   };
 }

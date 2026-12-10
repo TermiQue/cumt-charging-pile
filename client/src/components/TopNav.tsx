@@ -13,6 +13,7 @@ import {
   AuthUser,
   CampusCode,
   CampusSearchHistory,
+  DefaultCampusMode,
   PinnedPileSummary,
   SortMode,
   StartPageMode,
@@ -26,6 +27,7 @@ interface TopNavProps {
   currentUser: AuthUser | null;
   defaultStartPage: StartPageMode;
   defaultSortMode: SortMode;
+  defaultCampusMode: DefaultCampusMode;
   pinnedPiles: PinnedPileSummary[];
   campusPinnedCounts: Record<CampusCode, number>;
   campusPinnedRanks: Map<string, number>;
@@ -39,6 +41,7 @@ interface TopNavProps {
   onLogout: () => void;
   onChangeDefaultStartPage: (mode: StartPageMode) => void;
   onChangeDefaultSortMode: (mode: SortMode) => void;
+  onChangeDefaultCampusMode: (mode: DefaultCampusMode) => void;
   onUnpinPile: (suid: string) => void;
   onMovePinnedPile: (suid: string, direction: 'up' | 'down') => void;
   onSelectHistoryKeyword: (campus: CampusCode, keyword: string) => void;
@@ -54,6 +57,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   currentUser,
   defaultStartPage,
   defaultSortMode,
+  defaultCampusMode,
   pinnedPiles,
   campusPinnedCounts,
   campusPinnedRanks,
@@ -67,6 +71,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onLogout,
   onChangeDefaultStartPage,
   onChangeDefaultSortMode,
+  onChangeDefaultCampusMode,
   onUnpinPile,
   onMovePinnedPile,
   onSelectHistoryKeyword,
@@ -106,6 +111,12 @@ export const TopNav: React.FC<TopNavProps> = ({
   });
   const sortSliderTrackRef = useRef<HTMLDivElement | null>(null);
   const sortSliderDragRef = useRef<{ active: boolean; pointerId: number; dragged: boolean }>({
+    active: false,
+    pointerId: -1,
+    dragged: false,
+  });
+  const campusSliderTrackRef = useRef<HTMLDivElement | null>(null);
+  const campusSliderDragRef = useRef<{ active: boolean; pointerId: number; dragged: boolean }>({
     active: false,
     pointerId: -1,
     dragged: false,
@@ -489,6 +500,57 @@ export const TopNav: React.FC<TopNavProps> = ({
     sortSliderDragRef.current = { active: false, pointerId: -1, dragged: false };
   };
 
+  const updateCampusModeByClientX = (clientX: number) => {
+    const track = campusSliderTrackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = (clientX - rect.left) / rect.width;
+    const nextCampus: DefaultCampusMode =
+      ratio < 1 / 3 ? 'distance' : ratio < 2 / 3 ? 'nh' : 'wc';
+    if (nextCampus !== defaultCampusMode) {
+      onChangeDefaultCampusMode(nextCampus);
+    }
+  };
+
+  const handleCampusSliderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    campusSliderDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      dragged: false,
+    };
+  };
+
+  const handleCampusSliderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = campusSliderDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    st.dragged = true;
+    try {
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    updateCampusModeByClientX(e.clientX);
+  };
+
+  const finishCampusSliderPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = campusSliderDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    if (st.dragged) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    campusSliderDragRef.current = { active: false, pointerId: -1, dragged: false };
+  };
+
   const hasAnySearchHistory = searchHistory.nh.length > 0 || searchHistory.wc.length > 0;
   const showMenuHistoryBlock = hasAnySearchHistory || clearedFlash;
   const showListModeSwitch =
@@ -700,6 +762,74 @@ export const TopNav: React.FC<TopNavProps> = ({
             }`}
           >
             频率
+          </button>
+        </div>
+      </div>
+
+      {/* 个性属性选择 3：校区默认为距离 / 南湖 / 文昌（采用三态滑块选择器） */}
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 pt-3 pb-3">
+        <span className="text-[13px] text-white/85">校区默认</span>
+        <div
+          ref={campusSliderTrackRef}
+          role="radiogroup"
+          aria-label="校区默认为距离、南湖或文昌"
+          onPointerDown={handleCampusSliderPointerDown}
+          onPointerMove={handleCampusSliderPointerMove}
+          onPointerUp={finishCampusSliderPointer}
+          onPointerCancel={finishCampusSliderPointer}
+          style={{ touchAction: 'none' }}
+          className="relative inline-grid grid-cols-3 p-0.5 rounded-lg bg-white/[0.08] border border-white/15 w-[176px] h-8 select-none cursor-pointer"
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              transform:
+                defaultCampusMode === 'nh'
+                  ? 'translateX(100%)'
+                  : defaultCampusMode === 'wc'
+                  ? 'translateX(200%)'
+                  : 'translateX(0%)',
+            }}
+            className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-[6px] bg-[#428675] shadow-sm transition-transform duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] pointer-events-none"
+          />
+          <button
+            type="button"
+            role="radio"
+            aria-checked={defaultCampusMode === 'distance'}
+            onClick={() => onChangeDefaultCampusMode('distance')}
+            className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+              defaultCampusMode === 'distance'
+                ? 'text-white'
+                : 'text-white/55 hover:text-white/85'
+            }`}
+          >
+            距离
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={defaultCampusMode === 'nh'}
+            onClick={() => onChangeDefaultCampusMode('nh')}
+            className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+              defaultCampusMode === 'nh'
+                ? 'text-white'
+                : 'text-white/55 hover:text-white/85'
+            }`}
+          >
+            南湖
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={defaultCampusMode === 'wc'}
+            onClick={() => onChangeDefaultCampusMode('wc')}
+            className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+              defaultCampusMode === 'wc'
+                ? 'text-white'
+                : 'text-white/55 hover:text-white/85'
+            }`}
+          >
+            文昌
           </button>
         </div>
       </div>

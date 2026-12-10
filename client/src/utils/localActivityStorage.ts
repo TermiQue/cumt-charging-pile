@@ -1,6 +1,7 @@
 import {
   CampusCode,
   CampusSearchHistory,
+  DefaultCampusMode,
   SortMode,
   StartPageMode,
   UsageActionType,
@@ -15,6 +16,7 @@ const GUEST_FREQ_STORAGE_KEY = 'lameichezhu_guest_freq_v1';
 const GUEST_HISTORY_STORAGE_KEY = 'lameichezhu_guest_history_v1';
 const GUEST_DEFAULT_PAGE_STORAGE_KEY = 'lameichezhu_guest_default_page_v1';
 const GUEST_DEFAULT_SORT_STORAGE_KEY = 'lameichezhu_guest_default_sort_v1';
+const GUEST_DEFAULT_CAMPUS_STORAGE_KEY = 'lameichezhu_guest_default_campus_v1';
 
 const CLOUD_SNAPSHOT_CACHE_KEY = 'lameichezhu_cloud_snapshot_v1';
 const MAX_HISTORY_PER_CAMPUS = 5;
@@ -46,6 +48,7 @@ export interface LocalActivitySyncPayload {
   searchHistory: CampusSearchHistory;
   defaultPage?: StartPageMode;
   defaultSort?: SortMode;
+  defaultCampus?: DefaultCampusMode;
 }
 
 export interface CachedCloudSnapshot {
@@ -54,6 +57,7 @@ export interface CachedCloudSnapshot {
   searchHistory: CampusSearchHistory;
   defaultPage: StartPageMode;
   defaultSort: SortMode;
+  defaultCampus: DefaultCampusMode;
 }
 
 function isPlausibleSuid(val: unknown): val is string {
@@ -298,6 +302,59 @@ export function getInitialSortPreference(): SortMode {
   }
 }
 
+/**
+ * 读取未登录用户显式设置过的默认校区（未设置过返回 null，以便登录已有账号时不误覆盖其云端校区偏好）
+ */
+export function getGuestExplicitDefaultCampus(): DefaultCampusMode | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(GUEST_DEFAULT_CAMPUS_STORAGE_KEY);
+    if (raw === 'distance' || raw === 'nh' || raw === 'wc') {
+      return raw;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveGuestExplicitDefaultCampus(campusPref: DefaultCampusMode | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (campusPref === 'distance' || campusPref === 'nh' || campusPref === 'wc') {
+      window.localStorage.setItem(GUEST_DEFAULT_CAMPUS_STORAGE_KEY, campusPref);
+    } else {
+      window.localStorage.removeItem(GUEST_DEFAULT_CAMPUS_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 首屏同步读取当前生效的默认校区偏好（已登录读云端镜像，未登录读本地访客设置，系统默认按距离自动识别）
+ */
+export function getInitialCampusPreference(): DefaultCampusMode {
+  if (typeof window === 'undefined') return 'distance';
+  try {
+    const token = window.localStorage.getItem(AUTH_TOKEN_KEY);
+    if (token) {
+      const snap = getCachedCloudSnapshot();
+      if (
+        snap?.defaultCampus === 'distance' ||
+        snap?.defaultCampus === 'nh' ||
+        snap?.defaultCampus === 'wc'
+      ) {
+        return snap.defaultCampus;
+      }
+      return 'distance';
+    }
+    return getGuestExplicitDefaultCampus() ?? 'distance';
+  } catch {
+    return 'distance';
+  }
+}
+
 export function getGuestRawFreqMap(): Record<string, LocalFreqRecord> {
   if (typeof window === 'undefined') return {};
   try {
@@ -411,6 +468,7 @@ export function extractPendingGuestSyncPayload(): LocalActivitySyncPayload | nul
   const searchHistory = getGuestSearchHistory();
   const explicitDefaultPage = getGuestExplicitDefaultPage();
   const explicitDefaultSort = getGuestExplicitDefaultSort();
+  const explicitDefaultCampus = getGuestExplicitDefaultCampus();
   const nowMs = Date.now();
 
   const frequencyItems: LocalActivitySyncPayload['frequencyItems'] = [];
@@ -432,7 +490,8 @@ export function extractPendingGuestSyncPayload(): LocalActivitySyncPayload | nul
     frequencyItems.length === 0 &&
     !hasHistory &&
     explicitDefaultPage === null &&
-    explicitDefaultSort === null
+    explicitDefaultSort === null &&
+    explicitDefaultCampus === null
   ) {
     return null;
   }
@@ -443,6 +502,7 @@ export function extractPendingGuestSyncPayload(): LocalActivitySyncPayload | nul
     searchHistory,
     ...(explicitDefaultPage ? { defaultPage: explicitDefaultPage } : {}),
     ...(explicitDefaultSort ? { defaultSort: explicitDefaultSort } : {}),
+    ...(explicitDefaultCampus ? { defaultCampus: explicitDefaultCampus } : {}),
   };
 }
 
@@ -457,6 +517,7 @@ export function clearSyncedGuestActivity(): void {
     window.localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
     window.localStorage.removeItem(GUEST_DEFAULT_PAGE_STORAGE_KEY);
     window.localStorage.removeItem(GUEST_DEFAULT_SORT_STORAGE_KEY);
+    window.localStorage.removeItem(GUEST_DEFAULT_CAMPUS_STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -489,12 +550,17 @@ export function getCachedCloudSnapshot(): CachedCloudSnapshot | null {
       parsed.defaultSort === 'alphabetical' || parsed.defaultSort === 'frequency'
         ? parsed.defaultSort
         : 'distance';
+    const defaultCampus: DefaultCampusMode =
+      parsed.defaultCampus === 'nh' || parsed.defaultCampus === 'wc'
+        ? parsed.defaultCampus
+        : 'distance';
     return {
       pinnedSuids,
       frequencyScores,
       searchHistory,
       defaultPage,
       defaultSort,
+      defaultCampus,
     };
   } catch {
     return null;
@@ -523,6 +589,7 @@ export function mergeLocalAndCloudOptimistic(
   cloudHistory: CampusSearchHistory | undefined,
   cloudDefaultPage: StartPageMode,
   cloudDefaultSort: SortMode,
+  cloudDefaultCampus: DefaultCampusMode,
   pending: LocalActivitySyncPayload | null
 ): CachedCloudSnapshot {
   const safeCloudHistory = sanitizeHistoryObject(cloudHistory);
@@ -533,6 +600,7 @@ export function mergeLocalAndCloudOptimistic(
       searchHistory: safeCloudHistory,
       defaultPage: cloudDefaultPage,
       defaultSort: cloudDefaultSort,
+      defaultCampus: cloudDefaultCampus,
     };
   }
 
@@ -571,5 +639,6 @@ export function mergeLocalAndCloudOptimistic(
     },
     defaultPage: pending.defaultPage ?? cloudDefaultPage,
     defaultSort: pending.defaultSort ?? cloudDefaultSort,
+    defaultCampus: pending.defaultCampus ?? cloudDefaultCampus,
   };
 }

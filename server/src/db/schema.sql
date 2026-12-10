@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS users (
   status TINYINT(1) NOT NULL DEFAULT 1,
   default_page ENUM('home', 'map') NOT NULL DEFAULT 'home',
   default_sort ENUM('distance', 'alphabetical', 'frequency') NOT NULL DEFAULT 'distance',
+  default_campus ENUM('distance', 'nh', 'wc') NOT NULL DEFAULT 'distance',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),

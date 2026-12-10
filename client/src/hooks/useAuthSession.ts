@@ -23,6 +23,7 @@ import {
   AuthUser,
   CampusCode,
   CampusSearchHistory,
+  DefaultCampusMode,
   PileCatalogBrief,
   PinnedPileSummary,
   SortMode,
@@ -35,16 +36,19 @@ import {
   extractPendingGuestSyncPayload,
   getCachedCloudSnapshot,
   getGuestEffectiveFreqScores,
+  getGuestExplicitDefaultCampus,
   getGuestExplicitDefaultPage,
   getGuestExplicitDefaultSort,
   getGuestPinnedSuids,
   getGuestSearchHistory,
+  getInitialCampusPreference,
   getInitialSortPreference,
   getInitialStartPage,
   mergeLocalAndCloudOptimistic,
   moveGuestPinnedPile,
   recordGuestPileUsage,
   saveCachedCloudSnapshot,
+  saveGuestExplicitDefaultCampus,
   saveGuestExplicitDefaultPage,
   saveGuestExplicitDefaultSort,
   saveGuestSearchHistory,
@@ -60,6 +64,7 @@ interface UseAuthSessionOptions {
   menuExpanded: boolean;
   onSyncInitialPage: (prefPage: StartPageMode) => void;
   onSyncPreferredSort: (prefSort: SortMode, fromMenuToggle?: boolean) => void;
+  onSyncPreferredCampus: (prefCampus: DefaultCampusMode, fromMenuToggle?: boolean) => void;
   onScheduleLazyFlush: () => void;
   onOpenAuthMenu: () => void;
   onNotice: (msg: string) => void;
@@ -73,6 +78,7 @@ export function useAuthSession({
   menuExpanded,
   onSyncInitialPage,
   onSyncPreferredSort,
+  onSyncPreferredCampus,
   onScheduleLazyFlush,
   onOpenAuthMenu,
   onNotice,
@@ -86,6 +92,9 @@ export function useAuthSession({
   );
   const [defaultSortMode, setDefaultSortMode] = useState<SortMode>(() =>
     getInitialSortPreference()
+  );
+  const [defaultCampusMode, setDefaultCampusMode] = useState<DefaultCampusMode>(() =>
+    getInitialCampusPreference()
   );
 
   // 首帧同步初始化：已持 Token 时读取云端快启镜像，未登录时直接读取浏览器本地持久化（置顶、频率、搜索历史、默认入口）
@@ -144,6 +153,9 @@ export function useAuthSession({
   const defaultSortModeRef = useRef<SortMode>(defaultSortMode);
   defaultSortModeRef.current = defaultSortMode;
 
+  const defaultCampusModeRef = useRef<DefaultCampusMode>(defaultCampusMode);
+  defaultCampusModeRef.current = defaultCampusMode;
+
   const catalogMapRef = useRef<Map<string, PileCatalogBrief>>(catalogMap);
   catalogMapRef.current = catalogMap;
 
@@ -162,6 +174,7 @@ export function useAuthSession({
       searchHistory: CampusSearchHistory;
       defaultPage: StartPageMode;
       defaultSort: SortMode;
+      defaultCampus: DefaultCampusMode;
     }>) => {
       saveCachedCloudSnapshot({
         pinnedSuids: patch.pinnedSuids ?? pinnedSuidsRef.current,
@@ -169,6 +182,7 @@ export function useAuthSession({
         searchHistory: patch.searchHistory ?? searchHistoryRef.current,
         defaultPage: patch.defaultPage ?? defaultStartPageRef.current,
         defaultSort: patch.defaultSort ?? defaultSortModeRef.current,
+        defaultCampus: patch.defaultCampus ?? defaultCampusModeRef.current,
       });
     },
     []
@@ -222,6 +236,10 @@ export function useAuthSession({
           res.defaultSort === 'alphabetical' || res.defaultSort === 'frequency'
             ? res.defaultSort
             : 'distance';
+        const cloudPrefCampus: DefaultCampusMode =
+          res.defaultCampus === 'nh' || res.defaultCampus === 'wc'
+            ? res.defaultCampus
+            : 'distance';
         setAuthToken(token);
         setCurrentUser(res.user);
 
@@ -236,16 +254,22 @@ export function useAuthSession({
               synced.defaultSort === 'alphabetical' || synced.defaultSort === 'frequency'
                 ? synced.defaultSort
                 : 'distance';
+            const syncedCampus: DefaultCampusMode =
+              synced.defaultCampus === 'nh' || synced.defaultCampus === 'wc'
+                ? synced.defaultCampus
+                : 'distance';
             const syncedScores = synced.frequencyScores || {};
 
             defaultStartPageRef.current = syncedPage;
             defaultSortModeRef.current = syncedSort;
+            defaultCampusModeRef.current = syncedCampus;
             pinnedSuidsRef.current = synced.pinnedSuids;
             frequencyScoresRef.current = syncedScores;
             searchHistoryRef.current = synced.searchHistory;
 
             setDefaultStartPage(syncedPage);
             setDefaultSortMode(syncedSort);
+            setDefaultCampusMode(syncedCampus);
             setStoredDefaultStartPage(syncedPage);
             setPinnedSuids(synced.pinnedSuids);
             setSortPinnedSuids(synced.pinnedSuids);
@@ -254,12 +278,14 @@ export function useAuthSession({
             setSearchHistory(synced.searchHistory);
             onSyncInitialPage(syncedPage);
             onSyncPreferredSort(syncedSort, false);
+            onSyncPreferredCampus(syncedCampus, false);
             saveCachedCloudSnapshot({
               pinnedSuids: synced.pinnedSuids,
               frequencyScores: syncedScores,
               searchHistory: synced.searchHistory,
               defaultPage: syncedPage,
               defaultSort: syncedSort,
+              defaultCampus: syncedCampus,
             });
             onScheduleLazyFlush();
             return;
@@ -274,17 +300,20 @@ export function useAuthSession({
           res.searchHistory,
           cloudPrefPage,
           cloudPrefSort,
+          cloudPrefCampus,
           pendingGuest
         );
         clearLegacyLocalSearchHistory();
         defaultStartPageRef.current = opt.defaultPage;
         defaultSortModeRef.current = opt.defaultSort;
+        defaultCampusModeRef.current = opt.defaultCampus;
         pinnedSuidsRef.current = opt.pinnedSuids;
         frequencyScoresRef.current = opt.frequencyScores;
         searchHistoryRef.current = opt.searchHistory;
 
         setDefaultStartPage(opt.defaultPage);
         setDefaultSortMode(opt.defaultSort);
+        setDefaultCampusMode(opt.defaultCampus);
         setStoredDefaultStartPage(opt.defaultPage);
         setPinnedSuids(opt.pinnedSuids);
         setSortPinnedSuids(opt.pinnedSuids);
@@ -293,6 +322,7 @@ export function useAuthSession({
         setSearchHistory(opt.searchHistory);
         onSyncInitialPage(opt.defaultPage);
         onSyncPreferredSort(opt.defaultSort, false);
+        onSyncPreferredCampus(opt.defaultCampus, false);
         saveCachedCloudSnapshot(opt);
         onScheduleLazyFlush();
       })
@@ -307,26 +337,30 @@ export function useAuthSession({
 
         const guestPage = getGuestExplicitDefaultPage() ?? 'home';
         const guestSort = getGuestExplicitDefaultSort() ?? 'distance';
+        const guestCampus = getGuestExplicitDefaultCampus() ?? 'distance';
         const guestPins = getGuestPinnedSuids();
         const guestFreq = getGuestEffectiveFreqScores();
         const guestHistory = getGuestSearchHistory();
 
         defaultStartPageRef.current = guestPage;
         defaultSortModeRef.current = guestSort;
+        defaultCampusModeRef.current = guestCampus;
         pinnedSuidsRef.current = guestPins;
         frequencyScoresRef.current = guestFreq;
         searchHistoryRef.current = guestHistory;
 
         setDefaultStartPage(guestPage);
         setDefaultSortMode(guestSort);
+        setDefaultCampusMode(guestCampus);
         setPinnedSuids(guestPins);
         setSortPinnedSuids(guestPins);
         setFrequencyScores(guestFreq);
         setFreqSortSnapshot(guestFreq);
         setSearchHistory(guestHistory);
         onSyncPreferredSort(guestSort, false);
+        onSyncPreferredCampus(guestCampus, false);
       });
-  }, [onScheduleLazyFlush, onSyncInitialPage, onSyncPreferredSort]);
+  }, [onScheduleLazyFlush, onSyncInitialPage, onSyncPreferredSort, onSyncPreferredCampus]);
 
   // 登录 / 注册 / 重置密码成功：立即将未登录期间本地置顶、衰减频率分、搜索历史与默认偏好平滑合并上云并清空访客暂存
   const handleAuthSuccess = useCallback(
@@ -336,6 +370,10 @@ export function useAuthSession({
         session.defaultSort === 'alphabetical' || session.defaultSort === 'frequency'
           ? session.defaultSort
           : 'distance';
+      const cloudPrefCampus: DefaultCampusMode =
+        session.defaultCampus === 'nh' || session.defaultCampus === 'wc'
+          ? session.defaultCampus
+          : 'distance';
       const pendingGuest = extractPendingGuestSyncPayload();
 
       const optimistic = mergeLocalAndCloudOptimistic(
@@ -344,11 +382,13 @@ export function useAuthSession({
         session.searchHistory,
         cloudPrefPage,
         cloudPrefSort,
+        cloudPrefCampus,
         pendingGuest
       );
 
       defaultStartPageRef.current = optimistic.defaultPage;
       defaultSortModeRef.current = optimistic.defaultSort;
+      defaultCampusModeRef.current = optimistic.defaultCampus;
       pinnedSuidsRef.current = optimistic.pinnedSuids;
       frequencyScoresRef.current = optimistic.frequencyScores;
       searchHistoryRef.current = optimistic.searchHistory;
@@ -360,6 +400,7 @@ export function useAuthSession({
       setCurrentUser(session.user);
       setDefaultStartPage(optimistic.defaultPage);
       setDefaultSortMode(optimistic.defaultSort);
+      setDefaultCampusMode(optimistic.defaultCampus);
 
       setPinnedSuids(optimistic.pinnedSuids);
       setSortPinnedSuids(optimistic.pinnedSuids);
@@ -368,6 +409,7 @@ export function useAuthSession({
       setSearchHistory(optimistic.searchHistory);
       onSyncInitialPage(optimistic.defaultPage);
       onSyncPreferredSort(optimistic.defaultSort, false);
+      onSyncPreferredCampus(optimistic.defaultCampus, false);
       saveCachedCloudSnapshot(optimistic);
       onScheduleLazyFlush();
 
@@ -380,16 +422,22 @@ export function useAuthSession({
               synced.defaultSort === 'alphabetical' || synced.defaultSort === 'frequency'
                 ? synced.defaultSort
                 : 'distance';
+            const syncedCampus: DefaultCampusMode =
+              synced.defaultCampus === 'nh' || synced.defaultCampus === 'wc'
+                ? synced.defaultCampus
+                : 'distance';
             const syncedScores = synced.frequencyScores || {};
 
             defaultStartPageRef.current = syncedPage;
             defaultSortModeRef.current = syncedSort;
+            defaultCampusModeRef.current = syncedCampus;
             pinnedSuidsRef.current = synced.pinnedSuids;
             frequencyScoresRef.current = syncedScores;
             searchHistoryRef.current = synced.searchHistory;
 
             setDefaultStartPage(syncedPage);
             setDefaultSortMode(syncedSort);
+            setDefaultCampusMode(syncedCampus);
             setStoredDefaultStartPage(syncedPage);
             setPinnedSuids(synced.pinnedSuids);
             setSortPinnedSuids(synced.pinnedSuids);
@@ -398,12 +446,14 @@ export function useAuthSession({
             setSearchHistory(synced.searchHistory);
             onSyncInitialPage(syncedPage);
             onSyncPreferredSort(syncedSort, false);
+            onSyncPreferredCampus(syncedCampus, false);
             saveCachedCloudSnapshot({
               pinnedSuids: synced.pinnedSuids,
               frequencyScores: syncedScores,
               searchHistory: synced.searchHistory,
               defaultPage: syncedPage,
               defaultSort: syncedSort,
+              defaultCampus: syncedCampus,
             });
             onScheduleLazyFlush();
           })
@@ -412,7 +462,7 @@ export function useAuthSession({
           });
       }
     },
-    [onScheduleLazyFlush, onSyncInitialPage, onSyncPreferredSort]
+    [onScheduleLazyFlush, onSyncInitialPage, onSyncPreferredSort, onSyncPreferredCampus]
   );
 
   // 退出登录：彻底剥离云端账号缓存，切换回干净的本地访客模式（避免账号数据残留或污染下一位登录账号）
@@ -426,18 +476,21 @@ export function useAuthSession({
 
     const guestPage = getGuestExplicitDefaultPage() ?? 'home';
     const guestSort = getGuestExplicitDefaultSort() ?? 'distance';
+    const guestCampus = getGuestExplicitDefaultCampus() ?? 'distance';
     const guestPins = getGuestPinnedSuids();
     const guestFreq = getGuestEffectiveFreqScores();
     const guestHistory = getGuestSearchHistory();
 
     defaultStartPageRef.current = guestPage;
     defaultSortModeRef.current = guestSort;
+    defaultCampusModeRef.current = guestCampus;
     pinnedSuidsRef.current = guestPins;
     frequencyScoresRef.current = guestFreq;
     searchHistoryRef.current = guestHistory;
 
     setDefaultStartPage(guestPage);
     setDefaultSortMode(guestSort);
+    setDefaultCampusMode(guestCampus);
     setSearchHistory(guestHistory);
     setPinnedSuids(guestPins);
     setSortPinnedSuids(guestPins);
@@ -445,10 +498,11 @@ export function useAuthSession({
     setFreqSortSnapshot(guestFreq);
 
     onSyncPreferredSort(guestSort, false);
+    onSyncPreferredCampus(guestCampus, false);
     if (Object.keys(guestFreq).length === 0) {
       onFallbackSortFromFrequency();
     }
-  }, [onFallbackSortFromFrequency, onSyncPreferredSort]);
+  }, [onFallbackSortFromFrequency, onSyncPreferredSort, onSyncPreferredCampus]);
 
   const handleChangeDefaultStartPage = useCallback(
     (nextMode: StartPageMode) => {
@@ -496,6 +550,29 @@ export function useAuthSession({
       saveGuestExplicitDefaultSort(nextSort);
     },
     [authToken, currentUser, persistCloudMirror, onSyncPreferredSort]
+  );
+
+  const handleChangeDefaultCampusMode = useCallback(
+    (nextCampus: DefaultCampusMode) => {
+      setDefaultCampusMode(nextCampus);
+      defaultCampusModeRef.current = nextCampus;
+      onSyncPreferredCampus(nextCampus, true);
+
+      if (authToken && currentUser) {
+        persistCloudMirror({ defaultCampus: nextCampus });
+        void updateUserPreferencesApi(authToken, { defaultCampus: nextCampus })
+          .then((saved) => {
+            setDefaultCampusMode(saved.defaultCampus);
+            defaultCampusModeRef.current = saved.defaultCampus;
+            persistCloudMirror({ defaultCampus: saved.defaultCampus });
+          })
+          .catch(() => {});
+        return;
+      }
+
+      saveGuestExplicitDefaultCampus(nextCampus);
+    },
+    [authToken, currentUser, persistCloudMirror, onSyncPreferredCampus]
   );
 
   const trackUsage = useCallback(
@@ -823,6 +900,7 @@ export function useAuthSession({
     currentUser,
     defaultStartPage,
     defaultSortMode,
+    defaultCampusMode,
     pinnedSuids,
     sortPinnedSuids,
     pinnedSet,
@@ -840,6 +918,7 @@ export function useAuthSession({
     handleLogout,
     handleChangeDefaultStartPage,
     handleChangeDefaultSortMode,
+    handleChangeDefaultCampusMode,
     trackUsage,
     handleInspectPort,
     handleTrackMapGroupVisit,

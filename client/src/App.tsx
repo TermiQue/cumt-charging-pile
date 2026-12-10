@@ -23,12 +23,16 @@ import { useIsDesktop } from './hooks/useMediaQuery';
 import {
   CampusCode,
   ChargingPileItem,
+  DefaultCampusMode,
   PileCatalogBrief,
   PileLiveStatus,
   SortMode,
   StartPageMode,
 } from './types';
-import { getInitialSortPreference } from './utils/localActivityStorage';
+import {
+  getInitialCampusPreference,
+  getInitialSortPreference,
+} from './utils/localActivityStorage';
 import { formatUpdateClock, solveSmoothBezier } from './utils/pileUtils';
 import {
   emitTelemetryBehavior,
@@ -84,7 +88,9 @@ export const App: React.FC = () => {
   const [menuExpanded, setMenuExpanded] = useState(false);
   const [legendExpanded, setLegendExpanded] = useState(false);
 
-  const [campus, setCampus] = useState<CampusCode>('nh');
+  const [campus, setCampus] = useState<CampusCode>(() =>
+    getInitialCampusPreference() === 'wc' ? 'wc' : 'nh'
+  );
   const [sortBy, setSortBy] = useState<SortMode>(() =>
     getInitialSortPreference() === 'frequency' ? 'frequency' : 'alphabetical'
   );
@@ -107,11 +113,12 @@ export const App: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const coordsRef = useRef<UserCoordinates | null>(null);
-  const campusRef = useRef<CampusCode>('nh');
+  const campusRef = useRef<CampusCode>(getInitialCampusPreference() === 'wc' ? 'wc' : 'nh');
   const hasManualCampusChoiceRef = useRef(false);
   const hasManualNavChoiceRef = useRef(false);
   const manualSortChoiceRef = useRef<SortMode | null>(null);
   const preferredSortRef = useRef<SortMode>(getInitialSortPreference());
+  const preferredCampusRef = useRef<DefaultCampusMode>(getInitialCampusPreference());
   const sortNoticeTimerRef = useRef<number | null>(null);
   const searchCommitTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -312,6 +319,14 @@ export const App: React.FC = () => {
   }, []);
 
   const snapshotFrequencyOrderRef = useRef<() => void>(() => {});
+  const loadCampusFlowRef = useRef<
+    (opts: { targetCampus: CampusCode | 'auto'; acquireLocation: boolean }) => Promise<void>
+  >(async () => {});
+
+  const resolveAutoTargetCampus = useCallback((): CampusCode | 'auto' => {
+    const pref = preferredCampusRef.current;
+    return pref === 'nh' || pref === 'wc' ? pref : 'auto';
+  }, []);
 
   const handleSyncPreferredSort = useCallback(
     (prefSort: SortMode, fromMenuToggle = false) => {
@@ -335,6 +350,32 @@ export const App: React.FC = () => {
       scheduleLazyFlush();
     },
     [scheduleLazyFlush]
+  );
+
+  const handleSyncPreferredCampus = useCallback(
+    (prefCampus: DefaultCampusMode, fromMenuToggle = false) => {
+      preferredCampusRef.current = prefCampus;
+      if (fromMenuToggle) {
+        hasManualCampusChoiceRef.current = false;
+      }
+      if (!fromMenuToggle && hasManualCampusChoiceRef.current) {
+        return;
+      }
+
+      if (prefCampus === 'nh' || prefCampus === 'wc') {
+        if (campusRef.current !== prefCampus) {
+          campusRef.current = prefCampus;
+          setCampus(prefCampus);
+          setSearchQuery('');
+          setExpandedSuid(null);
+          setMapExpandedSuid(null);
+          void loadCampusFlowRef.current({ targetCampus: prefCampus, acquireLocation: false });
+        }
+      } else if (fromMenuToggle && coordsRef.current) {
+        void loadCampusFlowRef.current({ targetCampus: 'auto', acquireLocation: false });
+      }
+    },
+    []
   );
 
   const handleFallbackSortFromFrequency = useCallback(() => {
@@ -377,6 +418,7 @@ export const App: React.FC = () => {
     currentUser,
     defaultStartPage,
     defaultSortMode,
+    defaultCampusMode,
     sortPinnedSuids,
     pinnedSet,
     pinBusy,
@@ -393,6 +435,7 @@ export const App: React.FC = () => {
     handleLogout,
     handleChangeDefaultStartPage,
     handleChangeDefaultSortMode,
+    handleChangeDefaultCampusMode,
     trackUsage,
     handleInspectPort,
     handleTrackMapGroupVisit,
@@ -408,6 +451,7 @@ export const App: React.FC = () => {
     menuExpanded,
     onSyncInitialPage: handleSyncInitialPage,
     onSyncPreferredSort: handleSyncPreferredSort,
+    onSyncPreferredCampus: handleSyncPreferredCampus,
     onScheduleLazyFlush: scheduleLazyFlush,
     onOpenAuthMenu: openAuthMenu,
     onNotice: flashSortNotice,
@@ -474,8 +518,8 @@ export const App: React.FC = () => {
               setUserCoords(lateCoords);
               const desiredCampus: CampusCode | 'auto' = hasManualCampusChoiceRef.current
                 ? campusRef.current
-                : 'auto';
-                void fetchPileNodes(desiredCampus, lateCoords)
+                : resolveAutoTargetCampus();
+              void fetchPileNodes(desiredCampus, lateCoords)
                 .then((lateResp) => {
                   campusRef.current = lateResp.campus;
                   setCampus(lateResp.campus);
@@ -495,7 +539,9 @@ export const App: React.FC = () => {
           }
         }
 
-        const resp = await fetchPileNodes(opts.targetCampus, coords);
+        const resolvedTarget: CampusCode | 'auto' =
+          opts.targetCampus === 'auto' ? resolveAutoTargetCampus() : opts.targetCampus;
+        const resp = await fetchPileNodes(resolvedTarget, coords);
         campusRef.current = resp.campus;
         setCampus(resp.campus);
         setPiles(resp.piles);
@@ -518,8 +564,9 @@ export const App: React.FC = () => {
         setIsInitialLoading(false);
       }
     },
-    [scheduleLazyFlush, snapshotFrequencyOrder]
+    [scheduleLazyFlush, snapshotFrequencyOrder, resolveAutoTargetCampus]
   );
+  loadCampusFlowRef.current = loadCampusFlow;
 
   useEffect(() => {
     void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true });
@@ -1083,6 +1130,7 @@ export const App: React.FC = () => {
         currentUser={currentUser}
         defaultStartPage={defaultStartPage}
         defaultSortMode={defaultSortMode}
+        defaultCampusMode={defaultCampusMode}
         pinnedPiles={allPinnedSummaries}
         campusPinnedCounts={campusPinnedCounts}
         campusPinnedRanks={campusPinnedRanks}
@@ -1125,6 +1173,7 @@ export const App: React.FC = () => {
         onLogout={handleLogout}
         onChangeDefaultStartPage={handleChangeDefaultStartPage}
         onChangeDefaultSortMode={handleChangeDefaultSortMode}
+        onChangeDefaultCampusMode={handleChangeDefaultCampusMode}
         onUnpinPile={(suid) => void handlePinToggle(suid, true)}
         onMovePinnedPile={(suid, dir) => void handlePinMove(suid, dir)}
         onSelectHistoryKeyword={handleSelectHistoryFromMenu}
