@@ -131,7 +131,7 @@ interface CampusMapModeProps {
   onObserveChange: (suid: string, isNear: boolean, isStrictlyVisible: boolean) => void;
   onRequireAuthForPin: () => void;
   onPinToggle: (suid: string, currentlyPinned: boolean) => void;
-  onInspectPort: (suid: string) => void;
+  onInspectPort: (suid: string, portNumber?: number) => void;
   onTrackExpand: (suid: string) => void;
   onTrackGroupVisit: (groupKey: string, suids: string[]) => void;
   onActiveFocusChange: (focusSuids: string[], expandedSuid: string | null) => void;

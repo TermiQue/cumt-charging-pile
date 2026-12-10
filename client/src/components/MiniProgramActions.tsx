@@ -8,6 +8,7 @@ import {
   openWeChatNativeQrPreview,
   preloadPileQrImage,
 } from '../utils/miniProgramJump';
+import { notifyMiniProgramLaunch } from '../utils/telemetry';
 
 interface MiniProgramActionsProps {
   pile: Pick<ChargingPileItem, 'suid' | 'name'>;
@@ -46,9 +47,14 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
     }, [qrOpen, pile.suid]);
 
     const handleOpenWeChatQr = useCallback(() => {
+      notifyMiniProgramLaunch(pile.suid, 'wechat');
       openWeChatNativeQrPreview(pile.suid, () => {
         setQrOpen(true);
       });
+    }, [pile.suid]);
+
+    const handleOpenAlipay = useCallback(() => {
+      notifyMiniProgramLaunch(pile.suid, 'alipay');
     }, [pile.suid]);
 
     const textBtnClass =
@@ -85,6 +91,7 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
           <a
             href={alipayTarget.href}
             data-action="open-alipay-mp"
+            onClick={handleOpenAlipay}
             target={alipayTarget.openInNewTab ? '_blank' : undefined}
             rel={alipayTarget.openInNewTab ? 'noopener noreferrer' : undefined}
             className={textBtnClass}

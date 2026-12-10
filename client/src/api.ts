@@ -9,6 +9,19 @@ import {
   StartPageMode,
   UsageActionType,
 } from './types';
+import { getTelemetryRequestHeaders } from './utils/telemetry';
+
+function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const telemetryHeaders = getTelemetryRequestHeaders();
+  const mergedHeaders: Record<string, string> = {
+    ...telemetryHeaders,
+    ...((init.headers as Record<string, string> | undefined) || {}),
+  };
+  return fetch(input, {
+    ...init,
+    headers: mergedHeaders,
+  });
+}
 
 export interface UserCoordinates {
   latitude: number;
@@ -288,13 +301,13 @@ export async function fetchHelpMarkdown(): Promise<{
   markdown: string;
   updatedAt: number;
 }> {
-  const res = await fetch('/api/help');
+  const res = await apiFetch('/api/help');
   return parseJsonOrThrow(res, '加载帮助文档失败');
 }
 
 export async function reportSiteVisit(): Promise<void> {
   try {
-    await fetch('/api/stats/visit', {
+    await apiFetch('/api/stats/visit', {
       method: 'POST',
       keepalive: true,
     });
@@ -304,7 +317,7 @@ export async function reportSiteVisit(): Promise<void> {
 }
 
 export async function fetchPileCatalog(): Promise<PileCatalogBrief[]> {
-  const res = await fetch('/api/piles/catalog');
+  const res = await apiFetch('/api/piles/catalog');
   const data = await parseJsonOrThrow<{ items?: PileCatalogBrief[] }>(res, `HTTP ${res.status}`);
   return data.items || [];
 }
@@ -317,8 +330,11 @@ export async function fetchPileNodes(
   if (coords) {
     params.set('lat', String(coords.latitude));
     params.set('lng', String(coords.longitude));
+    if (coords.accuracy !== undefined && coords.accuracy !== null) {
+      params.set('acc', String(Math.round(coords.accuracy)));
+    }
   }
-  const res = await fetch(`/api/piles?${params.toString()}`);
+  const res = await apiFetch(`/api/piles?${params.toString()}`);
   return parseJsonOrThrow<PilesListResponse>(res, `HTTP ${res.status}`);
 }
 
@@ -327,7 +343,7 @@ export async function fetchLazyPileStatuses(
   options: { force?: boolean; trigger?: 'lazy' | 'heartbeat' | 'manual' } = {}
 ): Promise<Record<string, PileLiveStatus>> {
   if (suids.length === 0) return {};
-  const res = await fetch('/api/piles/status', {
+  const res = await apiFetch('/api/piles/status', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -346,7 +362,7 @@ export async function fetchLazyPileStatuses(
 export async function sendRegisterCode(
   email: string
 ): Promise<{ ok: boolean; cooldownSeconds: number; expireMinutes: number }> {
-  const res = await fetch('/api/auth/send-code', {
+  const res = await apiFetch('/api/auth/send-code', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email }),
@@ -359,7 +375,7 @@ export async function registerAccount(
   code: string,
   password: string
 ): Promise<AuthSessionResponse> {
-  const res = await fetch('/api/auth/register', {
+  const res = await apiFetch('/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, code, password }),
@@ -370,7 +386,7 @@ export async function registerAccount(
 export async function sendPasswordResetCode(
   email: string
 ): Promise<{ ok: boolean; cooldownSeconds: number; expireMinutes: number }> {
-  const res = await fetch('/api/auth/send-reset-code', {
+  const res = await apiFetch('/api/auth/send-reset-code', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email }),
@@ -383,7 +399,7 @@ export async function resetAccountPassword(
   code: string,
   newPassword: string
 ): Promise<AuthSessionResponse> {
-  const res = await fetch('/api/auth/reset-password', {
+  const res = await apiFetch('/api/auth/reset-password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, code, newPassword }),
@@ -395,7 +411,7 @@ export async function loginAccount(
   email: string,
   password: string
 ): Promise<AuthSessionResponse> {
-  const res = await fetch('/api/auth/login', {
+  const res = await apiFetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -410,7 +426,7 @@ export async function fetchCurrentSession(token: string): Promise<{
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;
 }> {
-  const res = await fetch('/api/auth/me', {
+  const res = await apiFetch('/api/auth/me', {
     headers: { Authorization: `Bearer ${token}` },
   });
   return parseJsonOrThrow(res, '登录状态校验失败');
@@ -421,7 +437,7 @@ export async function changeAccountPassword(
   currentPassword: string,
   newPassword: string
 ): Promise<void> {
-  const res = await fetch('/api/auth/password', {
+  const res = await apiFetch('/api/auth/password', {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -433,7 +449,7 @@ export async function changeAccountPassword(
 }
 
 export async function pinChargingPile(token: string, suid: string): Promise<string[]> {
-  const res = await fetch('/api/pins', {
+  const res = await apiFetch('/api/pins', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -446,7 +462,7 @@ export async function pinChargingPile(token: string, suid: string): Promise<stri
 }
 
 export async function unpinChargingPile(token: string, suid: string): Promise<string[]> {
-  const res = await fetch(`/api/pins/${encodeURIComponent(suid)}`, {
+  const res = await apiFetch(`/api/pins/${encodeURIComponent(suid)}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -459,7 +475,7 @@ export async function movePinnedChargingPile(
   suid: string,
   direction: 'up' | 'down'
 ): Promise<string[]> {
-  const res = await fetch(`/api/pins/${encodeURIComponent(suid)}/move`, {
+  const res = await apiFetch(`/api/pins/${encodeURIComponent(suid)}/move`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -476,7 +492,7 @@ export async function addRemoteSearchHistory(
   campus: CampusCode,
   keyword: string
 ): Promise<CampusSearchHistory> {
-  const res = await fetch('/api/user/search-history', {
+  const res = await apiFetch('/api/user/search-history', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -496,7 +512,7 @@ export async function removeRemoteSearchHistory(
   campus: CampusCode,
   keyword: string
 ): Promise<CampusSearchHistory> {
-  const res = await fetch('/api/user/search-history', {
+  const res = await apiFetch('/api/user/search-history', {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
@@ -514,15 +530,17 @@ export async function removeRemoteSearchHistory(
 export async function reportPileUsage(
   token: string,
   suids: string[],
-  action: UsageActionType
+  action: UsageActionType,
+  options?: { keepalive?: boolean }
 ): Promise<Record<string, number>> {
-  const res = await fetch('/api/user/usage', {
+  const res = await apiFetch('/api/user/usage', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ suids, action }),
+    keepalive: Boolean(options?.keepalive || action === 'launch_miniprogram'),
   });
   const data = await parseJsonOrThrow<{ frequencyScores: Record<string, number> }>(
     res,
@@ -534,7 +552,7 @@ export async function reportPileUsage(
 export async function clearSearchHistoryOnlyApi(
   token: string
 ): Promise<{ searchHistory: CampusSearchHistory }> {
-  const res = await fetch('/api/user/search-history/all', {
+  const res = await apiFetch('/api/user/search-history/all', {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -544,7 +562,7 @@ export async function clearSearchHistoryOnlyApi(
 export async function clearFrequencyRecordsOnlyApi(
   token: string
 ): Promise<{ frequencyScores: Record<string, number> }> {
-  const res = await fetch('/api/user/frequency', {
+  const res = await apiFetch('/api/user/frequency', {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -555,7 +573,7 @@ export async function updateUserPreferencesApi(
   token: string,
   defaultPage: StartPageMode
 ): Promise<StartPageMode> {
-  const res = await fetch('/api/user/preferences', {
+  const res = await apiFetch('/api/user/preferences', {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',

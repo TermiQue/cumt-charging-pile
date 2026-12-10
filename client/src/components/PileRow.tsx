@@ -28,7 +28,7 @@ interface PileRowProps {
   onObserveChange: (suid: string, isNear: boolean, isStrictlyVisible: boolean) => void;
   onRequireAuthForPin: () => void;
   onPinToggle: (suid: string, currentlyPinned: boolean) => void;
-  onInspectPort: (suid: string) => void;
+  onInspectPort: (suid: string, portNumber?: number) => void;
 }
 
 export const PileRow: React.FC<PileRowProps> = React.memo(
@@ -162,7 +162,8 @@ export const PileRow: React.FC<PileRowProps> = React.memo(
         }
         if (dx > 5 && dx >= dy) {
           st.sliding = true;
-          onInspectPort(pile.suid);
+          const initialPort = resolvePortAtClientX(e.clientX);
+          onInspectPort(pile.suid, initialPort ?? undefined);
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {
@@ -421,7 +422,7 @@ export const PileRow: React.FC<PileRowProps> = React.memo(
                           const next = selectedPort === portNum ? null : portNum;
                           setSelectedPort(next);
                           if (next !== null) {
-                            onInspectPort(pile.suid);
+                            onInspectPort(pile.suid, portNum);
                           }
                         }}
                         className="flex-1 py-1.5 flex flex-col items-center justify-center cursor-pointer focus:outline-none"

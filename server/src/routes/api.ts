@@ -19,6 +19,11 @@ import {
   setRuntimeLogLevel,
 } from '../logger';
 import { createIpRateLimiter } from '../middleware/rateLimiter';
+import { verifyAuthToken } from '../services/authToken';
+import {
+  ClientBehaviorEventInput,
+  mlTelemetryService,
+} from '../services/mlTelemetryService';
 import { powerliberService } from '../services/powerliberService';
 import { CampusCode } from '../types';
 
@@ -237,13 +242,60 @@ apiRouter.get('/admin/stats', adminStatsLimiter, async (req: Request, res: Respo
   try {
     if (!ensureAdminAuthorized(req, res)) return;
 
-    const snapshot = await statsRepository.getAdminStatistics();
+    const [snapshot, mlDataset] = await Promise.all([
+      statsRepository.getAdminStatistics(),
+      mlTelemetryService.getDatasetCounts(),
+    ]);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.send(JSON.stringify(snapshot, null, 2) + '\n');
+    res.send(JSON.stringify({ ...snapshot, mlDataset }, null, 2) + '\n');
   } catch (err) {
     log.error('查询站点统计数据失败', { err });
     res.status(500).json({ error: '获取统计数据失败' });
+  }
+});
+
+/**
+ * 接收前端上报的用户行为特征序列（支持登录与未登录匿名用户、fetch keepalive 与 navigator.sendBeacon）
+ */
+apiRouter.post('/telemetry/events', statusQueryLimiter, (req: Request, res: Response) => {
+  try {
+    const body = (req.body || {}) as {
+      anonId?: unknown;
+      sessionKey?: unknown;
+      token?: unknown;
+      events?: unknown;
+    };
+
+    if (typeof body.anonId === 'string' && !req.headers['x-anon-id']) {
+      req.headers['x-anon-id'] = body.anonId;
+    }
+    if (typeof body.sessionKey === 'string' && !req.headers['x-session-key']) {
+      req.headers['x-session-key'] = body.sessionKey;
+    }
+
+    let userId: number | null = null;
+    const authHeader = req.headers.authorization || '';
+    const bearerToken = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : typeof body.token === 'string'
+      ? body.token.trim()
+      : '';
+
+    if (bearerToken) {
+      const payload = verifyAuthToken(bearerToken);
+      if (payload && Number.isFinite(payload.sub)) {
+        userId = payload.sub;
+      }
+    }
+
+    const events = Array.isArray(body.events)
+      ? (body.events as ClientBehaviorEventInput[])
+      : [];
+    const accepted = mlTelemetryService.recordClientBehaviorEvents(req, userId, events);
+    res.status(202).json({ ok: true, accepted });
+  } catch {
+    res.status(204).end();
   }
 });
 

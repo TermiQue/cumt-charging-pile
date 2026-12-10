@@ -10,13 +10,15 @@ export interface CampusSearchHistory {
 }
 
 export type UsageActionType =
+  | 'launch_miniprogram'
   | 'expand'
   | 'inspect_port'
   | 'search_hit'
   | 'refresh_focus'
   | 'map_group';
 
-const ACTION_WEIGHTS: Record<UsageActionType, number> = {
+export const ACTION_WEIGHTS: Record<UsageActionType, number> = {
+  launch_miniprogram: 5.0,
   expand: 3.0,
   refresh_focus: 2.0,
   inspect_port: 1.5,

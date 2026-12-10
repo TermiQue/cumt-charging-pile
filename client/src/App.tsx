@@ -28,6 +28,12 @@ import {
   StartPageMode,
 } from './types';
 import { formatUpdateClock, solveSmoothBezier } from './utils/pileUtils';
+import {
+  emitTelemetryBehavior,
+  notifyDetailCollapsed,
+  notifyDetailExpanded,
+  syncTelemetryRuntimeContext,
+} from './utils/telemetry';
 
 const LazyCampusMapMode = React.lazy(() =>
   import('./components/CampusMapMode').then((m) => ({ default: m.CampusMapMode }))
@@ -495,6 +501,7 @@ export const App: React.FC = () => {
       manualSortChoiceRef.current = 'frequency';
       snapshotFrequencyOrder();
       setSortBy('frequency');
+      emitTelemetryBehavior({ eventType: 'switch_sort', channel: 'frequency' });
       setExpandedSuid(null);
       setRenderedCount(sliceSize);
       scheduleLazyFlush();
@@ -505,6 +512,7 @@ export const App: React.FC = () => {
       manualSortChoiceRef.current = 'alphabetical';
       if (sortBy !== 'alphabetical') {
         setSortBy('alphabetical');
+        emitTelemetryBehavior({ eventType: 'switch_sort', channel: 'alphabetical' });
         setExpandedSuid(null);
         setRenderedCount(sliceSize);
         scheduleLazyFlush();
@@ -516,6 +524,7 @@ export const App: React.FC = () => {
     if (coordsRef.current) {
       if (sortBy !== 'distance') {
         setSortBy('distance');
+        emitTelemetryBehavior({ eventType: 'switch_sort', channel: 'distance' });
         setExpandedSuid(null);
         setRenderedCount(sliceSize);
         scheduleLazyFlush();
@@ -536,6 +545,7 @@ export const App: React.FC = () => {
       const resp = await fetchPileNodes(campusRef.current, freshCoords);
       setPiles(resp.piles);
       setSortBy('distance');
+      emitTelemetryBehavior({ eventType: 'switch_sort', channel: 'distance' });
       setExpandedSuid(null);
       setRenderedCount(sliceSize);
       scheduleLazyFlush();
@@ -591,6 +601,34 @@ export const App: React.FC = () => {
         p.suid.toLowerCase().includes(normalizedQuery)
     );
   }, [orderedPiles, normalizedQuery]);
+
+  // 实时同步推荐训练特征上下文，并绑定小程序跳转 5.0 权重频率回调
+  syncTelemetryRuntimeContext({
+    campus,
+    pageMode: activePage,
+    sortMode: sortBy,
+    authToken,
+    coords: userCoords,
+    displayedPiles: filteredPiles,
+    statuses,
+    onMiniProgramUsage: (suid: string) => {
+      trackUsage([suid], 'launch_miniprogram');
+    },
+  });
+
+  // 统一采集列表/桌面双栏/地图模式下单桩展开曝光与真实阅读停留时长 dwell_ms
+  const prevTelemetryExpandedRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevTelemetryExpandedRef.current;
+    if (prev === activeExpandedSuid) return;
+    prevTelemetryExpandedRef.current = activeExpandedSuid;
+    if (prev) {
+      notifyDetailCollapsed(prev);
+    }
+    if (activeExpandedSuid) {
+      notifyDetailExpanded(activeExpandedSuid);
+    }
+  }, [activeExpandedSuid]);
 
   useEffect(() => {
     if (searchCommitTimerRef.current !== null) {
@@ -865,6 +903,7 @@ export const App: React.FC = () => {
     const nextCampus: CampusCode = campus === 'nh' ? 'wc' : 'nh';
     hasManualCampusChoiceRef.current = true;
     campusRef.current = nextCampus;
+    emitTelemetryBehavior({ eventType: 'switch_campus', channel: nextCampus });
     setSwitchSpinToggle((v) => !v);
     setSearchQuery('');
     setExpandedSuid(null);
@@ -892,9 +931,18 @@ export const App: React.FC = () => {
     if (activePage === 'map') {
       if (mapFocusSuidsRef.current.length > 0) {
         trackUsage(mapFocusSuidsRef.current, 'refresh_focus');
+        emitTelemetryBehavior({
+          eventType: 'refresh_focus',
+          targetSuid: mapFocusSuidsRef.current[0],
+          relatedSuids: mapFocusSuidsRef.current,
+        });
       }
     } else if (expandedSuid) {
       trackUsage([expandedSuid], 'refresh_focus');
+      emitTelemetryBehavior({
+        eventType: 'refresh_focus',
+        targetSuid: expandedSuid,
+      });
     }
 
     setIsRefreshing(true);
@@ -1023,6 +1071,7 @@ export const App: React.FC = () => {
           setActivePage((prev) => {
             const base = prev === 'help' ? lastMainPage : prev;
             const next = base === 'map' ? 'home' : 'map';
+            emitTelemetryBehavior({ eventType: 'switch_page', channel: next });
             setLastMainPage(next);
             return next;
           });

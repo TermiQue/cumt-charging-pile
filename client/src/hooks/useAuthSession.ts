@@ -29,6 +29,7 @@ import {
   UsageActionType,
 } from '../types';
 import { mergeCampusHistoryLists } from '../utils/pileUtils';
+import { emitTelemetryBehavior } from '../utils/telemetry';
 
 const MAX_SEARCH_HISTORY = 5;
 
@@ -232,12 +233,19 @@ export function useAuthSession({
   );
 
   const handleInspectPort = useCallback(
-    (suid: string) => {
-      if (!authToken || !currentUser) return;
+    (suid: string, portNumber?: number) => {
       const now = Date.now();
       const prev = lastInspectReportMapRef.current.get(suid) ?? 0;
       if (now - prev < 20000) return;
       lastInspectReportMapRef.current.set(suid, now);
+
+      emitTelemetryBehavior({
+        eventType: 'inspect_port',
+        targetSuid: suid,
+        portNumber: portNumber ?? null,
+      });
+
+      if (!authToken || !currentUser) return;
       trackUsage([suid], 'inspect_port');
     },
     [authToken, currentUser, trackUsage]
@@ -245,11 +253,20 @@ export function useAuthSession({
 
   const handleTrackMapGroupVisit = useCallback(
     (groupKey: string, suids: string[]) => {
-      if (!authToken || !currentUser || suids.length === 0) return;
+      if (suids.length === 0) return;
       const now = Date.now();
       const prev = lastMapGroupReportRef.current.get(groupKey) ?? 0;
       if (now - prev < 12000) return;
       lastMapGroupReportRef.current.set(groupKey, now);
+
+      emitTelemetryBehavior({
+        eventType: 'map_group',
+        targetSuid: suids[0],
+        channel: groupKey,
+        relatedSuids: suids,
+      });
+
+      if (!authToken || !currentUser) return;
       trackUsage(suids, 'map_group');
     },
     [authToken, currentUser, trackUsage]
@@ -272,6 +289,15 @@ export function useAuthSession({
         saveLocalSearchHistory(nextHistory);
         return nextHistory;
       });
+
+      if (matchedSuids && matchedSuids.length >= 1) {
+        emitTelemetryBehavior({
+          eventType: 'search_hit',
+          targetSuid: matchedSuids[0],
+          searchKeyword: kw,
+          relatedSuids: matchedSuids.slice(0, 6),
+        });
+      }
 
       if (authToken && currentUser) {
         void addRemoteSearchHistory(authToken, targetCampus, kw)
@@ -366,6 +392,11 @@ export function useAuthSession({
           ? await unpinChargingPile(authToken, suid)
           : await pinChargingPile(authToken, suid);
         setPinnedSuids(nextPinned);
+
+        emitTelemetryBehavior({
+          eventType: currentlyPinned ? 'unpin_pile' : 'pin_pile',
+          targetSuid: suid,
+        });
 
         const deferReorder =
           !menuExpanded && currentlyPinned && activeExpandedSuidRef.current === suid;

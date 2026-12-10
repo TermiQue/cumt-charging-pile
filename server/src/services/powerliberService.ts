@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { createLogger } from '../logger';
 import { PileLiveStatus, PortBarState, PortLiveDetail, PortStatusLabel } from '../types';
+import { mlTelemetryService } from './mlTelemetryService';
 import { AsyncSemaphore, SemaphoreQueueFullError } from './semaphore';
 
 const log = createLogger('Powerliber');
@@ -152,6 +153,7 @@ export class PowerliberService {
         isFallbackError: false,
         status: freshStatus,
       });
+      mlTelemetryService.recordPileSupplySnapshot(freshStatus);
       return freshStatus;
     } catch (err) {
       this.totalUpstreamErrors += 1;

@@ -7,6 +7,7 @@ export type PortStatusLabel = '可用' | '将满' | '占用' | '故障' | '离�
 export type StartPageMode = 'home' | 'map';
 
 export type UsageActionType =
+  | 'launch_miniprogram'
   | 'expand'
   | 'inspect_port'
   | 'search_hit'

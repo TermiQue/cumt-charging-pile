@@ -14,6 +14,7 @@ import {
 } from './logger';
 import { apiRouter } from './routes/api';
 import { authRouter } from './routes/auth';
+import { mlTelemetryService } from './services/mlTelemetryService';
 import { powerliberService } from './services/powerliberService';
 
 const log = createLogger('Server');
@@ -101,11 +102,14 @@ async function bootstrap(): Promise<void> {
         const t0 = Date.now();
         res.on('finish', () => {
           if (!req.path.startsWith('/api')) return;
-          // 管理员查询日志接口自身不重复刷 INFO 访问日志，避免连续查日志时自我嵌套刷屏
-          if (req.path === '/api/admin/logs' && res.statusCode < 400) return;
-
           const durationMs = Date.now() - t0;
           const status = res.statusCode;
+
+          // 异步微批采集全量客户端请求明细特征供推荐模型训练（自动跳过 /api/admin 与健康探针）
+          mlTelemetryService.recordHttpRequest(req, status, durationMs);
+
+          // 管理员查询日志接口自身不重复刷 INFO 访问日志，避免连续查日志时自我嵌套刷屏
+          if (req.path === '/api/admin/logs' && status < 400) return;
 
           digestCounters.totalApiRequests += 1;
           if (durationMs > digestCounters.maxDurationMs) {
@@ -256,6 +260,7 @@ async function bootstrap(): Promise<void> {
     clearInterval(digestTimer);
     log.info(`收到 ${signal} 信号，开始优雅关闭服务`);
     server.close(async () => {
+      await mlTelemetryService.flushAndStop();
       await database.close();
       await closeLogger();
       process.exit(0);

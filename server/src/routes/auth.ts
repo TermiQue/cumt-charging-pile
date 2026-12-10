@@ -16,6 +16,7 @@ export const authRouter = Router();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const VALID_ACTIONS = new Set<UsageActionType>([
+  'launch_miniprogram',
   'expand',
   'inspect_port',
   'search_hit',
