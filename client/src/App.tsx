@@ -25,8 +25,10 @@ import {
   ChargingPileItem,
   PileCatalogBrief,
   PileLiveStatus,
+  SortMode,
   StartPageMode,
 } from './types';
+import { getInitialSortPreference } from './utils/localActivityStorage';
 import { formatUpdateClock, solveSmoothBezier } from './utils/pileUtils';
 import {
   emitTelemetryBehavior,
@@ -60,8 +62,6 @@ const VISIT_SESSION_GAP_MS = 30 * 60 * 1000;
 
 let lastVisitReportedAt = 0;
 
-type SortMode = 'distance' | 'alphabetical' | 'frequency';
-
 const FLOATING_BOTTOM_STYLE: React.CSSProperties = {
   bottom: 'max(20px, env(safe-area-inset-bottom))',
 };
@@ -85,7 +85,9 @@ export const App: React.FC = () => {
   const [legendExpanded, setLegendExpanded] = useState(false);
 
   const [campus, setCampus] = useState<CampusCode>('nh');
-  const [sortBy, setSortBy] = useState<SortMode>('alphabetical');
+  const [sortBy, setSortBy] = useState<SortMode>(() =>
+    getInitialSortPreference() === 'frequency' ? 'frequency' : 'alphabetical'
+  );
   const [piles, setPiles] = useState<ChargingPileItem[]>([]);
   const [catalogBriefs, setCatalogBriefs] = useState<PileCatalogBrief[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -109,6 +111,7 @@ export const App: React.FC = () => {
   const hasManualCampusChoiceRef = useRef(false);
   const hasManualNavChoiceRef = useRef(false);
   const manualSortChoiceRef = useRef<SortMode | null>(null);
+  const preferredSortRef = useRef<SortMode>(getInitialSortPreference());
   const sortNoticeTimerRef = useRef<number | null>(null);
   const searchCommitTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -308,11 +311,41 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const snapshotFrequencyOrderRef = useRef<() => void>(() => {});
+
+  const handleSyncPreferredSort = useCallback(
+    (prefSort: SortMode, fromMenuToggle = false) => {
+      preferredSortRef.current = prefSort;
+      if (fromMenuToggle) {
+        manualSortChoiceRef.current = null;
+      }
+      if (!fromMenuToggle && manualSortChoiceRef.current !== null) {
+        return;
+      }
+      if (prefSort === 'frequency') {
+        if (fromMenuToggle) {
+          snapshotFrequencyOrderRef.current();
+        }
+        setSortBy('frequency');
+      } else if (prefSort === 'alphabetical') {
+        setSortBy('alphabetical');
+      } else {
+        setSortBy(coordsRef.current ? 'distance' : 'alphabetical');
+      }
+      scheduleLazyFlush();
+    },
+    [scheduleLazyFlush]
+  );
+
   const handleFallbackSortFromFrequency = useCallback(() => {
     setSortBy((prev) => {
-      if (prev === 'frequency') {
+      if (prev === 'frequency' && preferredSortRef.current !== 'frequency') {
         manualSortChoiceRef.current = null;
-        return coordsRef.current ? 'distance' : 'alphabetical';
+        return preferredSortRef.current === 'alphabetical'
+          ? 'alphabetical'
+          : coordsRef.current
+          ? 'distance'
+          : 'alphabetical';
       }
       return prev;
     });
@@ -343,6 +376,7 @@ export const App: React.FC = () => {
     authToken,
     currentUser,
     defaultStartPage,
+    defaultSortMode,
     sortPinnedSuids,
     pinnedSet,
     pinBusy,
@@ -358,6 +392,7 @@ export const App: React.FC = () => {
     handleAuthSuccess,
     handleLogout,
     handleChangeDefaultStartPage,
+    handleChangeDefaultSortMode,
     trackUsage,
     handleInspectPort,
     handleTrackMapGroupVisit,
@@ -372,12 +407,14 @@ export const App: React.FC = () => {
     activeExpandedSuid,
     menuExpanded,
     onSyncInitialPage: handleSyncInitialPage,
+    onSyncPreferredSort: handleSyncPreferredSort,
     onScheduleLazyFlush: scheduleLazyFlush,
     onOpenAuthMenu: openAuthMenu,
     onNotice: flashSortNotice,
     onFallbackSortFromFrequency: handleFallbackSortFromFrequency,
     onScrollPinnedExpandedOnHome: handleScrollPinnedExpandedOnHome,
   });
+  snapshotFrequencyOrderRef.current = snapshotFrequencyOrder;
 
   // PC 桌面端全局键盘快捷键：按 `/` 快速聚焦搜索框，按 `Esc` 收起展开详情或失焦搜索
   useEffect(() => {
@@ -438,12 +475,12 @@ export const App: React.FC = () => {
               const desiredCampus: CampusCode | 'auto' = hasManualCampusChoiceRef.current
                 ? campusRef.current
                 : 'auto';
-              void fetchPileNodes(desiredCampus, lateCoords)
+                void fetchPileNodes(desiredCampus, lateCoords)
                 .then((lateResp) => {
                   campusRef.current = lateResp.campus;
                   setCampus(lateResp.campus);
                   setPiles(lateResp.piles);
-                  if (!manualSortChoiceRef.current) {
+                  if (!manualSortChoiceRef.current && preferredSortRef.current === 'distance') {
                     setSortBy(lateResp.sortBy);
                   }
                   setRenderedCount(isDesktopRef.current ? 32 : INITIAL_RENDER_SLICE);
@@ -464,9 +501,10 @@ export const App: React.FC = () => {
         setPiles(resp.piles);
         snapshotFrequencyOrder();
 
-        if (manualSortChoiceRef.current === 'alphabetical') {
+        const targetSortChoice = manualSortChoiceRef.current ?? preferredSortRef.current;
+        if (targetSortChoice === 'alphabetical') {
           setSortBy('alphabetical');
-        } else if (manualSortChoiceRef.current === 'frequency') {
+        } else if (targetSortChoice === 'frequency') {
           setSortBy('frequency');
         } else {
           setSortBy(resp.sortBy);
@@ -1044,6 +1082,7 @@ export const App: React.FC = () => {
         authToken={authToken}
         currentUser={currentUser}
         defaultStartPage={defaultStartPage}
+        defaultSortMode={defaultSortMode}
         pinnedPiles={allPinnedSummaries}
         campusPinnedCounts={campusPinnedCounts}
         campusPinnedRanks={campusPinnedRanks}
@@ -1085,6 +1124,7 @@ export const App: React.FC = () => {
         }}
         onLogout={handleLogout}
         onChangeDefaultStartPage={handleChangeDefaultStartPage}
+        onChangeDefaultSortMode={handleChangeDefaultSortMode}
         onUnpinPile={(suid) => void handlePinToggle(suid, true)}
         onMovePinnedPile={(suid, dir) => void handlePinMove(suid, dir)}
         onSelectHistoryKeyword={handleSelectHistoryFromMenu}

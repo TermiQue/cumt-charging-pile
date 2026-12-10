@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   status TINYINT(1) NOT NULL DEFAULT 1,
   default_page ENUM('home', 'map') NOT NULL DEFAULT 'home',
+  default_sort ENUM('distance', 'alphabetical', 'frequency') NOT NULL DEFAULT 'distance',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),

@@ -135,6 +135,7 @@ authRouter.post('/auth/register', authAttemptLimiter, async (req: Request, res: 
       token,
       user,
       defaultPage: profile.defaultPage,
+      defaultSort: profile.defaultSort,
       pinnedSuids: [],
       searchHistory: { nh: [], wc: [] },
       frequencyScores: {},
@@ -216,6 +217,7 @@ authRouter.post('/auth/reset-password', authAttemptLimiter, async (req: Request,
       token,
       user,
       defaultPage: profile.defaultPage,
+      defaultSort: profile.defaultSort,
       ...state,
     });
   } catch (err) {
@@ -258,6 +260,7 @@ authRouter.post('/auth/login', authAttemptLimiter, async (req: Request, res: Res
       token,
       user,
       defaultPage: userRecord.defaultPage,
+      defaultSort: userRecord.defaultSort,
       ...state,
     });
   } catch (err) {
@@ -273,6 +276,7 @@ authRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res: R
     res.json({
       user: { id: profile.id, email: profile.email },
       defaultPage: profile.defaultPage,
+      defaultSort: profile.defaultSort,
       ...state,
     });
   } catch (err) {
@@ -436,14 +440,32 @@ authRouter.post(
   requireAuth,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const body = (req.body || {}) as LocalActivitySyncInput & { defaultPage?: unknown };
+      const body = (req.body || {}) as LocalActivitySyncInput & {
+        defaultPage?: unknown;
+        defaultSort?: unknown;
+      };
+      const patchPage =
+        body.defaultPage === 'home' || body.defaultPage === 'map'
+          ? body.defaultPage
+          : undefined;
+      const patchSort =
+        body.defaultSort === 'distance' ||
+        body.defaultSort === 'alphabetical' ||
+        body.defaultSort === 'frequency'
+          ? body.defaultSort
+          : undefined;
+
       let effectiveDefaultPage = req.authUser!.defaultPage;
-      if (body.defaultPage === 'home' || body.defaultPage === 'map') {
-        effectiveDefaultPage = await authRepository.updateUserDefaultPage(
-          req.authUser!.id,
-          body.defaultPage
-        );
+      let effectiveDefaultSort = req.authUser!.defaultSort;
+      if (patchPage !== undefined || patchSort !== undefined) {
+        const updatedPrefs = await authRepository.updateUserPreferences(req.authUser!.id, {
+          defaultPage: patchPage,
+          defaultSort: patchSort,
+        });
+        effectiveDefaultPage = updatedPrefs.defaultPage;
+        effectiveDefaultSort = updatedPrefs.defaultSort;
       }
+
       const merged = await userActivityRepository.syncLocalActivityToCloud(
         req.authUser!.id,
         body
@@ -451,12 +473,14 @@ authRouter.post(
       log.info('已将浏览器本地配置与使用记录同步合并至云端账户', {
         userId: req.authUser!.id,
         defaultPage: effectiveDefaultPage,
+        defaultSort: effectiveDefaultSort,
         mergedPins: merged.pinnedSuids.length,
         mergedFreqPiles: Object.keys(merged.frequencyScores).length,
       });
       res.json({
         ...merged,
         defaultPage: effectiveDefaultPage,
+        defaultSort: effectiveDefaultSort,
       });
     } catch (err) {
       handleRouteError(res, err, '同步本地使用数据至云端失败');
@@ -522,16 +546,35 @@ authRouter.patch(
   requireAuth,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const rawPage = (req.body as { defaultPage?: unknown })?.defaultPage;
-      if (rawPage !== 'home' && rawPage !== 'map') {
+      const body = (req.body || {}) as { defaultPage?: unknown; defaultSort?: unknown };
+      const hasPage = body.defaultPage !== undefined;
+      const hasSort = body.defaultSort !== undefined;
+
+      if (!hasPage && !hasSort) {
+        res.status(400).json({ error: '未提供有效的个人偏好项' });
+        return;
+      }
+      if (hasPage && body.defaultPage !== 'home' && body.defaultPage !== 'map') {
         res.status(400).json({ error: '无效的默认起始页选项' });
         return;
       }
-      const defaultPage = await authRepository.updateUserDefaultPage(
-        req.authUser!.id,
-        rawPage
-      );
-      res.json({ ok: true, defaultPage });
+      if (
+        hasSort &&
+        body.defaultSort !== 'distance' &&
+        body.defaultSort !== 'alphabetical' &&
+        body.defaultSort !== 'frequency'
+      ) {
+        res.status(400).json({ error: '无效的默认排序选项' });
+        return;
+      }
+
+      const prefs = await authRepository.updateUserPreferences(req.authUser!.id, {
+        defaultPage: hasPage ? (body.defaultPage as 'home' | 'map') : undefined,
+        defaultSort: hasSort
+          ? (body.defaultSort as 'distance' | 'alphabetical' | 'frequency')
+          : undefined,
+      });
+      res.json({ ok: true, ...prefs });
     } catch (err) {
       handleRouteError(res, err, '保存个人偏好失败');
     }

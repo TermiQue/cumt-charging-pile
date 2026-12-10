@@ -14,6 +14,7 @@ import {
   CampusCode,
   CampusSearchHistory,
   PinnedPileSummary,
+  SortMode,
   StartPageMode,
 } from '../types';
 
@@ -24,6 +25,7 @@ interface TopNavProps {
   authToken: string | null;
   currentUser: AuthUser | null;
   defaultStartPage: StartPageMode;
+  defaultSortMode: SortMode;
   pinnedPiles: PinnedPileSummary[];
   campusPinnedCounts: Record<CampusCode, number>;
   campusPinnedRanks: Map<string, number>;
@@ -36,6 +38,7 @@ interface TopNavProps {
   onAuthSuccess: (session: AuthSessionResponse) => void;
   onLogout: () => void;
   onChangeDefaultStartPage: (mode: StartPageMode) => void;
+  onChangeDefaultSortMode: (mode: SortMode) => void;
   onUnpinPile: (suid: string) => void;
   onMovePinnedPile: (suid: string, direction: 'up' | 'down') => void;
   onSelectHistoryKeyword: (campus: CampusCode, keyword: string) => void;
@@ -50,6 +53,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   authToken,
   currentUser,
   defaultStartPage,
+  defaultSortMode,
   pinnedPiles,
   campusPinnedCounts,
   campusPinnedRanks,
@@ -62,6 +66,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onAuthSuccess,
   onLogout,
   onChangeDefaultStartPage,
+  onChangeDefaultSortMode,
   onUnpinPile,
   onMovePinnedPile,
   onSelectHistoryKeyword,
@@ -92,9 +97,15 @@ export const TopNav: React.FC<TopNavProps> = ({
   const [clearedFlash, setClearedFlash] = useState(false);
   const editFormRef = useRef<HTMLFormElement | null>(null);
 
-  // 起始页滑块选择器拖拽支持
+  // 起始页与排序默认滑块选择器拖拽支持
   const sliderTrackRef = useRef<HTMLDivElement | null>(null);
   const sliderDragRef = useRef<{ active: boolean; pointerId: number; dragged: boolean }>({
+    active: false,
+    pointerId: -1,
+    dragged: false,
+  });
+  const sortSliderTrackRef = useRef<HTMLDivElement | null>(null);
+  const sortSliderDragRef = useRef<{ active: boolean; pointerId: number; dragged: boolean }>({
     active: false,
     pointerId: -1,
     dragged: false,
@@ -427,6 +438,57 @@ export const TopNav: React.FC<TopNavProps> = ({
     sliderDragRef.current = { active: false, pointerId: -1, dragged: false };
   };
 
+  const updateSortModeByClientX = (clientX: number) => {
+    const track = sortSliderTrackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = (clientX - rect.left) / rect.width;
+    const nextSort: SortMode =
+      ratio < 1 / 3 ? 'distance' : ratio < 2 / 3 ? 'alphabetical' : 'frequency';
+    if (nextSort !== defaultSortMode) {
+      onChangeDefaultSortMode(nextSort);
+    }
+  };
+
+  const handleSortSliderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    sortSliderDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      dragged: false,
+    };
+  };
+
+  const handleSortSliderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = sortSliderDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    st.dragged = true;
+    try {
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    updateSortModeByClientX(e.clientX);
+  };
+
+  const finishSortSliderPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = sortSliderDragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    if (st.dragged) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    sortSliderDragRef.current = { active: false, pointerId: -1, dragged: false };
+  };
+
   const hasAnySearchHistory = searchHistory.nh.length > 0 || searchHistory.wc.length > 0;
   const showMenuHistoryBlock = hasAnySearchHistory || clearedFlash;
   const showListModeSwitch =
@@ -523,7 +585,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
       )}
 
-      {/* 个性属性选择：起始页默认为列表 OR 地图（采用滑块选择器） */}
+      {/* 个性属性选择 1：起始页默认为列表 OR 地图（采用滑块选择器） */}
       <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
         <span className="text-[13px] text-white/85">起始页默认</span>
         <div
@@ -570,6 +632,74 @@ export const TopNav: React.FC<TopNavProps> = ({
             }`}
           >
             地图
+          </button>
+        </div>
+      </div>
+
+      {/* 个性属性选择 2：排序默认为距离 / 字母 / 频率（采用三态滑块选择器） */}
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 pt-3 pb-3">
+        <span className="text-[13px] text-white/85">排序默认</span>
+        <div
+          ref={sortSliderTrackRef}
+          role="radiogroup"
+          aria-label="排序默认为距离、字母或频率"
+          onPointerDown={handleSortSliderPointerDown}
+          onPointerMove={handleSortSliderPointerMove}
+          onPointerUp={finishSortSliderPointer}
+          onPointerCancel={finishSortSliderPointer}
+          style={{ touchAction: 'none' }}
+          className="relative inline-grid grid-cols-3 p-0.5 rounded-lg bg-white/[0.08] border border-white/15 w-[176px] h-8 select-none cursor-pointer"
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              transform:
+                defaultSortMode === 'alphabetical'
+                  ? 'translateX(100%)'
+                  : defaultSortMode === 'frequency'
+                  ? 'translateX(200%)'
+                  : 'translateX(0%)',
+            }}
+            className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-[6px] bg-[#428675] shadow-sm transition-transform duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] pointer-events-none"
+          />
+          <button
+            type="button"
+            role="radio"
+            aria-checked={defaultSortMode === 'distance'}
+            onClick={() => onChangeDefaultSortMode('distance')}
+            className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+              defaultSortMode === 'distance'
+                ? 'text-white'
+                : 'text-white/55 hover:text-white/85'
+            }`}
+          >
+            距离
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={defaultSortMode === 'alphabetical'}
+            onClick={() => onChangeDefaultSortMode('alphabetical')}
+            className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+              defaultSortMode === 'alphabetical'
+                ? 'text-white'
+                : 'text-white/55 hover:text-white/85'
+            }`}
+          >
+            字母
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={defaultSortMode === 'frequency'}
+            onClick={() => onChangeDefaultSortMode('frequency')}
+            className={`relative z-10 flex items-center justify-center text-[12px] font-medium transition-colors duration-200 focus:outline-none ${
+              defaultSortMode === 'frequency'
+                ? 'text-white'
+                : 'text-white/55 hover:text-white/85'
+            }`}
+          >
+            频率
           </button>
         </div>
       </div>

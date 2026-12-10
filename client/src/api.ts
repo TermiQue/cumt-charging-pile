@@ -6,6 +6,7 @@ import {
   PileCatalogBrief,
   PileLiveStatus,
   PilesListResponse,
+  SortMode,
   StartPageMode,
   UsageActionType,
 } from './types';
@@ -427,6 +428,7 @@ export async function loginAccount(
 export async function fetchCurrentSession(token: string): Promise<{
   user: AuthUser;
   defaultPage?: StartPageMode;
+  defaultSort?: SortMode;
   pinnedSuids: string[];
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;
@@ -540,6 +542,7 @@ export async function syncLocalActivityToCloudApi(
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;
   defaultPage: StartPageMode;
+  defaultSort: SortMode;
 }> {
   const res = await apiFetch('/api/user/sync-local', {
     method: 'POST',
@@ -596,19 +599,28 @@ export async function clearFrequencyRecordsOnlyApi(
 
 export async function updateUserPreferencesApi(
   token: string,
-  defaultPage: StartPageMode
-): Promise<StartPageMode> {
+  patch: {
+    defaultPage?: StartPageMode;
+    defaultSort?: SortMode;
+  }
+): Promise<{ defaultPage: StartPageMode; defaultSort: SortMode }> {
   const res = await apiFetch('/api/user/preferences', {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ defaultPage }),
+    body: JSON.stringify(patch),
   });
-  const data = await parseJsonOrThrow<{ defaultPage: StartPageMode }>(
-    res,
-    '保存偏好设置失败'
-  );
-  return data.defaultPage === 'map' ? 'map' : 'home';
+  const data = await parseJsonOrThrow<{
+    defaultPage?: StartPageMode;
+    defaultSort?: SortMode;
+  }>(res, '保存偏好设置失败');
+  return {
+    defaultPage: data.defaultPage === 'map' ? 'map' : 'home',
+    defaultSort:
+      data.defaultSort === 'alphabetical' || data.defaultSort === 'frequency'
+        ? data.defaultSort
+        : 'distance',
+  };
 }

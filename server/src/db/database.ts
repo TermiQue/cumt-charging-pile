@@ -46,10 +46,15 @@ class DatabaseManager {
    * 幂等在线表结构与覆盖索引迁移（保留全部线上已有用户数据）
    */
   private async runOnlineMigrations(pool: Pool): Promise<void> {
-    // 1. users.default_page
+    // 1. users.default_page 与 users.default_sort
     if (!(await this.hasColumn(pool, 'users', 'default_page'))) {
       await pool.query(
         "ALTER TABLE users ADD COLUMN default_page ENUM('home', 'map') NOT NULL DEFAULT 'home' AFTER status"
+      );
+    }
+    if (!(await this.hasColumn(pool, 'users', 'default_sort'))) {
+      await pool.query(
+        "ALTER TABLE users ADD COLUMN default_sort ENUM('distance', 'alphabetical', 'frequency') NOT NULL DEFAULT 'distance' AFTER default_page"
       );
     }
 

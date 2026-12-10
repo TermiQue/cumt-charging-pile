@@ -1,4 +1,10 @@
-import { CampusCode, CampusSearchHistory, StartPageMode, UsageActionType } from '../types';
+import {
+  CampusCode,
+  CampusSearchHistory,
+  SortMode,
+  StartPageMode,
+  UsageActionType,
+} from '../types';
 
 const AUTH_TOKEN_KEY = 'lameichezhu_auth_token';
 const LEGACY_SEARCH_HISTORY_KEY = 'lameichezhu_search_history_v1';
@@ -8,6 +14,7 @@ const GUEST_PINS_STORAGE_KEY = 'lameichezhu_guest_pins_v1';
 const GUEST_FREQ_STORAGE_KEY = 'lameichezhu_guest_freq_v1';
 const GUEST_HISTORY_STORAGE_KEY = 'lameichezhu_guest_history_v1';
 const GUEST_DEFAULT_PAGE_STORAGE_KEY = 'lameichezhu_guest_default_page_v1';
+const GUEST_DEFAULT_SORT_STORAGE_KEY = 'lameichezhu_guest_default_sort_v1';
 
 const CLOUD_SNAPSHOT_CACHE_KEY = 'lameichezhu_cloud_snapshot_v1';
 const MAX_HISTORY_PER_CAMPUS = 5;
@@ -38,6 +45,7 @@ export interface LocalActivitySyncPayload {
   }>;
   searchHistory: CampusSearchHistory;
   defaultPage?: StartPageMode;
+  defaultSort?: SortMode;
 }
 
 export interface CachedCloudSnapshot {
@@ -45,6 +53,7 @@ export interface CachedCloudSnapshot {
   frequencyScores: Record<string, number>;
   searchHistory: CampusSearchHistory;
   defaultPage: StartPageMode;
+  defaultSort: SortMode;
 }
 
 function isPlausibleSuid(val: unknown): val is string {
@@ -236,6 +245,59 @@ export function getInitialStartPage(): StartPageMode {
   }
 }
 
+/**
+ * 读取未登录用户显式设置过的默认排序方式（未设置过返回 null，以便登录已有账号时不误覆盖其云端排序偏好）
+ */
+export function getGuestExplicitDefaultSort(): SortMode | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(GUEST_DEFAULT_SORT_STORAGE_KEY);
+    if (raw === 'distance' || raw === 'alphabetical' || raw === 'frequency') {
+      return raw;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveGuestExplicitDefaultSort(sort: SortMode | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (sort === 'distance' || sort === 'alphabetical' || sort === 'frequency') {
+      window.localStorage.setItem(GUEST_DEFAULT_SORT_STORAGE_KEY, sort);
+    } else {
+      window.localStorage.removeItem(GUEST_DEFAULT_SORT_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 首屏同步读取当前生效的默认排序偏好（已登录读云端镜像，未登录读本地访客设置，系统默认按距离并在无定位时兜底字母）
+ */
+export function getInitialSortPreference(): SortMode {
+  if (typeof window === 'undefined') return 'distance';
+  try {
+    const token = window.localStorage.getItem(AUTH_TOKEN_KEY);
+    if (token) {
+      const snap = getCachedCloudSnapshot();
+      if (
+        snap?.defaultSort === 'distance' ||
+        snap?.defaultSort === 'alphabetical' ||
+        snap?.defaultSort === 'frequency'
+      ) {
+        return snap.defaultSort;
+      }
+      return 'distance';
+    }
+    return getGuestExplicitDefaultSort() ?? 'distance';
+  } catch {
+    return 'distance';
+  }
+}
+
 export function getGuestRawFreqMap(): Record<string, LocalFreqRecord> {
   if (typeof window === 'undefined') return {};
   try {
@@ -341,13 +403,14 @@ export function clearGuestFrequencyRecords(): void {
 }
 
 /**
- * 提取未登录期间积累的待上云数据（置顶、衰减频率分、搜索历史、显式修改过的默认起始页）
+ * 提取未登录期间积累的待上云数据（置顶、衰减频率分、搜索历史、显式修改过的默认起始页与默认排序）
  */
 export function extractPendingGuestSyncPayload(): LocalActivitySyncPayload | null {
   const pinnedSuids = getGuestPinnedSuids();
   const rawFreq = getGuestRawFreqMap();
   const searchHistory = getGuestSearchHistory();
   const explicitDefaultPage = getGuestExplicitDefaultPage();
+  const explicitDefaultSort = getGuestExplicitDefaultSort();
   const nowMs = Date.now();
 
   const frequencyItems: LocalActivitySyncPayload['frequencyItems'] = [];
@@ -368,7 +431,8 @@ export function extractPendingGuestSyncPayload(): LocalActivitySyncPayload | nul
     pinnedSuids.length === 0 &&
     frequencyItems.length === 0 &&
     !hasHistory &&
-    explicitDefaultPage === null
+    explicitDefaultPage === null &&
+    explicitDefaultSort === null
   ) {
     return null;
   }
@@ -378,6 +442,7 @@ export function extractPendingGuestSyncPayload(): LocalActivitySyncPayload | nul
     frequencyItems,
     searchHistory,
     ...(explicitDefaultPage ? { defaultPage: explicitDefaultPage } : {}),
+    ...(explicitDefaultSort ? { defaultSort: explicitDefaultSort } : {}),
   };
 }
 
@@ -391,6 +456,7 @@ export function clearSyncedGuestActivity(): void {
     window.localStorage.removeItem(GUEST_FREQ_STORAGE_KEY);
     window.localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
     window.localStorage.removeItem(GUEST_DEFAULT_PAGE_STORAGE_KEY);
+    window.localStorage.removeItem(GUEST_DEFAULT_SORT_STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -419,11 +485,16 @@ export function getCachedCloudSnapshot(): CachedCloudSnapshot | null {
     }
     const searchHistory = sanitizeHistoryObject(parsed.searchHistory);
     const defaultPage: StartPageMode = parsed.defaultPage === 'map' ? 'map' : 'home';
+    const defaultSort: SortMode =
+      parsed.defaultSort === 'alphabetical' || parsed.defaultSort === 'frequency'
+        ? parsed.defaultSort
+        : 'distance';
     return {
       pinnedSuids,
       frequencyScores,
       searchHistory,
       defaultPage,
+      defaultSort,
     };
   } catch {
     return null;
@@ -451,6 +522,7 @@ export function mergeLocalAndCloudOptimistic(
   cloudScores: Record<string, number>,
   cloudHistory: CampusSearchHistory | undefined,
   cloudDefaultPage: StartPageMode,
+  cloudDefaultSort: SortMode,
   pending: LocalActivitySyncPayload | null
 ): CachedCloudSnapshot {
   const safeCloudHistory = sanitizeHistoryObject(cloudHistory);
@@ -460,6 +532,7 @@ export function mergeLocalAndCloudOptimistic(
       frequencyScores: cloudScores,
       searchHistory: safeCloudHistory,
       defaultPage: cloudDefaultPage,
+      defaultSort: cloudDefaultSort,
     };
   }
 
@@ -497,5 +570,6 @@ export function mergeLocalAndCloudOptimistic(
       wc: mergeKwList(pending.searchHistory.wc, safeCloudHistory.wc),
     },
     defaultPage: pending.defaultPage ?? cloudDefaultPage,
+    defaultSort: pending.defaultSort ?? cloudDefaultSort,
   };
 }

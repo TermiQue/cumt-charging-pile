@@ -6,12 +6,14 @@ import { AppHttpError } from './errors';
 import { statsRepository } from './statsRepository';
 
 export type StartPageMode = 'home' | 'map';
+export type SortModePreference = 'distance' | 'alphabetical' | 'frequency';
 export type CodePurpose = 'register' | 'reset';
 
 export interface UserSessionProfile {
   id: number;
   email: string;
   defaultPage: StartPageMode;
+  defaultSort: SortModePreference;
 }
 
 export interface UserRecord extends UserSessionProfile {
@@ -35,6 +37,10 @@ function safeEqualText(a: string, b: string): boolean {
   const bufB = Buffer.from(b, 'utf-8');
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function normalizeSortPreference(raw: unknown): SortModePreference {
+  return raw === 'alphabetical' || raw === 'frequency' ? raw : 'distance';
 }
 
 /**
@@ -104,7 +110,7 @@ class AuthRepository {
     }
 
     const [rows] = await pool.query<RowDataPacket[]>(
-      'SELECT id, email, password_hash, status, default_page FROM users WHERE email = ? LIMIT 1',
+      'SELECT id, email, password_hash, status, default_page, default_sort FROM users WHERE email = ? LIMIT 1',
       [email]
     );
     if (rows.length === 0) return null;
@@ -115,6 +121,7 @@ class AuthRepository {
       passwordHash: String(r.password_hash),
       status: Number(r.status),
       defaultPage: r.default_page === 'map' ? 'map' : 'home',
+      defaultSort: normalizeSortPreference(r.default_sort),
     };
   }
 
@@ -135,13 +142,14 @@ class AuthRepository {
         id: mem.id,
         email: mem.email,
         defaultPage: mem.defaultPage,
+        defaultSort: mem.defaultSort,
       };
       this.cacheUserProfile(profile);
       return profile;
     }
 
     const [rows] = await pool.query<RowDataPacket[]>(
-      'SELECT id, email, default_page FROM users WHERE id = ? AND status = 1 LIMIT 1',
+      'SELECT id, email, default_page, default_sort FROM users WHERE id = ? AND status = 1 LIMIT 1',
       [userId]
     );
     if (rows.length === 0) {
@@ -153,6 +161,7 @@ class AuthRepository {
       id: Number(r.id),
       email: String(r.email),
       defaultPage: r.default_page === 'map' ? 'map' : 'home',
+      defaultSort: normalizeSortPreference(r.default_sort),
     };
     this.cacheUserProfile(profile);
     return profile;
@@ -165,7 +174,7 @@ class AuthRepository {
     }
 
     const [rows] = await pool.query<RowDataPacket[]>(
-      'SELECT id, email, password_hash, status, default_page FROM users WHERE id = ? AND status = 1 LIMIT 1',
+      'SELECT id, email, password_hash, status, default_page, default_sort FROM users WHERE id = ? AND status = 1 LIMIT 1',
       [userId]
     );
     if (rows.length === 0) return null;
@@ -176,6 +185,7 @@ class AuthRepository {
       passwordHash: String(r.password_hash),
       status: Number(r.status),
       defaultPage: r.default_page === 'map' ? 'map' : 'home',
+      defaultSort: normalizeSortPreference(r.default_sort),
     };
   }
 
@@ -193,20 +203,61 @@ class AuthRepository {
     ]);
   }
 
-  async updateUserDefaultPage(
+  async updateUserPreferences(
     userId: number,
-    defaultPage: StartPageMode
-  ): Promise<StartPageMode> {
-    const clean: StartPageMode = defaultPage === 'map' ? 'map' : 'home';
+    patch: {
+      defaultPage?: StartPageMode;
+      defaultSort?: SortModePreference;
+    }
+  ): Promise<{ defaultPage: StartPageMode; defaultSort: SortModePreference }> {
+    const sets: string[] = [];
+    const params: Array<string | number> = [];
+
+    const nextPage: StartPageMode | undefined =
+      patch.defaultPage === 'home' || patch.defaultPage === 'map'
+        ? patch.defaultPage
+        : undefined;
+    const nextSort: SortModePreference | undefined =
+      patch.defaultSort === 'distance' ||
+      patch.defaultSort === 'alphabetical' ||
+      patch.defaultSort === 'frequency'
+        ? patch.defaultSort
+        : undefined;
+
+    if (nextPage !== undefined) {
+      sets.push('default_page = ?');
+      params.push(nextPage);
+    }
+    if (nextSort !== undefined) {
+      sets.push('default_sort = ?');
+      params.push(nextSort);
+    }
+
     this.invalidateUserSessionCache(userId);
     const pool = database.getPool();
     if (!pool) {
       const found = this.memUsers.find((u) => u.id === userId);
-      if (found) found.defaultPage = clean;
-      return clean;
+      if (found) {
+        if (nextPage !== undefined) found.defaultPage = nextPage;
+        if (nextSort !== undefined) found.defaultSort = nextSort;
+        return { defaultPage: found.defaultPage, defaultSort: found.defaultSort };
+      }
+      return {
+        defaultPage: nextPage ?? 'home',
+        defaultSort: nextSort ?? 'distance',
+      };
     }
-    await pool.query('UPDATE users SET default_page = ? WHERE id = ?', [clean, userId]);
-    return clean;
+
+    if (sets.length > 0) {
+      params.push(userId);
+      await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, params);
+    }
+
+    const updated = await this.findActiveSessionUser(userId);
+    return {
+      defaultPage: updated?.defaultPage ?? nextPage ?? 'home',
+      defaultSort: updated?.defaultSort ?? nextSort ?? 'distance',
+    };
   }
 
   async checkRateLimitAndCreateCode(
@@ -372,11 +423,12 @@ class AuthRepository {
         passwordHash,
         status: 1,
         defaultPage: 'home',
+        defaultSort: 'distance',
       };
       this.memUsers.push(user);
       await statsRepository.recordNewUserRegistration();
       this.clearVerifyFailures(email);
-      return { id: user.id, email: user.email, defaultPage: 'home' };
+      return { id: user.id, email: user.email, defaultPage: 'home', defaultSort: 'distance' };
     }
 
     const profile = await database.withTransaction<UserSessionProfile>(async (conn) => {
@@ -415,12 +467,12 @@ class AuthRepository {
       );
 
       const [insUser] = await conn.query<ResultSetHeader>(
-        "INSERT INTO users (email, password_hash, status, default_page) VALUES (?, ?, 1, 'home')",
+        "INSERT INTO users (email, password_hash, status, default_page, default_sort) VALUES (?, ?, 1, 'home', 'distance')",
         [email, passwordHash]
       );
       await statsRepository.recordNewUserRegistration(conn);
 
-      return { id: Number(insUser.insertId), email, defaultPage: 'home' };
+      return { id: Number(insUser.insertId), email, defaultPage: 'home', defaultSort: 'distance' };
     });
 
     this.clearVerifyFailures(email);
@@ -454,12 +506,17 @@ class AuthRepository {
       });
       user.passwordHash = newPasswordHash;
       this.clearVerifyFailures(email);
-      return { id: user.id, email: user.email, defaultPage: user.defaultPage };
+      return {
+        id: user.id,
+        email: user.email,
+        defaultPage: user.defaultPage,
+        defaultSort: user.defaultSort,
+      };
     }
 
     const profile = await database.withTransaction<UserSessionProfile>(async (conn) => {
       const [userRows] = await conn.query<RowDataPacket[]>(
-        'SELECT id, email, default_page FROM users WHERE email = ? AND status = 1 LIMIT 1 FOR UPDATE',
+        'SELECT id, email, default_page, default_sort FROM users WHERE email = ? AND status = 1 LIMIT 1 FOR UPDATE',
         [email]
       );
       if (userRows.length === 0) {
@@ -502,6 +559,7 @@ class AuthRepository {
         id: userId,
         email: String(userRows[0].email),
         defaultPage: userRows[0].default_page === 'map' ? 'map' : 'home',
+        defaultSort: normalizeSortPreference(userRows[0].default_sort),
       };
     });
 

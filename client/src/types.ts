@@ -6,6 +6,8 @@ export type PortStatusLabel = '可用' | '将满' | '占用' | '故障' | '离�
 
 export type StartPageMode = 'home' | 'map';
 
+export type SortMode = 'distance' | 'alphabetical' | 'frequency';
+
 export type UsageActionType =
   | 'launch_miniprogram'
   | 'expand'
@@ -79,6 +81,7 @@ export interface AuthSessionResponse {
   token: string;
   user: AuthUser;
   defaultPage?: StartPageMode;
+  defaultSort?: SortMode;
   pinnedSuids: string[];
   searchHistory: CampusSearchHistory;
   frequencyScores: Record<string, number>;
