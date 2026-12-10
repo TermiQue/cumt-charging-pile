@@ -71,7 +71,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const [scrolled, setScrolled] = useState(false);
   const [mountMenuBody, setMountMenuBody] = useState(menuExpanded);
 
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
+  const [authMode, setAuthMode] = useState<'manage' | 'login' | 'register' | 'reset'>('manage');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [verifyCode, setVerifyCode] = useState('');
@@ -119,14 +119,12 @@ export const TopNav: React.FC<TopNavProps> = ({
     setCurrentPw('');
     setNextPw('');
     setPwNotice(null);
-    if (authMode === 'reset') {
-      setAuthMode('login');
-    }
     const t = window.setTimeout(() => {
       setMountMenuBody(false);
+      setAuthMode('manage');
     }, 360);
     return () => window.clearTimeout(t);
-  }, [menuExpanded, authMode]);
+  }, [menuExpanded]);
 
   useEffect(() => {
     let raf1 = 0;
@@ -325,7 +323,7 @@ export const TopNav: React.FC<TopNavProps> = ({
       setPassword('');
       setVerifyCode('');
       setFeedback(null);
-      setAuthMode('login');
+      setAuthMode('manage');
       onAuthSuccess(session);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '操作失败，请稍后重试';
@@ -588,11 +586,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         }}
       >
         <div className="overflow-hidden min-h-0">
-          <div
-            className={`pt-3.5 ${
-              !currentUser ? 'pb-3.5 border-b border-white/10' : 'pb-0.5'
-            } flex items-start justify-between gap-3`}
-          >
+          <div className="pt-3.5 pb-0.5 flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0 space-y-2">
               {(
                 [
@@ -888,54 +882,66 @@ export const TopNav: React.FC<TopNavProps> = ({
               </button>
             </div>
           ) : (
-            /* 未登录菜单：上方提供与已登录一致的本地管理界面（无账户栏与退出按钮），下方为登录/注册/重置密码表单 */
+            /* 未登录菜单：「管理 / 登录 / 注册」独立分栏，展开菜单默认进入「管理」 */
             <div className="w-full max-w-[360px] text-white my-auto py-2">
-              {managementSection}
+              {authMode === 'reset' ? (
+                <div className="flex items-center justify-between border-b border-white/15 pb-3 mb-5">
+                  <span className="text-[17px] font-medium text-white">重置密码</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setFeedback(null);
+                    }}
+                    className="text-xs text-white/60 hover:text-white transition-colors"
+                  >
+                    返回登录
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-6 border-b border-white/15 pb-3 mb-5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('manage');
+                      setFeedback(null);
+                    }}
+                    className={`text-[17px] font-medium transition-colors ${
+                      authMode === 'manage' ? 'text-white' : 'text-white/50 hover:text-white/80'
+                    }`}
+                  >
+                    管理
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setFeedback(null);
+                    }}
+                    className={`text-[17px] font-medium transition-colors ${
+                      authMode === 'login' ? 'text-white' : 'text-white/50 hover:text-white/80'
+                    }`}
+                  >
+                    登录
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('register');
+                      setFeedback(null);
+                    }}
+                    className={`text-[17px] font-medium transition-colors ${
+                      authMode === 'register' ? 'text-white' : 'text-white/50 hover:text-white/80'
+                    }`}
+                  >
+                    注册
+                  </button>
+                </div>
+              )}
 
-              <div className="mt-6">
-                {authMode === 'reset' ? (
-                  <div className="flex items-center justify-between border-b border-white/15 pb-3 mb-5">
-                    <span className="text-[17px] font-medium text-white">重置密码</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('login');
-                        setFeedback(null);
-                      }}
-                      className="text-xs text-white/60 hover:text-white transition-colors"
-                    >
-                      返回登录
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-6 border-b border-white/15 pb-3 mb-5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('login');
-                        setFeedback(null);
-                      }}
-                      className={`text-[17px] font-medium transition-colors ${
-                        authMode === 'login' ? 'text-white' : 'text-white/50 hover:text-white/80'
-                      }`}
-                    >
-                      登录
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('register');
-                        setFeedback(null);
-                      }}
-                      className={`text-[17px] font-medium transition-colors ${
-                        authMode === 'register' ? 'text-white' : 'text-white/50 hover:text-white/80'
-                      }`}
-                    >
-                      注册
-                    </button>
-                  </div>
-                )}
-
+              {authMode === 'manage' ? (
+                managementSection
+              ) : (
                 <form
                   key={authMode}
                   action={
@@ -1082,12 +1088,12 @@ export const TopNav: React.FC<TopNavProps> = ({
                       : '验证并注册'}
                   </button>
                 </form>
-              </div>
+              )}
             </div>
           )}
 
           <footer className="w-full pb-6 pt-4 text-center text-[12px] text-white/45 tracking-wide shrink-0 space-y-1">
-            {!currentUser && (
+            {!currentUser && authMode === 'manage' && (
               <p className="text-[11.5px] text-white/40">信息保存在本地，登录后将上传云端</p>
             )}
             <p>由 TermiQue 开发</p>
