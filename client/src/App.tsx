@@ -983,6 +983,8 @@ export const App: React.FC = () => {
     (targetCampus: CampusCode, keyword: string) => {
       hasManualNavChoiceRef.current = true;
       setMenuExpanded(false);
+      setSearchFocused(false);
+      searchInputRef.current?.blur();
       setActivePage('home');
       setExpandedSuid(null);
       flushDeferredPinOrderNow();
@@ -1264,6 +1266,8 @@ export const App: React.FC = () => {
                         filteredPiles.slice(0, 4).map((p) => p.suid)
                       );
                     }
+                    setSearchFocused(false);
+                    searchInputRef.current?.blur();
                   }}
                   className="relative flex items-center h-9 lg:h-10 px-3 rounded-lg border border-black/10 focus-within:border-[#161617]/35 bg-white transition-colors"
                 >
@@ -1386,9 +1390,11 @@ export const App: React.FC = () => {
                       <button
                         type="button"
                         onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
+                        onClick={(e) => {
                           setSearchQuery(kw);
                           setSearchFocused(false);
+                          searchInputRef.current?.blur();
+                          e.currentTarget.blur();
                         }}
                         className="pl-2 pr-1 py-0.5 hover:text-[#161617]"
                       >
