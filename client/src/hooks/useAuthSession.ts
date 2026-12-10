@@ -3,18 +3,18 @@ import {
   addRemoteSearchHistory,
   ApiRequestError,
   clearFrequencyRecordsOnlyApi,
+  clearLegacyLocalSearchHistory,
   clearSearchHistoryOnlyApi,
   fetchCurrentSession,
   getLocalSearchHistory,
   getStoredAuthToken,
-  getStoredDefaultStartPage,
   movePinnedChargingPile,
   pinChargingPile,
   removeRemoteSearchHistory,
   reportPileUsage,
-  saveLocalSearchHistory,
   setStoredAuthToken,
   setStoredDefaultStartPage,
+  syncLocalActivityToCloudApi,
   unpinChargingPile,
   updateUserPreferencesApi,
 } from '../api';
@@ -28,7 +28,24 @@ import {
   StartPageMode,
   UsageActionType,
 } from '../types';
-import { mergeCampusHistoryLists } from '../utils/pileUtils';
+import {
+  clearGuestFrequencyRecords,
+  clearSyncedGuestActivity,
+  extractPendingGuestSyncPayload,
+  getCachedCloudSnapshot,
+  getGuestEffectiveFreqScores,
+  getGuestExplicitDefaultPage,
+  getGuestPinnedSuids,
+  getGuestSearchHistory,
+  getInitialStartPage,
+  mergeLocalAndCloudOptimistic,
+  moveGuestPinnedPile,
+  recordGuestPileUsage,
+  saveCachedCloudSnapshot,
+  saveGuestExplicitDefaultPage,
+  saveGuestSearchHistory,
+  toggleGuestPinnedPile,
+} from '../utils/localActivityStorage';
 import { emitTelemetryBehavior } from '../utils/telemetry';
 
 const MAX_SEARCH_HISTORY = 5;
@@ -59,26 +76,64 @@ export function useAuthSession({
   const [authToken, setAuthToken] = useState<string | null>(() => getStoredAuthToken());
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [defaultStartPage, setDefaultStartPage] = useState<StartPageMode>(() =>
-    getStoredDefaultStartPage()
+    getInitialStartPage()
   );
 
-  const [pinnedSuids, setPinnedSuids] = useState<string[]>([]);
-  const [sortPinnedSuids, setSortPinnedSuids] = useState<string[]>([]);
+  // 首帧同步初始化：已持 Token 时读取云端快启镜像，未登录时直接读取浏览器本地持久化（置顶、频率、搜索历史、默认入口）
+  const [pinnedSuids, setPinnedSuids] = useState<string[]>(() => {
+    const token = getStoredAuthToken();
+    if (token) {
+      return getCachedCloudSnapshot()?.pinnedSuids ?? [];
+    }
+    return getGuestPinnedSuids();
+  });
+  const [sortPinnedSuids, setSortPinnedSuids] = useState<string[]>(() => {
+    const token = getStoredAuthToken();
+    if (token) {
+      return getCachedCloudSnapshot()?.pinnedSuids ?? [];
+    }
+    return getGuestPinnedSuids();
+  });
   const [pinBusy, setPinBusy] = useState(false);
 
-  const [searchHistory, setSearchHistory] = useState<CampusSearchHistory>(() =>
-    getLocalSearchHistory()
-  );
-  const [frequencyScores, setFrequencyScores] = useState<Record<string, number>>({});
-  const [freqSortSnapshot, setFreqSortSnapshot] = useState<Record<string, number>>({});
+  const [searchHistory, setSearchHistory] = useState<CampusSearchHistory>(() => {
+    const token = getStoredAuthToken();
+    if (token) {
+      return getCachedCloudSnapshot()?.searchHistory ?? getLocalSearchHistory();
+    }
+    return getGuestSearchHistory();
+  });
+  const [frequencyScores, setFrequencyScores] = useState<Record<string, number>>(() => {
+    const token = getStoredAuthToken();
+    if (token) {
+      return getCachedCloudSnapshot()?.frequencyScores ?? {};
+    }
+    return getGuestEffectiveFreqScores();
+  });
+  const [freqSortSnapshot, setFreqSortSnapshot] = useState<Record<string, number>>(() => {
+    const token = getStoredAuthToken();
+    if (token) {
+      return getCachedCloudSnapshot()?.frequencyScores ?? {};
+    }
+    return getGuestEffectiveFreqScores();
+  });
   const [clearingFreq, setClearingFreq] = useState(false);
   const [freqClearedFlash, setFreqClearedFlash] = useState(false);
 
-  const pinnedSuidsRef = useRef<string[]>([]);
+  const pinnedSuidsRef = useRef<string[]>(pinnedSuids);
   pinnedSuidsRef.current = pinnedSuids;
 
-  const frequencyScoresRef = useRef<Record<string, number>>({});
+  const frequencyScoresRef = useRef<Record<string, number>>(frequencyScores);
   frequencyScoresRef.current = frequencyScores;
+
+  const searchHistoryRef = useRef<CampusSearchHistory>(searchHistory);
+  searchHistoryRef.current = searchHistory;
+
+  const defaultStartPageRef = useRef<StartPageMode>(defaultStartPage);
+  defaultStartPageRef.current = defaultStartPage;
+
+  const catalogMapRef = useRef<Map<string, PileCatalogBrief>>(catalogMap);
+  catalogMapRef.current = catalogMap;
 
   const activeExpandedSuidRef = useRef<string | null>(activeExpandedSuid);
   activeExpandedSuidRef.current = activeExpandedSuid;
@@ -87,6 +142,23 @@ export function useAuthSession({
 
   const lastInspectReportMapRef = useRef<Map<string, number>>(new Map());
   const lastMapGroupReportRef = useRef<Map<string, number>>(new Map());
+
+  const persistCloudMirror = useCallback(
+    (patch: Partial<{
+      pinnedSuids: string[];
+      frequencyScores: Record<string, number>;
+      searchHistory: CampusSearchHistory;
+      defaultPage: StartPageMode;
+    }>) => {
+      saveCachedCloudSnapshot({
+        pinnedSuids: patch.pinnedSuids ?? pinnedSuidsRef.current,
+        frequencyScores: patch.frequencyScores ?? frequencyScoresRef.current,
+        searchHistory: patch.searchHistory ?? searchHistoryRef.current,
+        defaultPage: patch.defaultPage ?? defaultStartPageRef.current,
+      });
+    },
+    []
+  );
 
   useEffect(() => {
     return () => {
@@ -124,112 +196,217 @@ export function useAuthSession({
     setSortPinnedSuids(pinnedSuidsRef.current);
   }, []);
 
-  // 页面启动恢复登录态
+  // 页面启动恢复登录态（若存在未上云的本地访客置顶/频率/搜索历史/默认入口设置则自动补同步至云端）
   useEffect(() => {
     const token = getStoredAuthToken();
     if (!token) return;
+
     void fetchCurrentSession(token)
-      .then((res) => {
-        const prefPage: StartPageMode = res.defaultPage === 'map' ? 'map' : 'home';
+      .then(async (res) => {
+        const cloudPrefPage: StartPageMode = res.defaultPage === 'map' ? 'map' : 'home';
         setAuthToken(token);
         setCurrentUser(res.user);
-        setDefaultStartPage(prefPage);
-        setStoredDefaultStartPage(prefPage);
-        onSyncInitialPage(prefPage);
 
-        setPinnedSuids(res.pinnedSuids);
-        setSortPinnedSuids(res.pinnedSuids);
-        setFrequencyScores(res.frequencyScores || {});
-        setFreqSortSnapshot(res.frequencyScores || {});
-        setSearchHistory((localPrev) => {
-          const merged: CampusSearchHistory = {
-            nh: mergeCampusHistoryLists(res.searchHistory?.nh || [], localPrev.nh, MAX_SEARCH_HISTORY),
-            wc: mergeCampusHistoryLists(res.searchHistory?.wc || [], localPrev.wc, MAX_SEARCH_HISTORY),
-          };
-          saveLocalSearchHistory(merged);
-          return merged;
-        });
+        const pendingGuest = extractPendingGuestSyncPayload();
+        if (pendingGuest) {
+          try {
+            const synced = await syncLocalActivityToCloudApi(token, pendingGuest);
+            clearSyncedGuestActivity();
+            clearLegacyLocalSearchHistory();
+            const syncedPage: StartPageMode = synced.defaultPage === 'map' ? 'map' : 'home';
+            setDefaultStartPage(syncedPage);
+            setStoredDefaultStartPage(syncedPage);
+            onSyncInitialPage(syncedPage);
+            setPinnedSuids(synced.pinnedSuids);
+            setSortPinnedSuids(synced.pinnedSuids);
+            setFrequencyScores(synced.frequencyScores || {});
+            setFreqSortSnapshot(synced.frequencyScores || {});
+            setSearchHistory(synced.searchHistory);
+            saveCachedCloudSnapshot({
+              pinnedSuids: synced.pinnedSuids,
+              frequencyScores: synced.frequencyScores || {},
+              searchHistory: synced.searchHistory,
+              defaultPage: syncedPage,
+            });
+            onScheduleLazyFlush();
+            return;
+          } catch {
+            // 网络瞬断时先使用乐观合并值展示，保留 guest 暂存待下次重试
+          }
+        }
+
+        const opt = mergeLocalAndCloudOptimistic(
+          res.pinnedSuids,
+          res.frequencyScores || {},
+          res.searchHistory,
+          cloudPrefPage,
+          pendingGuest
+        );
+        clearLegacyLocalSearchHistory();
+        setDefaultStartPage(opt.defaultPage);
+        setStoredDefaultStartPage(opt.defaultPage);
+        onSyncInitialPage(opt.defaultPage);
+        setPinnedSuids(opt.pinnedSuids);
+        setSortPinnedSuids(opt.pinnedSuids);
+        setFrequencyScores(opt.frequencyScores);
+        setFreqSortSnapshot(opt.frequencyScores);
+        setSearchHistory(opt.searchHistory);
+        saveCachedCloudSnapshot(opt);
         onScheduleLazyFlush();
       })
       .catch(() => {
+        // 登录令牌失效：退回纯净本地访客持久化状态
         setStoredAuthToken(null);
         setStoredDefaultStartPage(null);
+        saveCachedCloudSnapshot(null);
+        clearLegacyLocalSearchHistory();
         setAuthToken(null);
         setCurrentUser(null);
-        setDefaultStartPage('home');
-        setPinnedSuids([]);
-        setSortPinnedSuids([]);
-        setFrequencyScores({});
-        setFreqSortSnapshot({});
+
+        const guestPage = getGuestExplicitDefaultPage() ?? 'home';
+        const guestPins = getGuestPinnedSuids();
+        const guestFreq = getGuestEffectiveFreqScores();
+        const guestHistory = getGuestSearchHistory();
+        setDefaultStartPage(guestPage);
+        setPinnedSuids(guestPins);
+        setSortPinnedSuids(guestPins);
+        setFrequencyScores(guestFreq);
+        setFreqSortSnapshot(guestFreq);
+        setSearchHistory(guestHistory);
       });
   }, [onScheduleLazyFlush, onSyncInitialPage]);
 
+  // 登录 / 注册 / 重置密码成功：立即将未登录期间本地置顶、衰减频率分、搜索历史与默认入口平滑合并上云并清空访客暂存
   const handleAuthSuccess = useCallback(
     (session: AuthSessionResponse) => {
-      const prefPage: StartPageMode = session.defaultPage === 'map' ? 'map' : 'home';
+      const cloudPrefPage: StartPageMode = session.defaultPage === 'map' ? 'map' : 'home';
+      const pendingGuest = extractPendingGuestSyncPayload();
+
+      const optimistic = mergeLocalAndCloudOptimistic(
+        session.pinnedSuids,
+        session.frequencyScores || {},
+        session.searchHistory,
+        cloudPrefPage,
+        pendingGuest
+      );
+
       setStoredAuthToken(session.token);
-      setStoredDefaultStartPage(prefPage);
+      setStoredDefaultStartPage(optimistic.defaultPage);
+      clearLegacyLocalSearchHistory();
       setAuthToken(session.token);
       setCurrentUser(session.user);
-      setDefaultStartPage(prefPage);
-      onSyncInitialPage(prefPage);
+      setDefaultStartPage(optimistic.defaultPage);
+      onSyncInitialPage(optimistic.defaultPage);
 
-      setPinnedSuids(session.pinnedSuids);
-      setSortPinnedSuids(session.pinnedSuids);
-      setFrequencyScores(session.frequencyScores || {});
-      setFreqSortSnapshot(session.frequencyScores || {});
-      setSearchHistory((localPrev) => {
-        const merged: CampusSearchHistory = {
-          nh: mergeCampusHistoryLists(session.searchHistory?.nh || [], localPrev.nh, MAX_SEARCH_HISTORY),
-          wc: mergeCampusHistoryLists(session.searchHistory?.wc || [], localPrev.wc, MAX_SEARCH_HISTORY),
-        };
-        saveLocalSearchHistory(merged);
-        return merged;
-      });
+      setPinnedSuids(optimistic.pinnedSuids);
+      setSortPinnedSuids(optimistic.pinnedSuids);
+      setFrequencyScores(optimistic.frequencyScores);
+      setFreqSortSnapshot(optimistic.frequencyScores);
+      setSearchHistory(optimistic.searchHistory);
+      saveCachedCloudSnapshot(optimistic);
       onScheduleLazyFlush();
+
+      if (pendingGuest) {
+        void syncLocalActivityToCloudApi(session.token, pendingGuest)
+          .then((synced) => {
+            clearSyncedGuestActivity();
+            const syncedPage: StartPageMode = synced.defaultPage === 'map' ? 'map' : 'home';
+            setDefaultStartPage(syncedPage);
+            setStoredDefaultStartPage(syncedPage);
+            onSyncInitialPage(syncedPage);
+            setPinnedSuids(synced.pinnedSuids);
+            setSortPinnedSuids(synced.pinnedSuids);
+            setFrequencyScores(synced.frequencyScores || {});
+            setFreqSortSnapshot(synced.frequencyScores || {});
+            setSearchHistory(synced.searchHistory);
+            saveCachedCloudSnapshot({
+              pinnedSuids: synced.pinnedSuids,
+              frequencyScores: synced.frequencyScores || {},
+              searchHistory: synced.searchHistory,
+              defaultPage: syncedPage,
+            });
+            onScheduleLazyFlush();
+          })
+          .catch(() => {
+            // 若瞬时网络波动失败，保留本地 guest 数据在下次会话校验时自动补同步
+          });
+      }
     },
     [onScheduleLazyFlush, onSyncInitialPage]
   );
 
+  // 退出登录：彻底剥离云端账号缓存，切换回干净的本地访客模式（避免账号数据残留或污染下一位登录账号）
   const handleLogout = useCallback(() => {
     setStoredAuthToken(null);
     setStoredDefaultStartPage(null);
+    saveCachedCloudSnapshot(null);
+    clearLegacyLocalSearchHistory();
     setAuthToken(null);
     setCurrentUser(null);
-    setDefaultStartPage('home');
-    setPinnedSuids([]);
-    setSortPinnedSuids([]);
-    setFrequencyScores({});
-    setFreqSortSnapshot({});
-    onFallbackSortFromFrequency();
+
+    const guestPage = getGuestExplicitDefaultPage() ?? 'home';
+    const guestPins = getGuestPinnedSuids();
+    const guestFreq = getGuestEffectiveFreqScores();
+    const guestHistory = getGuestSearchHistory();
+
+    setDefaultStartPage(guestPage);
+    setSearchHistory(guestHistory);
+    setPinnedSuids(guestPins);
+    setSortPinnedSuids(guestPins);
+    setFrequencyScores(guestFreq);
+    setFreqSortSnapshot(guestFreq);
+
+    if (Object.keys(guestFreq).length === 0) {
+      onFallbackSortFromFrequency();
+    }
   }, [onFallbackSortFromFrequency]);
 
   const handleChangeDefaultStartPage = useCallback(
     (nextMode: StartPageMode) => {
       setDefaultStartPage(nextMode);
-      setStoredDefaultStartPage(nextMode);
+      defaultStartPageRef.current = nextMode;
+
       if (authToken && currentUser) {
+        setStoredDefaultStartPage(nextMode);
+        persistCloudMirror({ defaultPage: nextMode });
         void updateUserPreferencesApi(authToken, nextMode)
           .then((saved) => {
             setDefaultStartPage(saved);
+            defaultStartPageRef.current = saved;
             setStoredDefaultStartPage(saved);
+            persistCloudMirror({ defaultPage: saved });
           })
           .catch(() => {});
+        return;
       }
+
+      // 未登录用户：显式持久化在本地访客配置，刷新即刻生效并在登录后自动上传云端
+      saveGuestExplicitDefaultPage(nextMode);
     },
-    [authToken, currentUser]
+    [authToken, currentUser, persistCloudMirror]
   );
 
   const trackUsage = useCallback(
     (suids: string[], action: UsageActionType) => {
-      if (!authToken || !currentUser || suids.length === 0) return;
-      void reportPileUsage(authToken, suids, action)
-        .then((nextScores) => {
-          setFrequencyScores(nextScores);
-        })
-        .catch(() => {});
+      if (suids.length === 0) return;
+
+      if (authToken && currentUser) {
+        void reportPileUsage(authToken, suids, action)
+          .then((nextScores) => {
+            setFrequencyScores(nextScores);
+            frequencyScoresRef.current = nextScores;
+            persistCloudMirror({ frequencyScores: nextScores });
+          })
+          .catch(() => {});
+        return;
+      }
+
+      // 未登录用户：在浏览器 localStorage 中执行完全同构的 14 天指数半衰期频率累加
+      const localScores = recordGuestPileUsage(suids, action);
+      setFrequencyScores(localScores);
+      frequencyScoresRef.current = localScores;
     },
-    [authToken, currentUser]
+    [authToken, currentUser, persistCloudMirror]
   );
 
   const handleInspectPort = useCallback(
@@ -245,10 +422,9 @@ export function useAuthSession({
         portNumber: portNumber ?? null,
       });
 
-      if (!authToken || !currentUser) return;
       trackUsage([suid], 'inspect_port');
     },
-    [authToken, currentUser, trackUsage]
+    [trackUsage]
   );
 
   const handleTrackMapGroupVisit = useCallback(
@@ -266,10 +442,9 @@ export function useAuthSession({
         relatedSuids: suids,
       });
 
-      if (!authToken || !currentUser) return;
       trackUsage(suids, 'map_group');
     },
-    [authToken, currentUser, trackUsage]
+    [trackUsage]
   );
 
   const commitSearchKeyword = useCallback(
@@ -277,18 +452,22 @@ export function useAuthSession({
       const kw = rawKw.trim().slice(0, 32);
       if (!kw) return;
 
-      setSearchHistory((prev) => {
-        const filtered = prev[targetCampus].filter(
-          (item) => item !== kw && !kw.startsWith(item)
-        );
-        const nextList = [kw, ...filtered].slice(0, MAX_SEARCH_HISTORY);
-        const nextHistory: CampusSearchHistory = {
-          ...prev,
-          [targetCampus]: nextList,
-        };
-        saveLocalSearchHistory(nextHistory);
-        return nextHistory;
-      });
+      const prev = searchHistoryRef.current;
+      const filtered = prev[targetCampus].filter(
+        (item) => item !== kw && !kw.startsWith(item)
+      );
+      const nextHistory: CampusSearchHistory = {
+        ...prev,
+        [targetCampus]: [kw, ...filtered].slice(0, MAX_SEARCH_HISTORY),
+      };
+      searchHistoryRef.current = nextHistory;
+      setSearchHistory(nextHistory);
+
+      if (authToken && currentUser) {
+        persistCloudMirror({ searchHistory: nextHistory });
+      } else {
+        saveGuestSearchHistory(nextHistory);
+      }
 
       if (matchedSuids && matchedSuids.length >= 1) {
         emitTelemetryBehavior({
@@ -299,58 +478,67 @@ export function useAuthSession({
         });
       }
 
+      if (matchedSuids && matchedSuids.length >= 1 && matchedSuids.length <= 4) {
+        trackUsage(matchedSuids, 'search_hit');
+      }
+
       if (authToken && currentUser) {
         void addRemoteSearchHistory(authToken, targetCampus, kw)
           .then((remote) => {
+            searchHistoryRef.current = remote;
             setSearchHistory(remote);
-            saveLocalSearchHistory(remote);
+            persistCloudMirror({ searchHistory: remote });
           })
           .catch(() => {});
-
-        if (matchedSuids && matchedSuids.length >= 1 && matchedSuids.length <= 4) {
-          trackUsage(matchedSuids, 'search_hit');
-        }
       }
     },
-    [authToken, currentUser, trackUsage]
+    [authToken, currentUser, trackUsage, persistCloudMirror]
   );
 
   const handleDeleteSearchKeyword = useCallback(
     (targetCampus: CampusCode, kw: string) => {
-      setSearchHistory((prev) => {
-        const nextHistory: CampusSearchHistory = {
-          ...prev,
-          [targetCampus]: prev[targetCampus].filter((item) => item !== kw),
-        };
-        saveLocalSearchHistory(nextHistory);
-        return nextHistory;
-      });
+      const prev = searchHistoryRef.current;
+      const nextHistory: CampusSearchHistory = {
+        ...prev,
+        [targetCampus]: prev[targetCampus].filter((item) => item !== kw),
+      };
+      searchHistoryRef.current = nextHistory;
+      setSearchHistory(nextHistory);
 
       if (authToken && currentUser) {
+        persistCloudMirror({ searchHistory: nextHistory });
         void removeRemoteSearchHistory(authToken, targetCampus, kw)
           .then((remote) => {
+            searchHistoryRef.current = remote;
             setSearchHistory(remote);
-            saveLocalSearchHistory(remote);
+            persistCloudMirror({ searchHistory: remote });
           })
           .catch(() => {});
+        return;
       }
+
+      saveGuestSearchHistory(nextHistory);
     },
-    [authToken, currentUser]
+    [authToken, currentUser, persistCloudMirror]
   );
 
   const handleClearSearchHistory = useCallback(async () => {
     const empty: CampusSearchHistory = { nh: [], wc: [] };
+    searchHistoryRef.current = empty;
     setSearchHistory(empty);
-    saveLocalSearchHistory(empty);
 
     if (authToken && currentUser) {
+      persistCloudMirror({ searchHistory: empty });
       try {
         await clearSearchHistoryOnlyApi(authToken);
       } catch {
         // ignore
       }
+      return;
     }
-  }, [authToken, currentUser]);
+
+    saveGuestSearchHistory(empty);
+  }, [authToken, currentUser, persistCloudMirror]);
 
   const handleClearFrequencyRecords = useCallback(async () => {
     if (clearingFreq) return;
@@ -364,6 +552,9 @@ export function useAuthSession({
     try {
       if (authToken && currentUser) {
         await clearFrequencyRecordsOnlyApi(authToken);
+        persistCloudMirror({ frequencyScores: {} });
+      } else {
+        clearGuestFrequencyRecords();
       }
       setFreqClearedFlash(true);
       window.setTimeout(() => setFreqClearedFlash(false), 1400);
@@ -372,43 +563,62 @@ export function useAuthSession({
     } finally {
       setClearingFreq(false);
     }
-  }, [authToken, currentUser, clearingFreq]);
+  }, [authToken, currentUser, clearingFreq, persistCloudMirror]);
 
   const snapshotFrequencyOrder = useCallback(() => {
+    if (!authToken || !currentUser) {
+      const freshGuestScores = getGuestEffectiveFreqScores();
+      setFrequencyScores(freshGuestScores);
+      frequencyScoresRef.current = freshGuestScores;
+      setFreqSortSnapshot(freshGuestScores);
+      return;
+    }
     setFreqSortSnapshot(frequencyScoresRef.current);
-  }, []);
+  }, [authToken, currentUser]);
+
+  const applyNewPinnedList = useCallback(
+    (nextPinned: string[], suid: string, currentlyPinned: boolean) => {
+      setPinnedSuids(nextPinned);
+      pinnedSuidsRef.current = nextPinned;
+
+      emitTelemetryBehavior({
+        eventType: currentlyPinned ? 'unpin_pile' : 'pin_pile',
+        targetSuid: suid,
+      });
+
+      const deferReorder =
+        !menuExpanded && currentlyPinned && activeExpandedSuidRef.current === suid;
+
+      if (!deferReorder) {
+        setSortPinnedSuids(nextPinned);
+      }
+      onScheduleLazyFlush();
+
+      if (!deferReorder && !currentlyPinned && onScrollPinnedExpandedOnHome) {
+        onScrollPinnedExpandedOnHome(suid);
+      }
+    },
+    [menuExpanded, onScheduleLazyFlush, onScrollPinnedExpandedOnHome]
+  );
 
   const handlePinToggle = useCallback(
     async (suid: string, currentlyPinned: boolean) => {
+      if (pinBusy) return;
+
+      // 未登录用户：直接通过浏览器本地持久化置顶/取消置顶
       if (!authToken || !currentUser) {
-        onOpenAuthMenu();
+        const nextPinned = toggleGuestPinnedPile(suid, currentlyPinned);
+        applyNewPinnedList(nextPinned, suid, currentlyPinned);
         return;
       }
-      if (pinBusy) return;
 
       setPinBusy(true);
       try {
         const nextPinned = currentlyPinned
           ? await unpinChargingPile(authToken, suid)
           : await pinChargingPile(authToken, suid);
-        setPinnedSuids(nextPinned);
-
-        emitTelemetryBehavior({
-          eventType: currentlyPinned ? 'unpin_pile' : 'pin_pile',
-          targetSuid: suid,
-        });
-
-        const deferReorder =
-          !menuExpanded && currentlyPinned && activeExpandedSuidRef.current === suid;
-
-        if (!deferReorder) {
-          setSortPinnedSuids(nextPinned);
-        }
-        onScheduleLazyFlush();
-
-        if (!deferReorder && !currentlyPinned && onScrollPinnedExpandedOnHome) {
-          onScrollPinnedExpandedOnHome(suid);
-        }
+        persistCloudMirror({ pinnedSuids: nextPinned });
+        applyNewPinnedList(nextPinned, suid, currentlyPinned);
       } catch (err) {
         if (err instanceof ApiRequestError && err.status === 401) {
           handleLogout();
@@ -424,24 +634,39 @@ export function useAuthSession({
       authToken,
       currentUser,
       pinBusy,
-      menuExpanded,
-      onOpenAuthMenu,
-      onScheduleLazyFlush,
-      onScrollPinnedExpandedOnHome,
+      applyNewPinnedList,
+      persistCloudMirror,
       handleLogout,
+      onOpenAuthMenu,
       onNotice,
     ]
   );
 
   const handlePinMove = useCallback(
     async (suid: string, direction: 'up' | 'down') => {
-      if (!authToken || !currentUser || pinBusy) return;
+      if (pinBusy) return;
+
+      // 未登录用户：在浏览器本地持久化置顶序列中按同校区上移/下移
+      if (!authToken || !currentUser) {
+        const nextPinned = moveGuestPinnedPile(
+          suid,
+          direction,
+          (s) => catalogMapRef.current.get(s)?.campusCode ?? null
+        );
+        pinnedSuidsRef.current = nextPinned;
+        setPinnedSuids(nextPinned);
+        setSortPinnedSuids(nextPinned);
+        onScheduleLazyFlush();
+        return;
+      }
 
       setPinBusy(true);
       try {
         const nextPinned = await movePinnedChargingPile(authToken, suid, direction);
+        pinnedSuidsRef.current = nextPinned;
         setPinnedSuids(nextPinned);
         setSortPinnedSuids(nextPinned);
+        persistCloudMirror({ pinnedSuids: nextPinned });
         onScheduleLazyFlush();
       } catch (err) {
         if (err instanceof ApiRequestError && err.status === 401) {
@@ -451,7 +676,7 @@ export function useAuthSession({
         setPinBusy(false);
       }
     },
-    [authToken, currentUser, pinBusy, onScheduleLazyFlush, handleLogout]
+    [authToken, currentUser, pinBusy, persistCloudMirror, onScheduleLazyFlush, handleLogout]
   );
 
   const pinnedSet = useMemo(() => new Set(pinnedSuids), [pinnedSuids]);

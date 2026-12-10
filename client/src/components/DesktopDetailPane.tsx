@@ -149,17 +149,13 @@ export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
               <button
                 type="button"
                 disabled={pinBusy}
-                aria-label={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
-                title={isLoggedIn && isPinned ? '取消置顶' : '置顶充电桩'}
+                aria-label={isPinned ? '取消置顶' : '置顶充电桩'}
+                title={isPinned ? '取消置顶' : '置顶充电桩'}
                 onClick={() => {
-                  if (!isLoggedIn) {
-                    onRequireAuthForPin();
-                    return;
-                  }
                   onPinToggle(selectedPile.suid, isPinned);
                 }}
                 className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors disabled:opacity-45 ${
-                  isLoggedIn && isPinned
+                  isPinned
                     ? 'text-[#428675]'
                     : 'text-[#8E8E93] hover:text-[#161617]'
                 }`}
@@ -168,9 +164,9 @@ export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
                   width="16.5"
                   height="16.5"
                   viewBox="0 0 24 24"
-                  fill={isLoggedIn && isPinned ? 'currentColor' : 'none'}
+                  fill={isPinned ? 'currentColor' : 'none'}
                   stroke="currentColor"
-                  strokeWidth={isLoggedIn && isPinned ? '1.5' : '1.85'}
+                  strokeWidth={isPinned ? '1.5' : '1.85'}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >

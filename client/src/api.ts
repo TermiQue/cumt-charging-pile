@@ -9,6 +9,10 @@ import {
   StartPageMode,
   UsageActionType,
 } from './types';
+import {
+  getInitialStartPage,
+  LocalActivitySyncPayload,
+} from './utils/localActivityStorage';
 import { getTelemetryRequestHeaders } from './utils/telemetry';
 
 function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
@@ -67,14 +71,7 @@ export function setStoredAuthToken(token: string | null): void {
 }
 
 export function getStoredDefaultStartPage(): StartPageMode {
-  try {
-    const token = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
-    if (!token) return 'home';
-    const raw = window.localStorage.getItem(DEFAULT_START_PAGE_STORAGE_KEY);
-    return raw === 'map' ? 'map' : 'home';
-  } catch {
-    return 'home';
-  }
+  return getInitialStartPage();
 }
 
 export function setStoredDefaultStartPage(page: StartPageMode | null): void {
@@ -84,6 +81,14 @@ export function setStoredDefaultStartPage(page: StartPageMode | null): void {
     } else {
       window.localStorage.removeItem(DEFAULT_START_PAGE_STORAGE_KEY);
     }
+  } catch {
+    // ignore
+  }
+}
+
+export function clearLegacyLocalSearchHistory(): void {
+  try {
+    window.localStorage.removeItem(SEARCH_HISTORY_STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -525,6 +530,26 @@ export async function removeRemoteSearchHistory(
     '删除搜索记录失败'
   );
   return data.searchHistory;
+}
+
+export async function syncLocalActivityToCloudApi(
+  token: string,
+  payload: LocalActivitySyncPayload
+): Promise<{
+  pinnedSuids: string[];
+  searchHistory: CampusSearchHistory;
+  frequencyScores: Record<string, number>;
+  defaultPage: StartPageMode;
+}> {
+  const res = await apiFetch('/api/user/sync-local', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, '同步本地配置与使用记录失败');
 }
 
 export async function reportPileUsage(

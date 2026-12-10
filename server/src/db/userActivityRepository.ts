@@ -9,6 +9,21 @@ export interface CampusSearchHistory {
   wc: string[];
 }
 
+export interface LocalFrequencySyncItem {
+  suid: string;
+  score: number;
+  lastTs?: number;
+}
+
+export interface LocalActivitySyncInput {
+  pinnedSuids?: string[];
+  frequencyItems?: LocalFrequencySyncItem[];
+  searchHistory?: {
+    nh?: string[];
+    wc?: string[];
+  };
+}
+
 export type UsageActionType =
   | 'launch_miniprogram'
   | 'expand'
@@ -412,6 +427,193 @@ class UserActivityRepository {
       return;
     }
     await pool.query('DELETE FROM user_pile_stats WHERE user_id = ?', [userId]);
+  }
+
+  /**
+   * 将未登录状态下浏览器本地持久化的置顶列表、时间衰减频率分与搜索历史幂等合并至云端账户：
+   * 1. 置顶合并：保留云端已有置顶相对顺序，将本地新增置顶按原本地顺序追加；若新注册账号云端为空则完整继承本地置顶顺序；
+   * 2. 频率合并：将本地每台桩的 { score, lastTs } 先按同一 14 天半衰期衰减至当前时刻，再叠加至云端衰减分；
+   * 3. 搜索历史合并：补齐本地搜索词并维持每校区最多 5 条。
+   */
+  async syncLocalActivityToCloud(
+    userId: number,
+    input: LocalActivitySyncInput
+  ): Promise<{
+    pinnedSuids: string[];
+    searchHistory: CampusSearchHistory;
+    frequencyScores: Record<string, number>;
+  }> {
+    const cleanLocalPins = Array.isArray(input.pinnedSuids)
+      ? Array.from(
+          new Set(
+            input.pinnedSuids
+              .filter((s): s is string => typeof s === 'string')
+              .map((s) => s.trim())
+              .filter((s) => pileRepository.isValidSuid(s))
+          )
+        ).slice(0, 60)
+      : [];
+
+    const nowMs = Date.now();
+    const mergedFreqDeltas = new Map<string, number>();
+    if (Array.isArray(input.frequencyItems)) {
+      for (const item of input.frequencyItems.slice(0, 120)) {
+        if (!item || typeof item.suid !== 'string') continue;
+        const suid = item.suid.trim();
+        if (!pileRepository.isValidSuid(suid)) continue;
+        const rawScore = Number(item.score);
+        if (!Number.isFinite(rawScore) || rawScore <= 0) continue;
+        const cappedScore = Math.min(500, rawScore);
+        const lastTs =
+          typeof item.lastTs === 'number' && Number.isFinite(item.lastTs) && item.lastTs > 0
+            ? Math.min(nowMs, item.lastTs)
+            : nowMs;
+        const dtSec = Math.max(0, (nowMs - lastTs) / 1000);
+        const decayed = cappedScore * Math.exp(-HALF_LIFE_LAMBDA * dtSec);
+        if (decayed >= 0.01) {
+          mergedFreqDeltas.set(suid, (mergedFreqDeltas.get(suid) ?? 0) + decayed);
+        }
+      }
+    }
+
+    const cleanHistoryNh = Array.isArray(input.searchHistory?.nh)
+      ? input.searchHistory!.nh
+          .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+          .map((k) => k.trim().slice(0, 32))
+          .slice(0, MAX_HISTORY_PER_CAMPUS)
+      : [];
+    const cleanHistoryWc = Array.isArray(input.searchHistory?.wc)
+      ? input.searchHistory!.wc
+          .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+          .map((k) => k.trim().slice(0, 32))
+          .slice(0, MAX_HISTORY_PER_CAMPUS)
+      : [];
+
+    const pool = database.getPool();
+    if (!pool) {
+      if (cleanLocalPins.length > 0) {
+        const curPins = (this.memPins.get(userId) || []).slice();
+        for (const s of cleanLocalPins) {
+          if (!curPins.includes(s)) curPins.push(s);
+        }
+        this.memPins.set(userId, curPins);
+      }
+
+      if (mergedFreqDeltas.size > 0) {
+        let map = this.memPileStats.get(userId);
+        if (!map) {
+          map = new Map();
+          this.memPileStats.set(userId, map);
+        }
+        for (const [suid, delta] of mergedFreqDeltas.entries()) {
+          const prev = map.get(suid);
+          if (!prev) {
+            map.set(suid, { score: delta, lastTs: nowMs });
+          } else {
+            const dtSec = Math.max(0, (nowMs - prev.lastTs) / 1000);
+            const nextScore = prev.score * Math.exp(-HALF_LIFE_LAMBDA * dtSec) + delta;
+            map.set(suid, { score: nextScore, lastTs: nowMs });
+          }
+        }
+      }
+
+      if (cleanHistoryNh.length > 0 || cleanHistoryWc.length > 0) {
+        const curH = this.memSearchHistory.get(userId) || { nh: [], wc: [] };
+        const mergeKw = (cloudArr: string[], localArr: string[]) => {
+          const out: string[] = [];
+          for (const kw of [...localArr, ...cloudArr]) {
+            if (!out.includes(kw)) out.push(kw);
+          }
+          return out.slice(0, MAX_HISTORY_PER_CAMPUS);
+        };
+        this.memSearchHistory.set(userId, {
+          nh: mergeKw(curH.nh, cleanHistoryNh),
+          wc: mergeKw(curH.wc, cleanHistoryWc),
+        });
+      }
+
+      return this.getUserStateSnapshot(userId);
+    }
+
+    // 1. 合并本地新增置顶（事务保证顺序一致）
+    if (cleanLocalPins.length > 0) {
+      await database.withTransaction(async (conn) => {
+        const [rows] = await conn.query<RowDataPacket[]>(
+          'SELECT pile_suid FROM user_pinned_piles WHERE user_id = ? ORDER BY pin_order ASC FOR UPDATE',
+          [userId]
+        );
+        const existingSet = new Set(rows.map((r) => String(r.pile_suid)));
+        const toAppend = cleanLocalPins.filter((s) => !existingSet.has(s));
+        if (toAppend.length > 0) {
+          const baseOrder = rows.length;
+          const placeholders = toAppend.map(() => '(?, ?, ?)').join(', ');
+          const params: Array<number | string> = [];
+          toAppend.forEach((suid, idx) => {
+            params.push(userId, suid, baseOrder + idx);
+          });
+          await conn.query(
+            `INSERT IGNORE INTO user_pinned_piles (user_id, pile_suid, pin_order) VALUES ${placeholders}`,
+            params
+          );
+        }
+      });
+    }
+
+    // 2. 单条批量 SQL 叠加本地衰减频率分值
+    if (mergedFreqDeltas.size > 0) {
+      const entries = Array.from(mergedFreqDeltas.entries());
+      const placeholders = entries.map(() => '(?, ?, 1, ?, NOW())').join(', ');
+      const params: Array<number | string> = [];
+      for (const [suid, delta] of entries) {
+        params.push(userId, suid, delta);
+      }
+      params.push(HALF_LIFE_LAMBDA);
+
+      await pool.query(
+        `INSERT INTO user_pile_stats (user_id, pile_suid, hit_count, decay_score, last_interacted_at)
+         VALUES ${placeholders}
+         ON DUPLICATE KEY UPDATE
+           decay_score = decay_score * EXP(-? * GREATEST(0, TIMESTAMPDIFF(SECOND, last_interacted_at, NOW()))) + VALUES(decay_score),
+           hit_count = hit_count + 1,
+           last_interacted_at = NOW()`,
+        params
+      );
+    }
+
+    // 3. 合并本地搜索历史并维持每校区最新 5 条
+    const syncCampusHistory = async (campus: CampusCode, localKws: string[]) => {
+      if (localKws.length === 0) return;
+      for (let i = localKws.length - 1; i >= 0; i--) {
+        await pool.query(
+          `INSERT INTO user_search_history (user_id, campus_code, keyword, updated_at)
+           VALUES (?, ?, ?, DATE_SUB(NOW(), INTERVAL ? SECOND))
+           ON DUPLICATE KEY UPDATE updated_at = GREATEST(updated_at, VALUES(updated_at))`,
+          [userId, campus, localKws[i], i + 1]
+        );
+      }
+      const [keepRows] = await pool.query<RowDataPacket[]>(
+        `SELECT id FROM user_search_history
+         WHERE user_id = ? AND campus_code = ?
+         ORDER BY updated_at DESC, id DESC
+         LIMIT ?`,
+        [userId, campus, MAX_HISTORY_PER_CAMPUS]
+      );
+      const keepIds = keepRows.map((r) => Number(r.id));
+      if (keepIds.length > 0) {
+        await pool.query(
+          `DELETE FROM user_search_history
+           WHERE user_id = ? AND campus_code = ? AND id NOT IN (?)`,
+          [userId, campus, keepIds]
+        );
+      }
+    };
+
+    await Promise.all([
+      syncCampusHistory('nh', cleanHistoryNh),
+      syncCampusHistory('wc', cleanHistoryWc),
+    ]);
+
+    return this.getUserStateSnapshot(userId);
   }
 }
 

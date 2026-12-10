@@ -494,10 +494,6 @@ export const App: React.FC = () => {
     const sliceSize = isDesktop ? 32 : INITIAL_RENDER_SLICE;
 
     if (mode === 'frequency') {
-      if (!currentUser || !authToken) {
-        flashSortNotice('请先登录账号');
-        return;
-      }
       manualSortChoiceRef.current = 'frequency';
       snapshotFrequencyOrder();
       setSortBy('frequency');
@@ -1368,7 +1364,7 @@ export const App: React.FC = () => {
                     <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] rounded-full bg-[#428675]" />
                   )}
                 </button>
-                {sortBy === 'frequency' && currentUser && (
+                {sortBy === 'frequency' && (
                   <button
                     type="button"
                     disabled={clearingFreq}

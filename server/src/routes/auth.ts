@@ -3,7 +3,11 @@ import { Request, Response, Router } from 'express';
 import { config } from '../config';
 import { authRepository } from '../db/authRepository';
 import { AppHttpError } from '../db/errors';
-import { UsageActionType, userActivityRepository } from '../db/userActivityRepository';
+import {
+  LocalActivitySyncInput,
+  UsageActionType,
+  userActivityRepository,
+} from '../db/userActivityRepository';
 import { createLogger, setLogContextUser } from '../logger';
 import { AuthenticatedRequest, requireAuth } from '../middleware/authMiddleware';
 import { createIpRateLimiter } from '../middleware/rateLimiter';
@@ -423,6 +427,39 @@ authRouter.delete(
       res.json({ searchHistory });
     } catch (err) {
       handleRouteError(res, err, '删除搜索记录失败');
+    }
+  }
+);
+
+authRouter.post(
+  '/user/sync-local',
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body || {}) as LocalActivitySyncInput & { defaultPage?: unknown };
+      let effectiveDefaultPage = req.authUser!.defaultPage;
+      if (body.defaultPage === 'home' || body.defaultPage === 'map') {
+        effectiveDefaultPage = await authRepository.updateUserDefaultPage(
+          req.authUser!.id,
+          body.defaultPage
+        );
+      }
+      const merged = await userActivityRepository.syncLocalActivityToCloud(
+        req.authUser!.id,
+        body
+      );
+      log.info('已将浏览器本地配置与使用记录同步合并至云端账户', {
+        userId: req.authUser!.id,
+        defaultPage: effectiveDefaultPage,
+        mergedPins: merged.pinnedSuids.length,
+        mergedFreqPiles: Object.keys(merged.frequencyScores).length,
+      });
+      res.json({
+        ...merged,
+        defaultPage: effectiveDefaultPage,
+      });
+    } catch (err) {
+      handleRouteError(res, err, '同步本地使用数据至云端失败');
     }
   }
 );
