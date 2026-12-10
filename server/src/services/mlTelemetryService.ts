@@ -302,7 +302,11 @@ const SENSITIVE_PARAM_KEYS = new Set([
   'email',
 ]);
 
-function extractSafeRequestParams(req: Request, pathSuid: string | null): {
+function extractSafeRequestParams(
+  req: Request,
+  fullPath: string,
+  pathSuid: string | null
+): {
   campusCode: string;
   sortMode: string;
   triggerType: string;
@@ -333,7 +337,7 @@ function extractSafeRequestParams(req: Request, pathSuid: string | null): {
   const hasGeo = userLat !== null && userLng !== null ? 1 : 0;
 
   let sortMode = headerSort.trim().slice(0, 20);
-  if (!sortMode && req.path === '/api/piles') {
+  if (!sortMode && fullPath === '/api/piles') {
     sortMode = hasGeo ? 'distance' : 'alphabetical';
   }
 
@@ -342,11 +346,11 @@ function extractSafeRequestParams(req: Request, pathSuid: string | null): {
     triggerType = body.trigger.trim().slice(0, 24);
   } else if (typeof body.action === 'string') {
     triggerType = body.action.trim().slice(0, 24);
-  } else if (req.path === '/api/piles') {
+  } else if (fullPath === '/api/piles') {
     triggerType = 'list_nodes';
-  } else if (req.path.endsWith('.png')) {
+  } else if (fullPath.endsWith('.png')) {
     triggerType = 'wechat_qr';
-  } else if (req.path === '/api/telemetry/events') {
+  } else if (fullPath === '/api/telemetry/events') {
     triggerType = 'behavior_batch';
   }
 
@@ -374,7 +378,7 @@ function extractSafeRequestParams(req: Request, pathSuid: string | null): {
     }
   }
 
-  if (req.path === '/api/telemetry/events') {
+  if (fullPath === '/api/telemetry/events') {
     const evts = Array.isArray(body.events) ? body.events : [];
     safeObj.eventCount = evts.length;
   } else {
@@ -434,10 +438,15 @@ class MlTelemetryService {
   /**
    * 记录每一次真实客户端 HTTP API 请求详细特征（在 res.on('finish') 后零阻塞入队）
    */
-  recordHttpRequest(req: Request, statusCode: number, durationMs: number): void {
+  recordHttpRequest(
+    req: Request,
+    fullPath: string,
+    statusCode: number,
+    durationMs: number
+  ): void {
     if (!database.getPool()) return;
-    if (!req.path.startsWith('/api')) return;
-    if (req.path.startsWith('/api/admin') || req.path === '/api/health') return;
+    if (!fullPath.startsWith('/api')) return;
+    if (fullPath.startsWith('/api/admin') || fullPath === '/api/health') return;
 
     const ua = String(req.headers['user-agent'] || '').slice(0, 255);
     const anonId = sanitizeIdToken(req.headers['x-anon-id'], 40);
@@ -454,8 +463,8 @@ class MlTelemetryService {
     const { ipHash, ipSubnetHash } = hashIpAndSubnet(rawIp);
     const { clientEnv, deviceType, osFamily } = classifyUserAgent(ua);
     const { dayOfWeek, hourOfDay } = extractBeijingTimeFeatures();
-    const { endpoint, pathSuid } = normalizeEndpointPattern(req.path);
-    const extracted = extractSafeRequestParams(req, pathSuid);
+    const { endpoint, pathSuid } = normalizeEndpointPattern(fullPath);
+    const extracted = extractSafeRequestParams(req, fullPath, pathSuid);
 
     const rawPageMode =
       typeof req.headers['x-page-mode'] === 'string'

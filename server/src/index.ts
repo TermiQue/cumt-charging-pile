@@ -89,6 +89,8 @@ async function bootstrap(): Promise<void> {
   app.use((req, res, next) => {
     const reqId = generateRequestId(req.headers['x-request-id']);
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    // 在进入子路由前锁定原始路径（防止 Express 子路由挂载改写 req.path）
+    const fullPath = (req.originalUrl || req.url || req.path).split('?')[0];
     res.setHeader('X-Request-Id', reqId);
 
     runWithLogContext(
@@ -96,20 +98,20 @@ async function bootstrap(): Promise<void> {
         reqId,
         ip: clientIp,
         method: req.method,
-        path: req.path,
+        path: fullPath,
       },
       () => {
         const t0 = Date.now();
         res.on('finish', () => {
-          if (!req.path.startsWith('/api')) return;
+          if (!fullPath.startsWith('/api')) return;
           const durationMs = Date.now() - t0;
           const status = res.statusCode;
 
           // 异步微批采集全量客户端请求明细特征供推荐模型训练（自动跳过 /api/admin 与健康探针）
-          mlTelemetryService.recordHttpRequest(req, status, durationMs);
+          mlTelemetryService.recordHttpRequest(req, fullPath, status, durationMs);
 
           // 管理员查询日志接口自身不重复刷 INFO 访问日志，避免连续查日志时自我嵌套刷屏
-          if (req.path === '/api/admin/logs' && status < 400) return;
+          if (fullPath === '/api/admin/logs' && status < 400) return;
 
           digestCounters.totalApiRequests += 1;
           if (durationMs > digestCounters.maxDurationMs) {
@@ -130,7 +132,7 @@ async function bootstrap(): Promise<void> {
           }
 
           const ctx = getLogContext();
-          const summary = `${req.method} ${req.path} -> ${status}`;
+          const summary = `${req.method} ${fullPath} -> ${status}`;
           const meta: Record<string, unknown> = {
             status,
             durationMs,
@@ -143,7 +145,7 @@ async function bootstrap(): Promise<void> {
             httpLog.warn(summary, meta);
           } else if (isSlow) {
             httpLog.warn(`慢请求告警: ${summary}`, meta);
-          } else if (isHighFrequencyQuietRequest(req.method, req.path)) {
+          } else if (isHighFrequencyQuietRequest(req.method, fullPath)) {
             httpLog.debug(summary, meta);
           } else {
             httpLog.info(summary, meta);
