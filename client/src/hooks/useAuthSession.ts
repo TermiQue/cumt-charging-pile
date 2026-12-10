@@ -138,6 +138,12 @@ export function useAuthSession({
   const [clearingFreq, setClearingFreq] = useState(false);
   const [freqClearedFlash, setFreqClearedFlash] = useState(false);
 
+  const authTokenRef = useRef<string | null>(authToken);
+  authTokenRef.current = authToken;
+
+  const currentUserRef = useRef<AuthUser | null>(currentUser);
+  currentUserRef.current = currentUser;
+
   const pinnedSuidsRef = useRef<string[]>(pinnedSuids);
   pinnedSuidsRef.current = pinnedSuids;
 
@@ -240,6 +246,8 @@ export function useAuthSession({
           res.defaultCampus === 'nh' || res.defaultCampus === 'wc'
             ? res.defaultCampus
             : 'distance';
+        authTokenRef.current = token;
+        currentUserRef.current = res.user;
         setAuthToken(token);
         setCurrentUser(res.user);
 
@@ -332,6 +340,8 @@ export function useAuthSession({
         setStoredDefaultStartPage(null);
         saveCachedCloudSnapshot(null);
         clearLegacyLocalSearchHistory();
+        authTokenRef.current = null;
+        currentUserRef.current = null;
         setAuthToken(null);
         setCurrentUser(null);
 
@@ -359,6 +369,7 @@ export function useAuthSession({
         setSearchHistory(guestHistory);
         onSyncPreferredSort(guestSort, false);
         onSyncPreferredCampus(guestCampus, false);
+        onScheduleLazyFlush();
       });
   }, [onScheduleLazyFlush, onSyncInitialPage, onSyncPreferredSort, onSyncPreferredCampus]);
 
@@ -396,6 +407,8 @@ export function useAuthSession({
       setStoredAuthToken(session.token);
       setStoredDefaultStartPage(optimistic.defaultPage);
       clearLegacyLocalSearchHistory();
+      authTokenRef.current = session.token;
+      currentUserRef.current = session.user;
       setAuthToken(session.token);
       setCurrentUser(session.user);
       setDefaultStartPage(optimistic.defaultPage);
@@ -471,6 +484,8 @@ export function useAuthSession({
     setStoredDefaultStartPage(null);
     saveCachedCloudSnapshot(null);
     clearLegacyLocalSearchHistory();
+    authTokenRef.current = null;
+    currentUserRef.current = null;
     setAuthToken(null);
     setCurrentUser(null);
 
@@ -502,7 +517,13 @@ export function useAuthSession({
     if (Object.keys(guestFreq).length === 0) {
       onFallbackSortFromFrequency();
     }
-  }, [onFallbackSortFromFrequency, onSyncPreferredSort, onSyncPreferredCampus]);
+    onScheduleLazyFlush();
+  }, [
+    onFallbackSortFromFrequency,
+    onSyncPreferredSort,
+    onSyncPreferredCampus,
+    onScheduleLazyFlush,
+  ]);
 
   const handleChangeDefaultStartPage = useCallback(
     (nextMode: StartPageMode) => {
@@ -755,7 +776,7 @@ export function useAuthSession({
   }, [authToken, currentUser, clearingFreq, persistCloudMirror]);
 
   const snapshotFrequencyOrder = useCallback(() => {
-    if (!authToken || !currentUser) {
+    if (!authTokenRef.current || !currentUserRef.current) {
       const freshGuestScores = getGuestEffectiveFreqScores();
       setFrequencyScores(freshGuestScores);
       frequencyScoresRef.current = freshGuestScores;
@@ -763,7 +784,7 @@ export function useAuthSession({
       return;
     }
     setFreqSortSnapshot(frequencyScoresRef.current);
-  }, [authToken, currentUser]);
+  }, []);
 
   const applyNewPinnedList = useCallback(
     (nextPinned: string[], suid: string, currentlyPinned: boolean) => {

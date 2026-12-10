@@ -114,6 +114,8 @@ export const App: React.FC = () => {
 
   const coordsRef = useRef<UserCoordinates | null>(null);
   const campusRef = useRef<CampusCode>(getInitialCampusPreference() === 'wc' ? 'wc' : 'nh');
+  const hasBootedCampusRef = useRef(false);
+  const loadedStatusesCampusRef = useRef<CampusCode | null>(null);
   const hasManualCampusChoiceRef = useRef(false);
   const hasManualNavChoiceRef = useRef(false);
   const manualSortChoiceRef = useRef<SortMode | null>(null);
@@ -505,9 +507,11 @@ export const App: React.FC = () => {
 
   const loadCampusFlow = useCallback(
     async (opts: { targetCampus: CampusCode | 'auto'; acquireLocation: boolean }) => {
-      setIsInitialLoading(true);
+      const isFirstLoad = loadedStatusesCampusRef.current === null;
+      if (isFirstLoad) {
+        setIsInitialLoading(true);
+      }
       setErrorMsg(null);
-      setLastUpdatedAt(null);
 
       try {
         let coords = coordsRef.current;
@@ -521,6 +525,9 @@ export const App: React.FC = () => {
                 : resolveAutoTargetCampus();
               void fetchPileNodes(desiredCampus, lateCoords)
                 .then((lateResp) => {
+                  const lateCampusChanged =
+                    loadedStatusesCampusRef.current !== null &&
+                    loadedStatusesCampusRef.current !== lateResp.campus;
                   campusRef.current = lateResp.campus;
                   setCampus(lateResp.campus);
                   setPiles(lateResp.piles);
@@ -528,6 +535,13 @@ export const App: React.FC = () => {
                     setSortBy(lateResp.sortBy);
                   }
                   setRenderedCount(isDesktopRef.current ? 32 : INITIAL_RENDER_SLICE);
+                  if (lateCampusChanged) {
+                    loadedStatusesCampusRef.current = lateResp.campus;
+                    setLastUpdatedAt(null);
+                    queriedSuidsRef.current.clear();
+                    inflightSuidsRef.current.clear();
+                    setStatuses({});
+                  }
                   scheduleLazyFlush();
                 })
                 .catch(() => {});
@@ -542,6 +556,9 @@ export const App: React.FC = () => {
         const resolvedTarget: CampusCode | 'auto' =
           opts.targetCampus === 'auto' ? resolveAutoTargetCampus() : opts.targetCampus;
         const resp = await fetchPileNodes(resolvedTarget, coords);
+        const campusChanged = loadedStatusesCampusRef.current !== resp.campus;
+        loadedStatusesCampusRef.current = resp.campus;
+
         campusRef.current = resp.campus;
         setCampus(resp.campus);
         setPiles(resp.piles);
@@ -556,8 +573,14 @@ export const App: React.FC = () => {
           setSortBy(resp.sortBy);
         }
         setRenderedCount(isDesktopRef.current ? 32 : INITIAL_RENDER_SLICE);
-        queriedSuidsRef.current.clear();
-        setStatuses({});
+
+        if (campusChanged) {
+          setLastUpdatedAt(null);
+          queriedSuidsRef.current.clear();
+          inflightSuidsRef.current.clear();
+          setStatuses({});
+        }
+        scheduleLazyFlush();
       } catch {
         setErrorMsg('充电桩列表加载失败，请点击右下角刷新重试');
       } finally {
@@ -569,6 +592,8 @@ export const App: React.FC = () => {
   loadCampusFlowRef.current = loadCampusFlow;
 
   useEffect(() => {
+    if (hasBootedCampusRef.current) return;
+    hasBootedCampusRef.current = true;
     void loadCampusFlow({ targetCampus: 'auto', acquireLocation: true });
   }, [loadCampusFlow]);
 
