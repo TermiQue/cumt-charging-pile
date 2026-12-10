@@ -53,6 +53,24 @@ export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   logLevel: (process.env.LOG_LEVEL || 'INFO').toUpperCase() as LogLevelName,
 
+  logging: {
+    dir: process.env.LOG_DIR
+      ? path.resolve(process.env.LOG_DIR)
+      : path.resolve(__dirname, '../logs'),
+    enableFile: process.env.LOG_TO_FILE !== 'false',
+    appRetentionDays: Math.max(1, Number(process.env.LOG_APP_RETENTION_DAYS || 14)),
+    errorRetentionDays: Math.max(3, Number(process.env.LOG_ERROR_RETENTION_DAYS || 30)),
+    maxFileSizeBytes: Math.max(
+      5 * 1024 * 1024,
+      Number(process.env.LOG_MAX_FILE_MB || 50) * 1024 * 1024
+    ),
+    slowRequestMs: Math.max(200, Number(process.env.LOG_SLOW_REQUEST_MS || 1500)),
+    digestIntervalMs: Math.max(
+      60000,
+      Number(process.env.LOG_DIGEST_MINUTES || 30) * 60 * 1000
+    ),
+  },
+
   db: {
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 3306),

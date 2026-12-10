@@ -7,6 +7,7 @@
     "install:all": "npm --prefix server install && npm --prefix client install",
     "build": "npm --prefix client run build && npm --prefix server run build",
     "start": "npm --prefix server run start",
-    "db:migrate": "npm --prefix server run db:migrate"
+    "db:migrate": "npm --prefix server run db:migrate",
+    "logs": "bash scripts/logs.sh"
   }
 }

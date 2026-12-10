@@ -8,5 +8,8 @@ secrets.config.json
 *.secrets.json
 .DS_Store
 *.log
+*.ndjson
+logs/
+server/logs/
 *.tsbuildinfo
 coverage/

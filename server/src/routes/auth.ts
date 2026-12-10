@@ -4,7 +4,7 @@ import { config } from '../config';
 import { authRepository } from '../db/authRepository';
 import { AppHttpError } from '../db/errors';
 import { UsageActionType, userActivityRepository } from '../db/userActivityRepository';
-import { createLogger } from '../logger';
+import { createLogger, setLogContextUser } from '../logger';
 import { AuthenticatedRequest, requireAuth } from '../middleware/authMiddleware';
 import { createIpRateLimiter } from '../middleware/rateLimiter';
 import { hashPassword, signAuthToken, verifyPassword } from '../services/authToken';
@@ -24,6 +24,7 @@ const VALID_ACTIONS = new Set<UsageActionType>([
 ]);
 
 const authAttemptLimiter = createIpRateLimiter({
+  name: 'auth_attempt',
   windowMs: 60000,
   maxRequests: 25,
   message: '认证请求过于频繁，请 1 分钟后再试',
@@ -43,15 +44,26 @@ function validateEmail(email: string): boolean {
   );
 }
 
-function handleRouteError(res: Response, err: unknown, fallbackMsg: string): void {
+function handleRouteError(
+  res: Response,
+  err: unknown,
+  fallbackMsg: string,
+  contextMeta?: Record<string, unknown>
+): void {
   if (err instanceof AppHttpError) {
+    if (err.statusCode >= 429 || err.statusCode === 401 || err.statusCode === 403) {
+      log.warn(`业务风控或鉴权拦截: ${err.message}`, {
+        statusCode: err.statusCode,
+        ...contextMeta,
+      });
+    }
     res.status(err.statusCode).json({
       error: err.message,
       ...(err.extra || {}),
     });
     return;
   }
-  log.error(fallbackMsg, { error: err instanceof Error ? err.message : String(err) });
+  log.error(fallbackMsg, { err, ...contextMeta });
   res.status(500).json({ error: fallbackMsg });
 }
 
@@ -112,7 +124,8 @@ authRouter.post('/auth/register', authAttemptLimiter, async (req: Request, res: 
     const user = { id: profile.id, email: profile.email };
     const token = signAuthToken(user);
 
-    log.info('新用户注册成功', { userId: user.id });
+    setLogContextUser(user.id);
+    log.info('新用户注册成功', { userId: user.id, email });
     res.status(201).json({
       token,
       user,
@@ -192,7 +205,8 @@ authRouter.post('/auth/reset-password', authAttemptLimiter, async (req: Request,
     const state = await userActivityRepository.getUserStateSnapshot(user.id);
     const token = signAuthToken(user);
 
-    log.info('用户通过邮箱验证码重置密码成功', { userId: user.id });
+    setLogContextUser(user.id);
+    log.info('用户通过邮箱验证码重置密码成功', { userId: user.id, email });
     res.json({
       token,
       user,
@@ -217,12 +231,14 @@ authRouter.post('/auth/login', authAttemptLimiter, async (req: Request, res: Res
 
     const userRecord = await authRepository.findUserByEmail(email);
     if (!userRecord || userRecord.status !== 1) {
+      log.warn('用户登录失败：账号不存在或已禁用', { email });
       res.status(401).json({ error: '邮箱或密码错误' });
       return;
     }
 
     const ok = await verifyPassword(password, userRecord.passwordHash);
     if (!ok) {
+      log.warn('用户登录失败：密码不匹配', { userId: userRecord.id, email });
       res.status(401).json({ error: '邮箱或密码错误' });
       return;
     }
@@ -231,7 +247,8 @@ authRouter.post('/auth/login', authAttemptLimiter, async (req: Request, res: Res
     const user = { id: userRecord.id, email: userRecord.email };
     const token = signAuthToken(user);
 
-    log.info('用户登录成功', { userId: user.id, pinCount: state.pinnedSuids.length });
+    setLogContextUser(user.id);
+    log.info('用户登录成功', { userId: user.id, email, pinCount: state.pinnedSuids.length });
     res.json({
       token,
       user,
@@ -286,6 +303,7 @@ authRouter.patch(
 
       const match = await verifyPassword(currentPassword, userRecord.passwordHash);
       if (!match) {
+        log.warn('用户修改密码失败：当前密码校验未通过', { userId: userRecord.id });
         res.status(400).json({ error: '当前密码不正确' });
         return;
       }
