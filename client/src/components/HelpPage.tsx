@@ -135,7 +135,7 @@ export const HelpPage: React.FC<HelpPageProps> = ({ onBack }) => {
     if (!markdown) return '';
     const raw = gfmMarked.parse(markdown, { async: false }) as string;
     return DOMPurify.sanitize(raw, {
-      ADD_TAGS: ['svg', 'path', 'kbd', 'details', 'summary', 'input'],
+      ADD_TAGS: ['svg', 'path', 'kbd', 'details', 'summary', 'input', 'video', 'source'],
       ADD_ATTR: [
         'viewBox',
         'd',
@@ -152,6 +152,16 @@ export const HelpPage: React.FC<HelpPageProps> = ({ onBack }) => {
         'open',
         'align',
         'id',
+        'src',
+        'poster',
+        'controls',
+        'playsinline',
+        'webkit-playsinline',
+        'x5-playsinline',
+        'preload',
+        'muted',
+        'loop',
+        'controlslist',
       ],
     });
   }, [markdown]);

@@ -181,6 +181,26 @@
   color: #d1242f;
 }
 
+/* 帮助页竖版 9:16 功能演示视频自适应容器（兼顾移动端单屏可读性与 PC 桌面端完整视口展示） */
+.markdown-body video.help-demo-video {
+  display: block;
+  width: 100%;
+  max-width: 310px;
+  aspect-ratio: 9 / 16;
+  margin: 0.75rem auto 1.5rem;
+  border-radius: 14px;
+  background-color: #f4f5f6;
+  border: 1px solid rgba(22, 22, 23, 0.08);
+  box-shadow: 0 6px 24px rgba(22, 22, 23, 0.06);
+  object-fit: cover;
+}
+
+@media (min-width: 1024px) {
+  .markdown-body video.help-demo-video {
+    max-width: 340px;
+  }
+}
+
 /* 深色菜单认证输入框适配各平台浏览器密码自动填充（Safari Keychain / Chrome / Android / Edge） */
 .dark-auth-input:-webkit-autofill,
 .dark-auth-input:-webkit-autofill:hover,
