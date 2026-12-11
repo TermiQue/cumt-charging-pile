@@ -327,3 +327,20 @@ export interface AdminDatabaseSchemaResponse {
   tables: RawDatabaseTableSchema[];
   fallbackSchemaSql: string | null;
 }
+
+export interface AdminDatabaseTableRowsResponse {
+  storageMode: string;
+  tableName: string;
+  total: number;
+  page: number;
+  pageSize: number;
+  sortBy: string | null;
+  sortOrder: 'ASC' | 'DESC';
+  executedSql: string;
+  columns: Array<{
+    field: string;
+    type: string;
+    key: string;
+  }>;
+  rows: Array<Record<string, unknown>>;
+}

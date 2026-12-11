@@ -1378,3 +1378,146 @@ adminRouter.get('/database/schema', async (_req: AdminAuthenticatedRequest, res)
     handleAdminError(res, err, '读取数据库原始表结构失败');
   }
 });
+
+adminRouter.get('/database/tables/:tableName/rows', async (req: AdminAuthenticatedRequest, res) => {
+  try {
+    const pool = database.getPool();
+    const storageMode = database.getStorageMode();
+    const tableName = String(req.params.tableName || '').trim();
+
+    if (!/^[A-Za-z0-9_]{1,64}$/.test(tableName)) {
+      res.status(400).json({ error: '无效的物理表名格式' });
+      return;
+    }
+
+    if (!pool) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        storageMode,
+        tableName,
+        total: 0,
+        page: 1,
+        pageSize: 50,
+        sortBy: null,
+        sortOrder: 'DESC',
+        executedSql: `-- 当前处于本地种子降级模式 (seed_fallback)，无活跃 MySQL 实例`,
+        columns: [],
+        rows: [],
+      });
+      return;
+    }
+
+    const [tableExistsRows] = await pool.query<RowDataPacket[]>('SHOW TABLES LIKE ?', [tableName]);
+    if (tableExistsRows.length === 0) {
+      res.status(404).json({ error: `数据表 \`${tableName}\` 不存在` });
+      return;
+    }
+
+    const escapedTable = `\`${tableName}\``;
+    const [colRows] = await pool.query<RowDataPacket[]>(`SHOW COLUMNS FROM ${escapedTable}`);
+    const validCols = colRows.map((c) => ({
+      field: String(c.Field ?? ''),
+      type: String(c.Type ?? ''),
+      key: String(c.Key ?? ''),
+    })).filter((c) => /^[A-Za-z0-9_]+$/.test(c.field));
+
+    if (validCols.length === 0) {
+      res.status(500).json({ error: '未能解析数据表字段定义' });
+      return;
+    }
+
+    const rawPage = Number(req.query.page ?? 1);
+    const rawPageSize = Number(req.query.pageSize ?? 50);
+    const pageSize = Number.isFinite(rawPageSize)
+      ? Math.min(200, Math.max(10, Math.floor(rawPageSize)))
+      : 50;
+    const requestedPage = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+
+    const requestedSortBy = String(req.query.sortBy ?? '').trim();
+    const matchedSortCol = validCols.find((c) => c.field === requestedSortBy);
+    const defaultSortCol =
+      validCols.find((c) => c.field === 'id') ||
+      validCols.find((c) => c.key === 'PRI') ||
+      validCols[0];
+    const sortBy = (matchedSortCol || defaultSortCol).field;
+
+    const rawOrder = String(req.query.sortOrder ?? '').trim().toUpperCase();
+    const sortOrder: 'ASC' | 'DESC' =
+      rawOrder === 'ASC' || rawOrder === 'DESC'
+        ? rawOrder
+        : sortBy === 'metric_key'
+          ? 'ASC'
+          : 'DESC';
+
+    const keyword = String(req.query.q ?? '').trim().slice(0, 120);
+    let whereSql = '';
+    const whereParams: string[] = [];
+
+    if (keyword) {
+      const escapedLike = `%${keyword.replace(/[\\%_]/g, '\\$&')}%`;
+      const predicates = validCols.map(
+        (c) => `CAST(\`${c.field}\` AS CHAR CHARACTER SET utf8mb4) LIKE ?`
+      );
+      whereSql = ` WHERE (${predicates.join(' OR ')})`;
+      for (let i = 0; i < validCols.length; i += 1) {
+        whereParams.push(escapedLike);
+      }
+    }
+
+    const [[countRow]] = await pool.query<RowDataPacket[]>(
+      `SELECT COUNT(*) AS total FROM ${escapedTable}${whereSql}`,
+      whereParams
+    );
+    const total = Number(countRow?.total ?? 0);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, totalPages);
+    const offset = (page - 1) * pageSize;
+
+    const selectSql = `SELECT * FROM ${escapedTable}${whereSql} ORDER BY \`${sortBy}\` ${sortOrder} LIMIT ? OFFSET ?`;
+    const [rawRows] = await pool.query<RowDataPacket[]>(
+      {
+        sql: selectSql,
+        dateStrings: true,
+      },
+      [...whereParams, pageSize, offset]
+    );
+
+    const rows = rawRows.map((row) => {
+      const cleanRow: Record<string, unknown> = {};
+      for (const col of validCols) {
+        const val = row[col.field];
+        if (val === null || val === undefined) {
+          cleanRow[col.field] = null;
+        } else if (typeof val === 'bigint') {
+          cleanRow[col.field] = val.toString();
+        } else if (Buffer.isBuffer(val)) {
+          cleanRow[col.field] = val.toString('utf-8');
+        } else {
+          cleanRow[col.field] = val;
+        }
+      }
+      return cleanRow;
+    });
+
+    const displayWhere = keyword
+      ? ` WHERE /* 全字段匹配 '${keyword.replace(/'/g, "\\'")}' */`
+      : '';
+    const executedSql = `SELECT * FROM ${escapedTable}${displayWhere} ORDER BY \`${sortBy}\` ${sortOrder} LIMIT ${pageSize} OFFSET ${offset};`;
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      storageMode,
+      tableName,
+      total,
+      page,
+      pageSize,
+      sortBy,
+      sortOrder,
+      executedSql,
+      columns: validCols,
+      rows,
+    });
+  } catch (err) {
+    handleAdminError(res, err, '查询数据表原始内容失败');
+  }
+});

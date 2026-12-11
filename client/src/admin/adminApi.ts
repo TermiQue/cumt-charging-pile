@@ -1,6 +1,7 @@
 import { CampusCode } from '../types';
 import {
   AdminDatabaseSchemaResponse,
+  AdminDatabaseTableRowsResponse,
   AdminInspectionResult,
   AdminLoginResponse,
   AdminLogsResponse,
@@ -289,4 +290,26 @@ export async function saveAdminHelpDocApi(markdown: string): Promise<{
 
 export async function fetchAdminDatabaseSchemaApi(): Promise<AdminDatabaseSchemaResponse> {
   return adminRequest<AdminDatabaseSchemaResponse>('/database/schema');
+}
+
+export async function fetchAdminDatabaseTableRowsApi(
+  tableName: string,
+  params: {
+    page?: number;
+    pageSize?: number;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
+    q?: string;
+  } = {}
+): Promise<AdminDatabaseTableRowsResponse> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.pageSize) qs.set('pageSize', String(params.pageSize));
+  if (params.sortBy) qs.set('sortBy', params.sortBy);
+  if (params.sortOrder) qs.set('sortOrder', params.sortOrder);
+  if (params.q) qs.set('q', params.q);
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return adminRequest<AdminDatabaseTableRowsResponse>(
+    `/database/tables/${encodeURIComponent(tableName)}/rows${suffix}`
+  );
 }
