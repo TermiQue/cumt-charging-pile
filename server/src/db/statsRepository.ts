@@ -101,7 +101,8 @@ class StatsRepository {
     );
   }
 
-  async getAdminStatistics(): Promise<AdminStatisticsSnapshot> {
+  async getAdminStatistics(limitDays = 30): Promise<AdminStatisticsSnapshot> {
+    const safeLimit = Math.min(90, Math.max(7, Math.floor(limitDays)));
     const todayKey = formatLocalDateKey();
     const pool = database.getPool();
 
@@ -109,7 +110,7 @@ class StatsRepository {
       const todayRec = this.memDaily.get(todayKey) || { visits: 0, regs: 0 };
       const recentDays: DailyStatEntry[] = Array.from(this.memDaily.entries())
         .sort((a, b) => b[0].localeCompare(a[0]))
-        .slice(0, 14)
+        .slice(0, safeLimit)
         .map(([date, val]) => ({
           date,
           visits: val.visits,
@@ -141,7 +142,8 @@ class StatsRepository {
         `SELECT DATE_FORMAT(stat_date, '%Y-%m-%d') AS date_str, visit_count, register_count
          FROM site_daily_stats
          ORDER BY stat_date DESC
-         LIMIT 14`
+         LIMIT ?`,
+        [safeLimit]
       ),
     ]);
 

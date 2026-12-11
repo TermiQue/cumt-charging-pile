@@ -26,12 +26,30 @@ export interface PileCatalogBrief {
   campusCode: CampusCode;
 }
 
+export interface AdminPileRecord extends ChargingPileRecord {
+  group_key: string;
+  is_active: number;
+  updated_at?: string;
+}
+
+export interface AdminPilePatchInput {
+  displayName?: string;
+  regionName?: string;
+  campusCode?: CampusCode;
+  longitude?: number;
+  latitude?: number;
+  mapX?: number;
+  mapY?: number;
+  isActive?: boolean;
+}
+
 export class PileRepository {
   private validSuidSet = new Set<string>();
   private suidCampusMap = new Map<string, CampusCode>();
   private suidGroupKeyMap = new Map<string, string>();
   private suidBriefMap = new Map<string, PileCatalogBrief>();
   private catalogBriefs: PileCatalogBrief[] = [];
+  private allAdminRecords: AdminPileRecord[] = [];
   private campusSnapshots: Record<CampusCode, CampusMemorySnapshot> = {
     nh: { entries: [], alphaList: [], groupCenters: new Map() },
     wc: { entries: [], alphaList: [], groupCenters: new Map() },
@@ -49,17 +67,44 @@ export class PileRepository {
 
     if (pool && database.getStorageMode() === 'mysql') {
       await this.syncSeedToMysql(seedRecords);
-      const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT suid, device_id, uid, campus_code, campus_name, region_name, group_key,
-                display_name, backend_name, pinyin_sort_key, node_index,
-                station_id, station_device_count, port_count,
-                longitude, latitude, map_x, map_y, model_code, org_name
-         FROM charging_piles
-         WHERE is_active = 1
-         ORDER BY campus_code ASC, pinyin_sort_key ASC`
-      );
+      await this.reloadFromStorage();
+      log.info('充电桩目录已同步并构建内存索引快照', {
+        activePiles: this.catalogBriefs.length,
+        totalPiles: this.allAdminRecords.length,
+      });
+      return;
+    }
 
-      const loaded: ChargingPileRecord[] = rows.map((r) => ({
+    const memAll: AdminPileRecord[] = seedRecords.map((r) => ({
+      ...r,
+      group_key: derivePileGroupKey(r),
+      is_active: 1,
+    }));
+    this.allAdminRecords = memAll;
+    this.buildMemorySnapshots(seedRecords);
+    log.info('充电桩种子目录已构建内存索引快照', { totalPiles: seedRecords.length });
+  }
+
+  async reloadFromStorage(): Promise<void> {
+    const pool = database.getPool();
+    if (!pool || database.getStorageMode() !== 'mysql') {
+      const activeOnly = this.allAdminRecords.filter((r) => r.is_active === 1);
+      this.buildMemorySnapshots(activeOnly);
+      return;
+    }
+
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT suid, device_id, uid, campus_code, campus_name, region_name, group_key,
+              display_name, backend_name, pinyin_sort_key, node_index,
+              station_id, station_device_count, port_count,
+              longitude, latitude, map_x, map_y, model_code, org_name, is_active,
+              DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at_str
+       FROM charging_piles
+       ORDER BY campus_code ASC, pinyin_sort_key ASC`
+    );
+
+    const allLoaded: AdminPileRecord[] = rows.map((r) => {
+      const base: ChargingPileRecord = {
         suid: String(r.suid),
         device_id: Number(r.device_id),
         uid: r.uid ? String(r.uid) : null,
@@ -79,21 +124,25 @@ export class PileRepository {
         map_y: Number(r.map_y),
         model_code: String(r.model_code),
         org_name: String(r.org_name),
-      }));
+      };
+      return {
+        ...base,
+        group_key: String(r.group_key || derivePileGroupKey(base)),
+        is_active: Number(r.is_active ?? 1) ? 1 : 0,
+        updated_at: r.updated_at_str ? String(r.updated_at_str) : undefined,
+      };
+    });
 
-      this.buildMemorySnapshots(loaded);
-      log.info('充电桩目录已同步并构建内存索引快照', { totalPiles: loaded.length });
-      return;
-    }
-
-    this.buildMemorySnapshots(seedRecords);
-    log.info('充电桩种子目录已构建内存索引快照', { totalPiles: seedRecords.length });
+    this.allAdminRecords = allLoaded;
+    const activeLoaded = allLoaded.filter((r) => r.is_active === 1);
+    this.buildMemorySnapshots(activeLoaded);
   }
 
   private async syncSeedToMysql(seedRecords: ChargingPileRecord[]): Promise<void> {
     const pool = database.getPool();
     if (!pool || seedRecords.length === 0) return;
 
+    // 仅补充缺失种子桩并修复空 group_key，绝不覆盖管理员在后台修改过的名称、坐标或停用状态
     const sql = `
       INSERT INTO charging_piles (
         suid, device_id, uid, campus_code, campus_name, region_name, group_key,
@@ -102,26 +151,7 @@ export class PileRepository {
         longitude, latitude, map_x, map_y, model_code, org_name, is_active
       ) VALUES ?
       ON DUPLICATE KEY UPDATE
-        device_id = VALUES(device_id),
-        uid = VALUES(uid),
-        campus_code = VALUES(campus_code),
-        campus_name = VALUES(campus_name),
-        region_name = VALUES(region_name),
-        group_key = VALUES(group_key),
-        display_name = VALUES(display_name),
-        backend_name = VALUES(backend_name),
-        pinyin_sort_key = VALUES(pinyin_sort_key),
-        node_index = VALUES(node_index),
-        station_id = VALUES(station_id),
-        station_device_count = VALUES(station_device_count),
-        port_count = VALUES(port_count),
-        longitude = VALUES(longitude),
-        latitude = VALUES(latitude),
-        map_x = VALUES(map_x),
-        map_y = VALUES(map_y),
-        model_code = VALUES(model_code),
-        org_name = VALUES(org_name),
-        is_active = 1;
+        group_key = IF(group_key = '', VALUES(group_key), group_key);
     `;
 
     const values = seedRecords.map((r) => [
@@ -254,6 +284,105 @@ export class PileRepository {
 
   getCatalogBriefs(): PileCatalogBrief[] {
     return this.catalogBriefs;
+  }
+
+  listAllPilesForAdmin(): AdminPileRecord[] {
+    return this.allAdminRecords.slice();
+  }
+
+  findAdminPileBySuid(suid: string): AdminPileRecord | null {
+    return this.allAdminRecords.find((r) => r.suid === suid) ?? null;
+  }
+
+  async updatePileFromAdmin(
+    suid: string,
+    patch: AdminPilePatchInput
+  ): Promise<AdminPileRecord | null> {
+    const existing = this.findAdminPileBySuid(suid);
+    if (!existing) return null;
+
+    const nextDisplayName =
+      typeof patch.displayName === 'string' && patch.displayName.trim()
+        ? patch.displayName.trim().slice(0, 64)
+        : existing.display_name;
+    const nextRegionName =
+      typeof patch.regionName === 'string' && patch.regionName.trim()
+        ? patch.regionName.trim().slice(0, 32)
+        : existing.region_name;
+    const nextCampusCode: CampusCode =
+      patch.campusCode === 'nh' || patch.campusCode === 'wc'
+        ? patch.campusCode
+        : existing.campus_code;
+    const nextCampusName = nextCampusCode === 'wc' ? '文昌校区' : '南湖校区';
+    const nextLongitude =
+      typeof patch.longitude === 'number' &&
+      Number.isFinite(patch.longitude) &&
+      Math.abs(patch.longitude) <= 180
+        ? Math.round(patch.longitude * 1e6) / 1e6
+        : existing.longitude;
+    const nextLatitude =
+      typeof patch.latitude === 'number' &&
+      Number.isFinite(patch.latitude) &&
+      Math.abs(patch.latitude) <= 90
+        ? Math.round(patch.latitude * 1e6) / 1e6
+        : existing.latitude;
+    const nextMapX =
+      typeof patch.mapX === 'number' && Number.isFinite(patch.mapX)
+        ? Math.round(patch.mapX * 10) / 10
+        : existing.map_x;
+    const nextMapY =
+      typeof patch.mapY === 'number' && Number.isFinite(patch.mapY)
+        ? Math.round(patch.mapY * 10) / 10
+        : existing.map_y;
+    const nextIsActive =
+      typeof patch.isActive === 'boolean' ? (patch.isActive ? 1 : 0) : existing.is_active;
+
+    const updatedRecord: AdminPileRecord = {
+      ...existing,
+      campus_code: nextCampusCode,
+      campus_name: nextCampusName,
+      region_name: nextRegionName,
+      display_name: nextDisplayName,
+      longitude: nextLongitude,
+      latitude: nextLatitude,
+      map_x: nextMapX,
+      map_y: nextMapY,
+      is_active: nextIsActive,
+      group_key: '',
+    };
+    updatedRecord.group_key = derivePileGroupKey(updatedRecord);
+
+    const pool = database.getPool();
+    if (pool && database.getStorageMode() === 'mysql') {
+      await pool.query(
+        `UPDATE charging_piles
+         SET campus_code = ?, campus_name = ?, region_name = ?, group_key = ?,
+             display_name = ?, longitude = ?, latitude = ?, map_x = ?, map_y = ?, is_active = ?
+         WHERE suid = ?`,
+        [
+          updatedRecord.campus_code,
+          updatedRecord.campus_name,
+          updatedRecord.region_name,
+          updatedRecord.group_key,
+          updatedRecord.display_name,
+          updatedRecord.longitude,
+          updatedRecord.latitude,
+          updatedRecord.map_x,
+          updatedRecord.map_y,
+          updatedRecord.is_active,
+          suid,
+        ]
+      );
+      await this.reloadFromStorage();
+      return this.findAdminPileBySuid(suid);
+    }
+
+    const idx = this.allAdminRecords.findIndex((r) => r.suid === suid);
+    if (idx !== -1) {
+      this.allAdminRecords[idx] = updatedRecord;
+    }
+    await this.reloadFromStorage();
+    return updatedRecord;
   }
 
   /**

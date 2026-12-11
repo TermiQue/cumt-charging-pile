@@ -1,5 +1,4 @@
 import { Resvg } from '@resvg/resvg-js';
-import crypto from 'crypto';
 import { Request, Response, Router } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -9,15 +8,7 @@ import { database } from '../db/database';
 import { pileRepository } from '../db/pileRepository';
 import { statsRepository } from '../db/statsRepository';
 import { detectNearestCampus } from '../domain/geoGroup';
-import {
-  createLogger,
-  formatLogEntryText,
-  getRuntimeLogLevel,
-  listLogFilesSummary,
-  parseLogLevel,
-  queryLogs,
-  setRuntimeLogLevel,
-} from '../logger';
+import { createLogger } from '../logger';
 import { createIpRateLimiter } from '../middleware/rateLimiter';
 import { verifyAuthToken } from '../services/authToken';
 import {
@@ -44,19 +35,26 @@ const visitReportLimiter = createIpRateLimiter({
   message: '访问统计请求过于频繁',
 });
 
-const adminStatsLimiter = createIpRateLimiter({
-  name: 'admin_api',
-  windowMs: 60000,
-  maxRequests: 30,
-  message: '统计查询过于频繁，请稍后再试',
-});
-
-// 基于文件 mtime 的零磁盘开销热加载缓存：替换 server/data/help.md 后无需重启自动生效
+// 基于文件 mtime 的零磁盘开销热加载缓存：替换 help.md 或后台保存后无需重启自动生效
 let cachedHelpDoc: { mtimeMs: number; markdown: string } | null = null;
 
 // 充电桩微信扫码 PNG 二维码与原生预览卡片内存缓存（零磁盘 I/O）
 const pileQrPngCache = new Map<string, Buffer>();
 const pileQrCardPngCache = new Map<string, Buffer>();
+
+export function invalidateHelpDocCache(): void {
+  cachedHelpDoc = null;
+}
+
+export function invalidatePileQrCache(suid?: string): void {
+  if (suid) {
+    pileQrPngCache.delete(suid);
+    pileQrCardPngCache.delete(suid);
+  } else {
+    pileQrPngCache.clear();
+    pileQrCardPngCache.clear();
+  }
+}
 
 function escapeXml(str: string): string {
   return str
@@ -128,7 +126,7 @@ function renderPileQrCardPng(suid: string, pileName: string, campusCode: CampusC
   return resvg.render().asPng();
 }
 
-function resolveHelpMarkdownPath(): string {
+export function resolveHelpMarkdownPath(): string {
   const candidates = [
     path.resolve(__dirname, '../../../help.md'),
     path.resolve(process.cwd(), 'help.md'),
@@ -139,14 +137,6 @@ function resolveHelpMarkdownPath(): string {
     if (fs.existsSync(p)) return p;
   }
   return candidates[0];
-}
-
-function verifyAdminKey(provided: string, expected: string): boolean {
-  if (!expected || !provided) return false;
-  const bufA = Buffer.from(provided, 'utf-8');
-  const bufB = Buffer.from(expected, 'utf-8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 apiRouter.get('/health', (_req: Request, res: Response) => {
@@ -208,53 +198,6 @@ apiRouter.post('/stats/visit', visitReportLimiter, async (req: Request, res: Res
   }
 });
 
-function ensureAdminAuthorized(req: Request, res: Response): boolean {
-  const expectedKey = config.admin.statsKey;
-  if (!expectedKey) {
-    res.status(503).json({ error: '服务端尚未配置 admin.statsKey' });
-    return false;
-  }
-
-  const headerKey =
-    typeof req.headers['x-admin-key'] === 'string' ? req.headers['x-admin-key'].trim() : '';
-  const authHeader =
-    typeof req.headers.authorization === 'string' &&
-    req.headers.authorization.startsWith('Bearer ')
-      ? req.headers.authorization.slice(7).trim()
-      : '';
-  const queryKey = typeof req.query.key === 'string' ? req.query.key.trim() : '';
-  const candidate = headerKey || authHeader || queryKey;
-
-  if (!verifyAdminKey(candidate, expectedKey)) {
-    log.warn('管理接口访问被拒绝：X-Admin-Key 校验未通过', {
-      endpoint: req.path,
-    });
-    res.status(401).json({ error: '无权访问管理接口，请携带有效的 X-Admin-Key' });
-    return false;
-  }
-  return true;
-}
-
-/**
- * 后台使用人次与累计注册用户统计接口（专供管理员通过 curl 访问）
- */
-apiRouter.get('/admin/stats', adminStatsLimiter, async (req: Request, res: Response) => {
-  try {
-    if (!ensureAdminAuthorized(req, res)) return;
-
-    const [snapshot, mlDataset] = await Promise.all([
-      statsRepository.getAdminStatistics(),
-      mlTelemetryService.getDatasetCounts(),
-    ]);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.send(JSON.stringify({ ...snapshot, mlDataset }, null, 2) + '\n');
-  } catch (err) {
-    log.error('查询站点统计数据失败', { err });
-    res.status(500).json({ error: '获取统计数据失败' });
-  }
-});
-
 /**
  * 接收前端上报的用户行为特征序列（支持登录与未登录匿名用户、fetch keepalive 与 navigator.sendBeacon）
  */
@@ -297,96 +240,6 @@ apiRouter.post('/telemetry/events', statusQueryLimiter, (req: Request, res: Resp
   } catch {
     res.status(204).end();
   }
-});
-
-/**
- * 后台结构化日志检索接口（专供管理员通过 curl 按级别、模块、关键词、请求 ID 或日期快速排查）
- */
-apiRouter.get('/admin/logs', adminStatsLimiter, async (req: Request, res: Response) => {
-  try {
-    if (!ensureAdminAuthorized(req, res)) return;
-
-    const minLevel = parseLogLevel(req.query.level) || 'INFO';
-    const rawStream = typeof req.query.stream === 'string' ? req.query.stream.trim() : '';
-    const stream = rawStream === 'error' || rawStream === 'app' ? rawStream : undefined;
-    const scope = typeof req.query.scope === 'string' ? req.query.scope.trim() : undefined;
-    const reqId = typeof req.query.reqId === 'string' ? req.query.reqId.trim() : undefined;
-    const userId =
-      req.query.userId !== undefined && String(req.query.userId).trim() !== ''
-        ? Number(req.query.userId)
-        : undefined;
-    const keyword = typeof req.query.q === 'string' ? req.query.q.trim() : undefined;
-    const date = typeof req.query.date === 'string' ? req.query.date.trim() : undefined;
-    const limit = req.query.limit !== undefined ? Number(req.query.limit) : 80;
-    const format =
-      typeof req.query.format === 'string' && req.query.format.toLowerCase() === 'json'
-        ? 'json'
-        : 'text';
-
-    const [{ entries, source }, files] = await Promise.all([
-      queryLogs({
-        stream,
-        date,
-        minLevel,
-        scope,
-        reqId,
-        userId,
-        keyword,
-        limit,
-      }),
-      listLogFilesSummary(),
-    ]);
-
-    res.setHeader('Cache-Control', 'no-store');
-
-    if (format === 'json') {
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.send(
-        JSON.stringify(
-          {
-            runtimeLevel: getRuntimeLogLevel(),
-            source,
-            count: entries.length,
-            files,
-            entries,
-          },
-          null,
-          2
-        ) + '\n'
-      );
-      return;
-    }
-
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    const header =
-      `# 拉煤车主 Tool 日志检索 (runtimeLevel=${getRuntimeLogLevel()}, minLevel=${minLevel}, source=${source}, matched=${entries.length})\n` +
-      (entries.length === 0 ? '# 当前筛选条件下暂无匹配日志\n' : '');
-    const body = entries.map((e) => formatLogEntryText(e)).join('\n');
-    res.send(header + (body ? body + '\n' : ''));
-  } catch (err) {
-    log.error('检索系统日志异常', { err });
-    res.status(500).json({ error: '检索系统日志失败' });
-  }
-});
-
-/**
- * 动态调整运行时日志级别（无需重启进程，排障时可临时切至 DEBUG，排障后切回 INFO）
- */
-apiRouter.patch('/admin/logs/level', adminStatsLimiter, (req: Request, res: Response) => {
-  if (!ensureAdminAuthorized(req, res)) return;
-
-  const nextLevel = parseLogLevel((req.body as { level?: unknown })?.level);
-  if (!nextLevel) {
-    res.status(400).json({
-      error: '无效的日志级别，可选值: TRACE, DEBUG, INFO, WARN, ERROR, FATAL',
-    });
-    return;
-  }
-
-  const prevLevel = getRuntimeLogLevel();
-  setRuntimeLogLevel(nextLevel);
-  log.info('管理员动态调整运行时日志级别', { prevLevel, nextLevel });
-  res.json({ ok: true, prevLevel, currentLevel: nextLevel });
 });
 
 /**

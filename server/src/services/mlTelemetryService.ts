@@ -9,7 +9,7 @@ import { CampusCode, PileLiveStatus } from '../types';
 
 const log = createLogger('MLTelemetry');
 
-const HASH_SALT = `cumt_charging_ml_v1:${(config.admin.statsKey || 'default_salt').slice(0, 12)}`;
+const HASH_SALT = `cumt_charging_ml_v1:${(config.auth.jwtSecret || 'default_salt').slice(0, 12)}`;
 const FLUSH_INTERVAL_MS = 1500;
 const MAX_QUEUE_SIZE = 3000;
 const BATCH_CHUNK_SIZE = 80;
@@ -962,6 +962,20 @@ class MlTelemetryService {
     } finally {
       this.flushing = false;
     }
+  }
+
+  getPendingQueueStatus(): {
+    pendingSessions: number;
+    pendingRequests: number;
+    pendingEvents: number;
+    pendingSupply: number;
+  } {
+    return {
+      pendingSessions: this.sessionMap.size,
+      pendingRequests: this.requestQueue.length,
+      pendingEvents: this.eventQueue.length,
+      pendingSupply: this.supplyQueue.length,
+    };
   }
 
   async getDatasetCounts(): Promise<MlDatasetCountsSnapshot> {

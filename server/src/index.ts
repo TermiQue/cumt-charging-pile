@@ -12,6 +12,7 @@ import {
   getLogContext,
   runWithLogContext,
 } from './logger';
+import { adminRouter } from './routes/admin';
 import { apiRouter } from './routes/api';
 import { authRouter } from './routes/auth';
 import { mlTelemetryService } from './services/mlTelemetryService';
@@ -110,8 +111,13 @@ async function bootstrap(): Promise<void> {
           // 异步微批采集全量客户端请求明细特征供推荐模型训练（自动跳过 /api/admin 与健康探针）
           mlTelemetryService.recordHttpRequest(req, fullPath, status, durationMs);
 
-          // 管理员查询日志接口自身不重复刷 INFO 访问日志，避免连续查日志时自我嵌套刷屏
-          if (fullPath === '/api/admin/logs' && status < 400) return;
+          // 管理员轮询系统健康与检索日志接口自身不重复刷 INFO 访问日志，避免连续查日志时自我嵌套刷屏
+          if (
+            (fullPath === '/api/admin/logs' || fullPath === '/api/admin/system') &&
+            status < 400
+          ) {
+            return;
+          }
 
           digestCounters.totalApiRequests += 1;
           if (durationMs > digestCounters.maxDurationMs) {
@@ -157,8 +163,9 @@ async function bootstrap(): Promise<void> {
     );
   });
 
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '256kb' }));
 
+  app.use('/api/admin', adminRouter);
   app.use('/api', apiRouter);
   app.use('/api', authRouter);
 
@@ -168,6 +175,15 @@ async function bootstrap(): Promise<void> {
       if (req.path.startsWith('/api')) {
         next();
         return;
+      }
+      if (req.path === '/admin' || req.path.startsWith('/admin/')) {
+        const adminHtml = path.join(config.staticClientDir, 'admin', 'index.html');
+        if (fs.existsSync(adminHtml)) {
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          res.sendFile(adminHtml);
+          return;
+        }
       }
       res.sendFile(path.join(config.staticClientDir, 'index.html'));
     });

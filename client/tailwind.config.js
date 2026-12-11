@@ -3,7 +3,7 @@ export default {
   future: {
     hoverOnlyWhenSupported: true,
   },
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  content: ['./index.html', './admin/index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {

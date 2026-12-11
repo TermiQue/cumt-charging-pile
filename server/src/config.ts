@@ -21,11 +21,15 @@ interface SecretsFileSchema {
     tokenExpiresDays?: number;
   };
   admin?: {
-    statsKey?: string;
+    username?: string;
+    passwordHash?: string;
+    jwtSecret?: string;
+    tokenVersion?: number;
+    updatedAt?: string;
   };
 }
 
-function loadSecretsFile(): SecretsFileSchema {
+export function resolveSecretsFilePath(): string {
   const candidates = [
     process.env.SECRETS_FILE_PATH ? path.resolve(process.env.SECRETS_FILE_PATH) : '',
     path.resolve(__dirname, '../secrets.config.json'),
@@ -34,12 +38,20 @@ function loadSecretsFile(): SecretsFileSchema {
 
   for (const filePath of candidates) {
     if (fs.existsSync(filePath)) {
-      try {
-        const raw = fs.readFileSync(filePath, 'utf-8');
-        return JSON.parse(raw) as SecretsFileSchema;
-      } catch (err) {
-        console.error(`[Config] 解析密钥配置文件失败 (${filePath}):`, err);
-      }
+      return filePath;
+    }
+  }
+  return candidates[0] || path.resolve(__dirname, '../secrets.config.json');
+}
+
+function loadSecretsFile(): SecretsFileSchema {
+  const filePath = resolveSecretsFilePath();
+  if (fs.existsSync(filePath)) {
+    try {
+      const raw = fs.readFileSync(filePath, 'utf-8');
+      return JSON.parse(raw) as SecretsFileSchema;
+    } catch (err) {
+      console.error(`[Config] 解析密钥配置文件失败 (${filePath}):`, err);
     }
   }
   return {};
@@ -113,7 +125,7 @@ export const config = {
   },
 
   admin: {
-    statsKey: process.env.ADMIN_STATS_KEY || secrets.admin?.statsKey || '',
+    sessionExpiresHours: Math.max(1, Number(process.env.ADMIN_SESSION_HOURS || 12)),
   },
 
   upstream: {

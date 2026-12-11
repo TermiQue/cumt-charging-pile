@@ -6,6 +6,10 @@ export default defineConfig({
   build: {
     target: 'es2020',
     rollupOptions: {
+      input: {
+        main: new URL('./index.html', import.meta.url).pathname,
+        admin: new URL('./admin/index.html', import.meta.url).pathname,
+      },
       output: {
         manualChunks(id) {
           if (

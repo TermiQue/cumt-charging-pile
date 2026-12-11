@@ -84,6 +84,46 @@ export class PowerliberService {
     };
   }
 
+  /**
+   * 零网络开销读取当前内存缓冲中所有已知充电桩状态（供管理员看板与设备台账首屏瞬时渲染）
+   */
+  getBufferedStatuses(): Record<string, PileLiveStatus> {
+    const now = Date.now();
+    const maxAge = config.upstream.staleFallbackMs * 2;
+    const out: Record<string, PileLiveStatus> = {};
+    for (const [suid, rec] of this.buffer.entries()) {
+      if (now - rec.fetchedAt <= maxAge) {
+        out[suid] = rec.status;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 管理员专用全校/单校区实时设备巡检（受同一上游信号量并发保护，不阻塞普通用户查询）
+   */
+  async inspectAllPiles(
+    suids: string[],
+    force = false
+  ): Promise<Record<string, PileLiveStatus>> {
+    const unique = Array.from(new Set(suids)).slice(0, 200);
+    if (unique.length === 0) return {};
+
+    if (force) {
+      for (const s of unique) {
+        this.buffer.delete(s);
+      }
+    }
+
+    const out: Record<string, PileLiveStatus> = {};
+    await Promise.all(
+      unique.map(async (suid) => {
+        out[suid] = await this.queryOne(suid);
+      })
+    );
+    return out;
+  }
+
   async queryBatch(suids: string[], force = false): Promise<Record<string, PileLiveStatus>> {
     const unique = Array.from(new Set(suids)).slice(0, config.upstream.maxLazyBatchSize);
     if (unique.length === 0) return {};
