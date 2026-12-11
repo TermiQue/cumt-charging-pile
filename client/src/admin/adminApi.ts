@@ -1,5 +1,6 @@
 import { CampusCode } from '../types';
 import {
+  AdminDatabaseSchemaResponse,
   AdminInspectionResult,
   AdminLoginResponse,
   AdminLogsResponse,
@@ -284,4 +285,8 @@ export async function saveAdminHelpDocApi(markdown: string): Promise<{
     method: 'PUT',
     body: JSON.stringify({ markdown }),
   });
+}
+
+export async function fetchAdminDatabaseSchemaApi(): Promise<AdminDatabaseSchemaResponse> {
+  return adminRequest<AdminDatabaseSchemaResponse>('/database/schema');
 }

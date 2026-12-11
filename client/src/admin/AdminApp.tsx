@@ -8,6 +8,7 @@ import {
   updateAdminCredentialsApi,
 } from './adminApi';
 import { AdminProfile } from './adminTypes';
+import { DatabaseTab } from './tabs/DatabaseTab';
 import { HelpEditorTab } from './tabs/HelpEditorTab';
 import { LogsSystemTab } from './tabs/LogsSystemTab';
 import { MlDatasetTab } from './tabs/MlDatasetTab';
@@ -15,7 +16,7 @@ import { OverviewTab } from './tabs/OverviewTab';
 import { PilesTab } from './tabs/PilesTab';
 import { UsersTab } from './tabs/UsersTab';
 
-type AdminTabKey = 'overview' | 'piles' | 'users' | 'logs' | 'ml' | 'help';
+type AdminTabKey = 'overview' | 'piles' | 'users' | 'logs' | 'ml' | 'database' | 'help';
 
 const ADMIN_TABS: Array<{ key: AdminTabKey; label: string }> = [
   { key: 'overview', label: '数据看板' },
@@ -23,6 +24,7 @@ const ADMIN_TABS: Array<{ key: AdminTabKey; label: string }> = [
   { key: 'users', label: '用户管理' },
   { key: 'logs', label: '日志监控' },
   { key: 'ml', label: '推荐数据' },
+  { key: 'database', label: '数据库' },
   { key: 'help', label: '帮助文档' },
 ];
 
@@ -320,6 +322,7 @@ export const AdminApp: React.FC = () => {
         {activeTab === 'users' && <UsersTab />}
         {activeTab === 'logs' && <LogsSystemTab />}
         {activeTab === 'ml' && <MlDatasetTab />}
+        {activeTab === 'database' && <DatabaseTab />}
         {activeTab === 'help' && <HelpEditorTab />}
       </main>
 

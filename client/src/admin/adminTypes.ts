@@ -250,3 +250,80 @@ export interface AdminMlSummaryResponse {
     createdAt: string;
   }>;
 }
+
+export interface RawMysqlColumnInfo {
+  Field: string;
+  Type: string;
+  Collation: string | null;
+  Null: string;
+  Key: string;
+  Default: string | number | null;
+  Extra: string;
+  Privileges: string;
+  Comment: string;
+}
+
+export interface RawMysqlIndexInfo {
+  Table: string;
+  Non_unique: number;
+  Key_name: string;
+  Seq_in_index: number;
+  Column_name: string | null;
+  Collation: string | null;
+  Cardinality: number | null;
+  Sub_part: number | null;
+  Packed: string | null;
+  Null: string;
+  Index_type: string;
+  Comment: string;
+  Index_comment: string;
+  Visible: string;
+  Expression: string | null;
+}
+
+export interface RawMysqlForeignKeyInfo {
+  constraintName: string;
+  ordinalPosition: number;
+  columnName: string;
+  referencedTableName: string;
+  referencedColumnName: string;
+  updateRule: string;
+  deleteRule: string;
+}
+
+export interface RawDatabaseTableSchema {
+  name: string;
+  engine: string | null;
+  rowFormat: string | null;
+  tableRows: number;
+  avgRowLength: number;
+  dataLength: number;
+  indexLength: number;
+  dataFree: number;
+  autoIncrement: number | null;
+  createTime: string | number | null;
+  updateTime: string | number | null;
+  collation: string | null;
+  comment: string;
+  createDdl: string;
+  columns: RawMysqlColumnInfo[];
+  indexes: RawMysqlIndexInfo[];
+  foreignKeys: RawMysqlForeignKeyInfo[];
+  rawStatus: Record<string, string | number | null>;
+}
+
+export interface AdminDatabaseSchemaResponse {
+  storageMode: string;
+  queriedAt: string;
+  serverInfo: {
+    databaseName: string;
+    mysqlVersion: string;
+    charset: string;
+    collation: string;
+    timeZone: string;
+    systemTimeZone: string;
+    sqlMode: string;
+  } | null;
+  tables: RawDatabaseTableSchema[];
+  fallbackSchemaSql: string | null;
+}

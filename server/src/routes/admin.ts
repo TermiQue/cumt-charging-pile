@@ -1153,3 +1153,228 @@ adminRouter.put('/help', async (req: AdminAuthenticatedRequest, res) => {
     handleAdminError(res, err, '保存帮助文档失败');
   }
 });
+
+// ============================================================================
+// 7. 数据库原始表结构自省 (/api/admin/database/schema)
+// ============================================================================
+
+function readFallbackSchemaSql(): string {
+  const candidates = [
+    path.resolve(__dirname, '../db/schema.sql'),
+    path.resolve(__dirname, '../../src/db/schema.sql'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      return fs.readFileSync(p, 'utf-8');
+    }
+  }
+  return '';
+}
+
+function normalizeRawScalar(val: unknown): string | number | null {
+  if (val === null || val === undefined) return null;
+  if (val instanceof Date) return val.toISOString();
+  if (typeof val === 'bigint') return Number(val);
+  if (typeof val === 'number' || typeof val === 'string') return val;
+  if (Buffer.isBuffer(val)) return val.toString('utf-8');
+  return String(val);
+}
+
+adminRouter.get('/database/schema', async (_req: AdminAuthenticatedRequest, res) => {
+  try {
+    const pool = database.getPool();
+    const storageMode = database.getStorageMode();
+
+    if (!pool) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        storageMode,
+        queriedAt: new Date().toISOString(),
+        serverInfo: null,
+        tables: [],
+        fallbackSchemaSql: readFallbackSchemaSql(),
+      });
+      return;
+    }
+
+    const [[metaRow]] = await pool.query<RowDataPacket[]>(
+      `SELECT
+         DATABASE() AS databaseName,
+         VERSION() AS mysqlVersion,
+         @@character_set_database AS charset,
+         @@collation_database AS collation,
+         @@time_zone AS timeZone,
+         @@system_time_zone AS systemTimeZone,
+         @@sql_mode AS sqlMode`
+    );
+
+    const [statusRows] = await pool.query<RowDataPacket[]>('SHOW TABLE STATUS');
+    const [fkRows] = await pool.query<RowDataPacket[]>(
+      `SELECT
+         kcu.TABLE_NAME AS tableName,
+         kcu.CONSTRAINT_NAME AS constraintName,
+         kcu.ORDINAL_POSITION AS ordinalPosition,
+         kcu.COLUMN_NAME AS columnName,
+         kcu.REFERENCED_TABLE_NAME AS referencedTableName,
+         kcu.REFERENCED_COLUMN_NAME AS referencedColumnName,
+         rc.UPDATE_RULE AS updateRule,
+         rc.DELETE_RULE AS deleteRule
+       FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu
+       JOIN INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS rc
+         ON rc.CONSTRAINT_SCHEMA = kcu.TABLE_SCHEMA
+        AND rc.TABLE_NAME = kcu.TABLE_NAME
+        AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+       WHERE kcu.TABLE_SCHEMA = DATABASE()
+         AND kcu.REFERENCED_TABLE_NAME IS NOT NULL
+       ORDER BY kcu.TABLE_NAME, kcu.CONSTRAINT_NAME, kcu.ORDINAL_POSITION`
+    );
+
+    const fkByTable = new Map<
+      string,
+      Array<{
+        constraintName: string;
+        ordinalPosition: number;
+        columnName: string;
+        referencedTableName: string;
+        referencedColumnName: string;
+        updateRule: string;
+        deleteRule: string;
+      }>
+    >();
+
+    for (const r of fkRows) {
+      const tName = String(r.tableName || '');
+      if (!tName) continue;
+      const list = fkByTable.get(tName) || [];
+      list.push({
+        constraintName: String(r.constraintName || ''),
+        ordinalPosition: Number(r.ordinalPosition ?? 1),
+        columnName: String(r.columnName || ''),
+        referencedTableName: String(r.referencedTableName || ''),
+        referencedColumnName: String(r.referencedColumnName || ''),
+        updateRule: String(r.updateRule || ''),
+        deleteRule: String(r.deleteRule || ''),
+      });
+      fkByTable.set(tName, list);
+    }
+
+    const validStatusRows = statusRows.filter(
+      (r) => typeof r.Name === 'string' && /^[A-Za-z0-9_]+$/.test(r.Name)
+    );
+
+    const tables: Array<Record<string, unknown>> = [];
+    const batchSize = 4;
+
+    for (let i = 0; i < validStatusRows.length; i += batchSize) {
+      const slice = validStatusRows.slice(i, i + batchSize);
+      const chunkResults = await Promise.all(
+        slice.map(async (stRow) => {
+          const tableName = String(stRow.Name);
+          const escapedTable = `\`${tableName}\``;
+
+          const [[createRows], [columnRows], [indexRows]] = await Promise.all([
+            pool.query<RowDataPacket[]>(`SHOW CREATE TABLE ${escapedTable}`),
+            pool.query<RowDataPacket[]>(`SHOW FULL COLUMNS FROM ${escapedTable}`),
+            pool.query<RowDataPacket[]>(`SHOW INDEX FROM ${escapedTable}`),
+          ]);
+
+          const createRow = createRows[0] || {};
+          const createDdl = String(
+            createRow['Create Table'] ?? createRow['Create View'] ?? ''
+          );
+
+          const rawStatus: Record<string, string | number | null> = {};
+          for (const [k, v] of Object.entries(stRow)) {
+            rawStatus[k] = normalizeRawScalar(v);
+          }
+
+          const columns = columnRows.map((c) => ({
+            Field: String(c.Field ?? ''),
+            Type: String(c.Type ?? ''),
+            Collation: c.Collation === null || c.Collation === undefined ? null : String(c.Collation),
+            Null: String(c.Null ?? ''),
+            Key: String(c.Key ?? ''),
+            Default: normalizeRawScalar(c.Default),
+            Extra: String(c.Extra ?? ''),
+            Privileges: String(c.Privileges ?? ''),
+            Comment: String(c.Comment ?? ''),
+          }));
+
+          const indexes = indexRows.map((idx) => ({
+            Table: String(idx.Table ?? tableName),
+            Non_unique: Number(idx.Non_unique ?? 0),
+            Key_name: String(idx.Key_name ?? ''),
+            Seq_in_index: Number(idx.Seq_in_index ?? 1),
+            Column_name:
+              idx.Column_name === null || idx.Column_name === undefined
+                ? null
+                : String(idx.Column_name),
+            Collation:
+              idx.Collation === null || idx.Collation === undefined ? null : String(idx.Collation),
+            Cardinality:
+              idx.Cardinality === null || idx.Cardinality === undefined
+                ? null
+                : Number(idx.Cardinality),
+            Sub_part:
+              idx.Sub_part === null || idx.Sub_part === undefined ? null : Number(idx.Sub_part),
+            Packed: idx.Packed === null || idx.Packed === undefined ? null : String(idx.Packed),
+            Null: String(idx.Null ?? ''),
+            Index_type: String(idx.Index_type ?? ''),
+            Comment: String(idx.Comment ?? ''),
+            Index_comment: String(idx.Index_comment ?? ''),
+            Visible: idx.Visible === undefined ? 'YES' : String(idx.Visible ?? ''),
+            Expression:
+              idx.Expression === null || idx.Expression === undefined
+                ? null
+                : String(idx.Expression),
+          }));
+
+          return {
+            name: tableName,
+            engine: stRow.Engine ? String(stRow.Engine) : null,
+            rowFormat: stRow.Row_format ? String(stRow.Row_format) : null,
+            tableRows: Number(stRow.Rows ?? 0),
+            avgRowLength: Number(stRow.Avg_row_length ?? 0),
+            dataLength: Number(stRow.Data_length ?? 0),
+            indexLength: Number(stRow.Index_length ?? 0),
+            dataFree: Number(stRow.Data_free ?? 0),
+            autoIncrement:
+              stRow.Auto_increment === null || stRow.Auto_increment === undefined
+                ? null
+                : Number(stRow.Auto_increment),
+            createTime: normalizeRawScalar(stRow.Create_time),
+            updateTime: normalizeRawScalar(stRow.Update_time),
+            collation: stRow.Collation ? String(stRow.Collation) : null,
+            comment: stRow.Comment ? String(stRow.Comment) : '',
+            createDdl,
+            columns,
+            indexes,
+            foreignKeys: fkByTable.get(tableName) || [],
+            rawStatus,
+          };
+        })
+      );
+
+      tables.push(...chunkResults);
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      storageMode,
+      queriedAt: new Date().toISOString(),
+      serverInfo: {
+        databaseName: String(metaRow?.databaseName ?? config.db.database),
+        mysqlVersion: String(metaRow?.mysqlVersion ?? ''),
+        charset: String(metaRow?.charset ?? ''),
+        collation: String(metaRow?.collation ?? ''),
+        timeZone: String(metaRow?.timeZone ?? ''),
+        systemTimeZone: String(metaRow?.systemTimeZone ?? ''),
+        sqlMode: String(metaRow?.sqlMode ?? ''),
+      },
+      tables,
+      fallbackSchemaSql: null,
+    });
+  } catch (err) {
+    handleAdminError(res, err, '读取数据库原始表结构失败');
+  }
+});
