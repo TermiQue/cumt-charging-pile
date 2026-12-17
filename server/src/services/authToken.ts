@@ -1,16 +1,9 @@
 import crypto from 'crypto';
 import { config } from '../config';
+import { signHs256Jwt, verifyHs256Jwt } from '../utils/jwt';
 
 const SCRYPT_KEYLEN = 64;
 const SCRYPT_COST = 16384;
-
-function b64urlEncode(buf: Buffer): string {
-  return buf.toString('base64url');
-}
-
-function b64urlDecode(str: string): Buffer {
-  return Buffer.from(str, 'base64url');
-}
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16);
@@ -54,7 +47,7 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   return crypto.timingSafeEqual(derived, expected);
 }
 
-export interface AuthTokenPayload {
+interface AuthTokenPayload {
   sub: number;
   email: string;
   iat: number;
@@ -64,59 +57,25 @@ export interface AuthTokenPayload {
 export function signAuthToken(user: { id: number; email: string }): string {
   const nowSec = Math.floor(Date.now() / 1000);
   const expSec = nowSec + Math.max(1, config.auth.tokenExpiresDays) * 86400;
-
-  const headerB64 = b64urlEncode(Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
   const payload: AuthTokenPayload = {
     sub: user.id,
     email: user.email,
     iat: nowSec,
     exp: expSec,
   };
-  const payloadB64 = b64urlEncode(Buffer.from(JSON.stringify(payload)));
-  const signingInput = `${headerB64}.${payloadB64}`;
-  const sig = crypto
-    .createHmac('sha256', config.auth.jwtSecret)
-    .update(signingInput)
-    .digest('base64url');
-
-  return `${signingInput}.${sig}`;
+  return signHs256Jwt(payload, config.auth.jwtSecret, 'JWT');
 }
 
 export function verifyAuthToken(token: string): AuthTokenPayload | null {
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-
-  const [headerB64, payloadB64, sigB64] = parts;
-  const signingInput = `${headerB64}.${payloadB64}`;
-  const expectedSig = crypto
-    .createHmac('sha256', config.auth.jwtSecret)
-    .update(signingInput)
-    .digest();
-
-  let actualSig: Buffer;
-  try {
-    actualSig = b64urlDecode(sigB64);
-  } catch {
+  const payload = verifyHs256Jwt<Partial<AuthTokenPayload>>(token, config.auth.jwtSecret);
+  if (
+    !payload ||
+    typeof payload.sub !== 'number' ||
+    typeof payload.email !== 'string' ||
+    typeof payload.exp !== 'number' ||
+    typeof payload.iat !== 'number'
+  ) {
     return null;
   }
-
-  if (actualSig.length !== expectedSig.length || !crypto.timingSafeEqual(actualSig, expectedSig)) {
-    return null;
-  }
-
-  try {
-    const payload = JSON.parse(b64urlDecode(payloadB64).toString('utf-8')) as AuthTokenPayload;
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (
-      typeof payload.sub !== 'number' ||
-      typeof payload.email !== 'string' ||
-      typeof payload.exp !== 'number' ||
-      payload.exp <= nowSec
-    ) {
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
+  return payload as AuthTokenPayload;
 }

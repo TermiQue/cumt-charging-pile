@@ -1,3 +1,4 @@
+import { AUTH_TOKEN_STORAGE_KEY } from '../api/http';
 import {
   CampusSearchHistory,
   DefaultCampusMode,
@@ -5,9 +6,6 @@ import {
   StartPageMode,
 } from '../types';
 
-const AUTH_TOKEN_KEY = 'lameichezhu_auth_token';
-
-// 以下旧版本地业务缓存键将在启动时一次性读取迁移后彻底清除，浏览器从此仅缓存区分会话的 ID / 登录令牌
 const LEGACY_NON_ID_STORAGE_KEYS = [
   'lameichezhu_search_history_v1',
   'lameichezhu_default_page_v1',
@@ -64,11 +62,6 @@ function sanitizeHistoryObject(
   };
 }
 
-/**
- * 页面启动时执行一次性旧版本地业务缓存提取与彻底清理：
- * 1. 若旧版浏览器中仍残留未上云的访客数据（置顶、频率、搜索历史、默认偏好），提取为一次性迁移载荷上传至服务端；
- * 2. 立即从 localStorage 删除全部非会话标识键，确保浏览器仅保留区分会话的 ID（lameichezhu_anon_id_v1 / 登录令牌）。
- */
 export function consumeAndPurgeLegacyBrowserStorage(): LocalActivitySyncPayload | null {
   if (typeof window === 'undefined') return null;
 
@@ -90,7 +83,7 @@ export function consumeAndPurgeLegacyBrowserStorage(): LocalActivitySyncPayload 
 
     let searchHistory: CampusSearchHistory = { nh: [], wc: [] };
     const rawGuestHist = window.localStorage.getItem('lameichezhu_guest_history_v1');
-    const rawLegacyHist = !window.localStorage.getItem(AUTH_TOKEN_KEY)
+    const rawLegacyHist = !window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)
       ? window.localStorage.getItem('lameichezhu_search_history_v1')
       : null;
     const histSource = rawGuestHist || rawLegacyHist;
@@ -147,7 +140,6 @@ export function consumeAndPurgeLegacyBrowserStorage(): LocalActivitySyncPayload 
     const explicitCampus: DefaultCampusMode | null =
       rawCampus === 'distance' || rawCampus === 'nh' || rawCampus === 'wc' ? rawCampus : null;
 
-    // 彻底清空全部非会话标识 localStorage 键
     for (const key of LEGACY_NON_ID_STORAGE_KEYS) {
       window.localStorage.removeItem(key);
     }

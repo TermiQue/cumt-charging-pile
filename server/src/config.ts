@@ -20,16 +20,14 @@ interface SecretsFileSchema {
     jwtSecret?: string;
     tokenExpiresDays?: number;
   };
-  admin?: {
-    username?: string;
-    passwordHash?: string;
-    jwtSecret?: string;
-    tokenVersion?: number;
-    updatedAt?: string;
-  };
 }
 
+let cachedSecretsFilePath: string | null = null;
+
 export function resolveSecretsFilePath(): string {
+  if (cachedSecretsFilePath) {
+    return cachedSecretsFilePath;
+  }
   const candidates = [
     process.env.SECRETS_FILE_PATH ? path.resolve(process.env.SECRETS_FILE_PATH) : '',
     path.resolve(__dirname, '../secrets.config.json'),
@@ -38,23 +36,25 @@ export function resolveSecretsFilePath(): string {
 
   for (const filePath of candidates) {
     if (fs.existsSync(filePath)) {
+      cachedSecretsFilePath = filePath;
       return filePath;
     }
   }
-  return candidates[0] || path.resolve(__dirname, '../secrets.config.json');
+  cachedSecretsFilePath = candidates[0] || path.resolve(__dirname, '../secrets.config.json');
+  return cachedSecretsFilePath;
 }
 
 function loadSecretsFile(): SecretsFileSchema {
   const filePath = resolveSecretsFilePath();
-  if (fs.existsSync(filePath)) {
-    try {
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(raw) as SecretsFileSchema;
-    } catch (err) {
+  try {
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    return JSON.parse(raw) as SecretsFileSchema;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
       console.error(`[Config] 解析密钥配置文件失败 (${filePath}):`, err);
     }
+    return {};
   }
-  return {};
 }
 
 const secrets = loadSecretsFile();
@@ -62,7 +62,6 @@ const secrets = loadSecretsFile();
 export const config = {
   port: Number(process.env.PORT || 3001),
   host: process.env.HOST || '127.0.0.1',
-  nodeEnv: process.env.NODE_ENV || 'development',
   logLevel: (process.env.LOG_LEVEL || 'INFO').toUpperCase() as LogLevelName,
 
   logging: {
@@ -132,6 +131,7 @@ export const config = {
     apiUrl:
       process.env.POWERLIBER_API_URL || 'https://api.powerliber.com/client/1/device/detail',
     maxConcurrency: Math.max(1, Number(process.env.UPSTREAM_MAX_CONCURRENCY || 8)),
+    adminMaxConcurrency: Math.max(1, Number(process.env.UPSTREAM_ADMIN_MAX_CONCURRENCY || 4)),
     maxQueueSize: Math.max(20, Number(process.env.UPSTREAM_MAX_QUEUE_SIZE || 240)),
     timeoutMs: Math.max(1500, Number(process.env.UPSTREAM_TIMEOUT_MS || 5500)),
     // 单座充电桩查询缓冲时间：默认 5000ms（5 秒内所有用户并发或重复请求均直接返回同一缓冲结果）

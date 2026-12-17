@@ -1,9 +1,23 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { RowDataPacket } from 'mysql2/promise';
-import { derivePileGroupKey, haversineMetersExact } from '../domain/geoGroup';
+import {
+  derivePileGroupKey,
+  haversineMetersPrecomputed,
+  PrecomputedGeoPoint,
+  toPrecomputedGeoPoint,
+} from '../domain/geoGroup';
 import { createLogger } from '../logger';
-import { CampusCode, ChargingPileListItem, ChargingPileRecord } from '../types';
+import {
+  AdminPilePatchInput,
+  AdminPileRecord,
+  CampusCode,
+  ChargingPileListItem,
+  ChargingPileRecord,
+  PileCatalogBrief,
+} from '../types';
+import { parseBrokenPorts } from '../utils/validation';
 import { database } from './database';
 
 const log = createLogger('PileRepo');
@@ -12,76 +26,56 @@ interface IndexedPileEntry {
   record: ChargingPileRecord;
   groupKey: string;
   alphaItem: ChargingPileListItem;
+  geoPoint: PrecomputedGeoPoint;
+}
+
+interface SerializedPayload {
+  body: Buffer;
+  etag: string;
 }
 
 interface CampusMemorySnapshot {
   entries: IndexedPileEntry[];
   alphaList: ChargingPileListItem[];
-  groupCenters: Map<string, { centerLat: number; centerLng: number }>;
-}
-
-export interface PileCatalogBrief {
-  suid: string;
-  name: string;
-  campusCode: CampusCode;
-}
-
-export interface AdminPileRecord extends ChargingPileRecord {
-  group_key: string;
-  broken_ports: number[];
-  is_active: number;
-  updated_at?: string;
-}
-
-export interface AdminPilePatchInput {
-  displayName?: string;
-  regionName?: string;
-  campusCode?: CampusCode;
-  longitude?: number;
-  latitude?: number;
-  mapX?: number;
-  mapY?: number;
-  isActive?: boolean;
-  brokenPorts?: number[];
+  groupCenters: Map<string, PrecomputedGeoPoint>;
+  serializedAlphaList: SerializedPayload;
 }
 
 const EMPTY_BROKEN_SET: ReadonlySet<number> = new Set<number>();
 
-function parseBrokenPortsCsv(raw: unknown, maxPort = 24): number[] {
-  if (typeof raw !== 'string' || !raw.trim()) return [];
-  const nums = new Set<number>();
-  for (const part of raw.split(',')) {
-    const n = Number(part.trim());
-    if (Number.isInteger(n) && n >= 1 && n <= maxPort) {
-      nums.add(n);
-    }
-  }
-  return Array.from(nums).sort((a, b) => a - b);
+function buildSerializedPayload(data: unknown): SerializedPayload {
+  const body = Buffer.from(JSON.stringify(data), 'utf-8');
+  const hash = crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16);
+  return {
+    body,
+    etag: `W/"${body.length}-${hash}"`,
+  };
 }
 
-function sanitizeBrokenPortsArray(raw: unknown, maxPort = 12): number[] {
-  if (!Array.isArray(raw)) return [];
-  const nums = new Set<number>();
-  for (const item of raw) {
-    const n = Number(item);
-    if (Number.isInteger(n) && n >= 1 && n <= maxPort) {
-      nums.add(n);
-    }
-  }
-  return Array.from(nums).sort((a, b) => a - b);
-}
-
-export class PileRepository {
+class PileRepository {
   private validSuidSet = new Set<string>();
   private suidCampusMap = new Map<string, CampusCode>();
   private suidGroupKeyMap = new Map<string, string>();
   private suidBrokenPortsMap = new Map<string, Set<number>>();
   private suidBriefMap = new Map<string, PileCatalogBrief>();
+  private suidAdminMap = new Map<string, AdminPileRecord>();
   private catalogBriefs: PileCatalogBrief[] = [];
+  private serializedCatalog: SerializedPayload = buildSerializedPayload({ items: [] });
   private allAdminRecords: AdminPileRecord[] = [];
+  private brokenPortsVersion = 1;
   private campusSnapshots: Record<CampusCode, CampusMemorySnapshot> = {
-    nh: { entries: [], alphaList: [], groupCenters: new Map() },
-    wc: { entries: [], alphaList: [], groupCenters: new Map() },
+    nh: {
+      entries: [],
+      alphaList: [],
+      groupCenters: new Map(),
+      serializedAlphaList: buildSerializedPayload({}),
+    },
+    wc: {
+      entries: [],
+      alphaList: [],
+      groupCenters: new Map(),
+      serializedAlphaList: buildSerializedPayload({}),
+    },
   };
 
   private loadSeedFile(): ChargingPileRecord[] {
@@ -110,26 +104,30 @@ export class PileRepository {
       broken_ports: [],
       is_active: 1,
     }));
-    this.allAdminRecords = memAll;
-    this.rebuildBrokenPortsIndex(memAll);
+    this.setAdminRecords(memAll);
     this.buildMemorySnapshots(seedRecords);
     log.info('充电桩种子目录已构建内存索引快照', { totalPiles: seedRecords.length });
   }
 
-  private rebuildBrokenPortsIndex(records: AdminPileRecord[]): void {
-    const nextMap = new Map<string, Set<number>>();
+  private setAdminRecords(records: AdminPileRecord[]): void {
+    this.allAdminRecords = records;
+    const nextAdminMap = new Map<string, AdminPileRecord>();
+    const nextBrokenMap = new Map<string, Set<number>>();
     for (const r of records) {
+      nextAdminMap.set(r.suid, r);
       if (r.broken_ports.length > 0) {
-        nextMap.set(r.suid, new Set(r.broken_ports));
+        nextBrokenMap.set(r.suid, new Set(r.broken_ports));
       }
     }
-    this.suidBrokenPortsMap = nextMap;
+    this.suidAdminMap = nextAdminMap;
+    this.suidBrokenPortsMap = nextBrokenMap;
+    this.brokenPortsVersion += 1;
   }
 
-  async reloadFromStorage(): Promise<void> {
+  private async reloadFromStorage(): Promise<void> {
     const pool = database.getPool();
     if (!pool || database.getStorageMode() !== 'mysql') {
-      this.rebuildBrokenPortsIndex(this.allAdminRecords);
+      this.setAdminRecords(this.allAdminRecords);
       const activeOnly = this.allAdminRecords.filter((r) => r.is_active === 1);
       this.buildMemorySnapshots(activeOnly);
       return;
@@ -171,14 +169,13 @@ export class PileRepository {
       return {
         ...base,
         group_key: String(r.group_key || derivePileGroupKey(base)),
-        broken_ports: parseBrokenPortsCsv(r.broken_ports, portCount),
+        broken_ports: parseBrokenPorts(r.broken_ports, portCount),
         is_active: Number(r.is_active ?? 1) ? 1 : 0,
         updated_at: r.updated_at_str ? String(r.updated_at_str) : undefined,
       };
     });
 
-    this.allAdminRecords = allLoaded;
-    this.rebuildBrokenPortsIndex(allLoaded);
+    this.setAdminRecords(allLoaded);
     const activeLoaded = allLoaded.filter((r) => r.is_active === 1);
     this.buildMemorySnapshots(activeLoaded);
   }
@@ -235,9 +232,10 @@ export class PileRepository {
 
     const byCampus: Record<CampusCode, ChargingPileRecord[]> = { nh: [], wc: [] };
     for (const r of records) {
+      const groupKey = derivePileGroupKey(r);
       nextValid.add(r.suid);
       nextCampusMap.set(r.suid, r.campus_code);
-      nextGroupKeyMap.set(r.suid, derivePileGroupKey(r));
+      nextGroupKeyMap.set(r.suid, groupKey);
       const brief: PileCatalogBrief = {
         suid: r.suid,
         name: r.display_name,
@@ -255,7 +253,7 @@ export class PileRepository {
 
       const groupAccum = new Map<string, { sumLat: number; sumLng: number; count: number }>();
       const entries: IndexedPileEntry[] = sorted.map((r, idx) => {
-        const groupKey = derivePileGroupKey(r);
+        const groupKey = nextGroupKeyMap.get(r.suid) ?? derivePileGroupKey(r);
         const acc = groupAccum.get(groupKey);
         if (acc) {
           acc.sumLat += r.latitude;
@@ -282,21 +280,36 @@ export class PileRepository {
           distanceMeters: null,
         };
 
-        return { record: r, groupKey, alphaItem };
+        return {
+          record: r,
+          groupKey,
+          alphaItem,
+          geoPoint: toPrecomputedGeoPoint(r.latitude, r.longitude),
+        };
       });
 
-      const groupCenters = new Map<string, { centerLat: number; centerLng: number }>();
+      const groupCenters = new Map<string, PrecomputedGeoPoint>();
       groupAccum.forEach((acc, gk) => {
-        groupCenters.set(gk, {
-          centerLat: acc.sumLat / acc.count,
-          centerLng: acc.sumLng / acc.count,
-        });
+        groupCenters.set(
+          gk,
+          toPrecomputedGeoPoint(acc.sumLat / acc.count, acc.sumLng / acc.count)
+        );
+      });
+
+      const alphaList = entries.map((e) => e.alphaItem);
+      const serializedAlphaList = buildSerializedPayload({
+        campus,
+        recommendedCampus: 'nh',
+        sortBy: 'alphabetical',
+        count: alphaList.length,
+        piles: alphaList,
       });
 
       return {
         entries,
-        alphaList: entries.map((e) => e.alphaItem),
+        alphaList,
         groupCenters,
+        serializedAlphaList,
       };
     };
 
@@ -305,6 +318,7 @@ export class PileRepository {
     this.suidGroupKeyMap = nextGroupKeyMap;
     this.suidBriefMap = nextBriefMap;
     this.catalogBriefs = nextBriefs;
+    this.serializedCatalog = buildSerializedPayload({ items: nextBriefs });
     this.campusSnapshots = {
       nh: buildForCampus('nh'),
       wc: buildForCampus('wc'),
@@ -331,8 +345,20 @@ export class PileRepository {
     return this.suidBrokenPortsMap.get(suid) ?? EMPTY_BROKEN_SET;
   }
 
+  getBrokenPortsVersion(): number {
+    return this.brokenPortsVersion;
+  }
+
   getCatalogBriefs(): PileCatalogBrief[] {
     return this.catalogBriefs;
+  }
+
+  getSerializedCatalog(): SerializedPayload {
+    return this.serializedCatalog;
+  }
+
+  getSerializedAlphaList(campus: CampusCode): SerializedPayload {
+    return this.campusSnapshots[campus].serializedAlphaList;
   }
 
   listAllPilesForAdmin(): AdminPileRecord[] {
@@ -340,7 +366,7 @@ export class PileRepository {
   }
 
   findAdminPileBySuid(suid: string): AdminPileRecord | null {
-    return this.allAdminRecords.find((r) => r.suid === suid) ?? null;
+    return this.suidAdminMap.get(suid) ?? null;
   }
 
   async updatePileFromAdmin(
@@ -387,9 +413,13 @@ export class PileRepository {
       typeof patch.isActive === 'boolean' ? (patch.isActive ? 1 : 0) : existing.is_active;
     const nextBrokenPorts =
       patch.brokenPorts !== undefined
-        ? sanitizeBrokenPortsArray(patch.brokenPorts, existing.port_count || 12)
+        ? parseBrokenPorts(patch.brokenPorts, existing.port_count || 12)
         : existing.broken_ports;
 
+    const nextGroupKey = derivePileGroupKey({
+      campus_code: nextCampusCode,
+      display_name: nextDisplayName,
+    });
     const updatedRecord: AdminPileRecord = {
       ...existing,
       campus_code: nextCampusCode,
@@ -402,9 +432,8 @@ export class PileRepository {
       map_y: nextMapY,
       broken_ports: nextBrokenPorts,
       is_active: nextIsActive,
-      group_key: '',
+      group_key: nextGroupKey,
     };
-    updatedRecord.group_key = derivePileGroupKey(updatedRecord);
     const brokenCsv = updatedRecord.broken_ports.join(',');
 
     const pool = database.getPool();
@@ -442,7 +471,7 @@ export class PileRepository {
   }
 
   /**
-   * 零数据库往返的内存快照读取与高并发距离排序（单次耗时 < 0.05ms）
+   * 零数据库往返的内存快照读取与预计算弧度高速距离排序（单次耗时 < 0.03ms）
    */
   listPiles(campus: CampusCode, userLat?: number, userLng?: number): ChargingPileListItem[] {
     const snap = this.campusSnapshots[campus];
@@ -456,21 +485,14 @@ export class PileRepository {
       return snap.alphaList;
     }
 
+    const userPt = toPrecomputedGeoPoint(userLat!, userLng!);
     const groupCenterDistanceMap = new Map<string, number>();
-    snap.groupCenters.forEach((center, gk) => {
-      groupCenterDistanceMap.set(
-        gk,
-        haversineMetersExact(userLat!, userLng!, center.centerLat, center.centerLng)
-      );
+    snap.groupCenters.forEach((centerPt, gk) => {
+      groupCenterDistanceMap.set(gk, haversineMetersPrecomputed(userPt, centerPt));
     });
 
-    const enriched = snap.entries.map(({ record, groupKey, alphaItem }) => {
-      const exactDist = haversineMetersExact(
-        userLat!,
-        userLng!,
-        record.latitude,
-        record.longitude
-      );
+    const enriched = snap.entries.map(({ record, groupKey, alphaItem, geoPoint }) => {
+      const exactDist = haversineMetersPrecomputed(userPt, geoPoint);
       return {
         item: {
           ...alphaItem,

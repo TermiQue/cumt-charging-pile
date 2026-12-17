@@ -5,7 +5,7 @@ const SESSION_KEY_STORAGE_KEY = 'lameichezhu_session_key_v1';
 const BATCH_FLUSH_DELAY_MS = 850;
 const MAX_PENDING_EVENTS = 30;
 
-export interface TelemetryBehaviorPayload {
+interface TelemetryBehaviorPayload {
   eventType:
     | 'launch_miniprogram'
     | 'pin_pile'
@@ -88,7 +88,7 @@ function generateRandomId(prefix: string): string {
 let cachedAnonId = '';
 let cachedSessionKey = '';
 
-export function getOrInitAnonId(): string {
+function getOrInitAnonId(): string {
   if (cachedAnonId) return cachedAnonId;
   if (typeof window === 'undefined') return '';
   try {
@@ -107,7 +107,7 @@ export function getOrInitAnonId(): string {
   }
 }
 
-export function getOrInitSessionKey(): string {
+function getOrInitSessionKey(): string {
   if (cachedSessionKey) return cachedSessionKey;
   if (typeof window === 'undefined') return '';
   try {
@@ -140,7 +140,6 @@ let pendingEvents: WireBehaviorEvent[] = [];
 let flushTimer: number | null = null;
 let lifecycleBound = false;
 
-// 记录单桩详情展开起始时间戳以采集真实阅读停留时长 dwell_ms
 const expandOpenedAtMap = new Map<string, number>();
 
 export function syncTelemetryRuntimeContext(next: Partial<RuntimeTelemetrySnapshot>): void {
@@ -202,7 +201,25 @@ function buildCandidatesSnapshot(
   });
 }
 
-export function flushTelemetryQueue(useBeacon = false): void {
+function flushOpenExpandDwells(): void {
+  if (expandOpenedAtMap.size === 0) return;
+  const now = Date.now();
+  for (const [suid, openedAt] of expandOpenedAtMap.entries()) {
+    const dwellMs = now - openedAt;
+    if (dwellMs >= 400) {
+      pendingEvents.push(
+        buildWireEvent({
+          eventType: 'collapse_dwell',
+          targetSuid: suid,
+          dwellMs,
+        })
+      );
+    }
+  }
+  expandOpenedAtMap.clear();
+}
+
+function flushTelemetryQueue(useBeacon = false): void {
   if (flushTimer !== null && typeof window !== 'undefined') {
     window.clearTimeout(flushTimer);
     flushTimer = null;
@@ -212,12 +229,8 @@ export function flushTelemetryQueue(useBeacon = false): void {
   const batch = pendingEvents;
   pendingEvents = [];
 
-  const bodyStr = JSON.stringify({
-    anonId: getOrInitAnonId(),
-    sessionKey: getOrInitSessionKey(),
-    ...(runtimeCtx.authToken ? { token: runtimeCtx.authToken } : {}),
-    events: batch,
-  });
+  const anonId = getOrInitAnonId();
+  const sessionKey = getOrInitSessionKey();
 
   if (
     useBeacon &&
@@ -225,9 +238,16 @@ export function flushTelemetryQueue(useBeacon = false): void {
     typeof navigator.sendBeacon === 'function'
   ) {
     try {
+      // sendBeacon 无法附带 Authorization 请求头，仅在信标模式才在请求体携带 token
+      const beaconBody = JSON.stringify({
+        anonId,
+        sessionKey,
+        ...(runtimeCtx.authToken ? { token: runtimeCtx.authToken } : {}),
+        events: batch,
+      });
       const ok = navigator.sendBeacon(
         '/api/telemetry/events',
-        new Blob([bodyStr], { type: 'application/json' })
+        new Blob([beaconBody], { type: 'application/json' })
       );
       if (ok) return;
     } catch {
@@ -236,6 +256,11 @@ export function flushTelemetryQueue(useBeacon = false): void {
   }
 
   if (typeof fetch !== 'undefined') {
+    const fetchBody = JSON.stringify({
+      anonId,
+      sessionKey,
+      events: batch,
+    });
     void fetch('/api/telemetry/events', {
       method: 'POST',
       headers: {
@@ -243,7 +268,7 @@ export function flushTelemetryQueue(useBeacon = false): void {
         ...getTelemetryRequestHeaders(),
         ...(runtimeCtx.authToken ? { Authorization: `Bearer ${runtimeCtx.authToken}` } : {}),
       },
-      body: bodyStr,
+      body: fetchBody,
       keepalive: true,
     }).catch(() => {});
   }
@@ -259,15 +284,13 @@ function bindLifecycleFlushOnce(): void {
     }
   };
   document.addEventListener('visibilitychange', flushOnHide);
-  window.addEventListener('pagehide', () => flushTelemetryQueue(true));
+  window.addEventListener('pagehide', () => {
+    flushOpenExpandDwells();
+    flushTelemetryQueue(true);
+  });
 }
 
-export function emitTelemetryBehavior(
-  payload: TelemetryBehaviorPayload,
-  options?: { urgent?: boolean }
-): void {
-  if (typeof window === 'undefined') return;
-
+function buildWireEvent(payload: TelemetryBehaviorPayload): WireBehaviorEvent {
   const suid = payload.targetSuid || null;
   const list = runtimeCtx.displayedPiles;
   const rankIdx = suid ? list.findIndex((p) => p.suid === suid) : -1;
@@ -282,7 +305,7 @@ export function emitTelemetryBehavior(
     payload.eventType === 'map_group' ||
     payload.eventType === 'search_hit';
 
-  const wireEvt: WireBehaviorEvent = {
+  return {
     eventType: payload.eventType,
     campus: runtimeCtx.campus,
     pageMode: runtimeCtx.pageMode,
@@ -307,8 +330,15 @@ export function emitTelemetryBehavior(
     userLng: runtimeCtx.coords?.longitude ?? null,
     geoAccuracyM: runtimeCtx.coords?.accuracy ?? null,
   };
+}
 
-  pendingEvents.push(wireEvt);
+export function emitTelemetryBehavior(
+  payload: TelemetryBehaviorPayload,
+  options?: { urgent?: boolean }
+): void {
+  if (typeof window === 'undefined') return;
+
+  pendingEvents.push(buildWireEvent(payload));
 
   if (options?.urgent || pendingEvents.length >= MAX_PENDING_EVENTS) {
     flushTelemetryQueue(Boolean(options?.urgent));
@@ -346,11 +376,6 @@ export function notifyDetailCollapsed(suid: string | null): void {
   }
 }
 
-/**
- * 点击「前往微信小程序 / 前往支付宝小程序」统一触发器：
- * 1. 已登录用户同步记入 5.0 权重频率分（基本等价于真实准备插电）；
- * 2. 全量用户（含未登录）通过 sendBeacon / keepalive 立即落库高置信度正样本及同屏曝光候选列表。
- */
 export function notifyMiniProgramLaunch(suid: string, channel: 'wechat' | 'alipay'): void {
   const openedAt = expandOpenedAtMap.get(suid);
   const dwellMs = openedAt ? Math.max(0, Date.now() - openedAt) : null;

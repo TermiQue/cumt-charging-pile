@@ -2,7 +2,6 @@ import { config } from '../config';
 import { pileRepository } from '../db/pileRepository';
 import { createLogger } from '../logger';
 import { PileLiveStatus, PortBarState, PortLiveDetail, PortStatusLabel } from '../types';
-import { mlTelemetryService } from './mlTelemetryService';
 import { AsyncSemaphore, SemaphoreQueueFullError } from './semaphore';
 
 const log = createLogger('Powerliber');
@@ -36,6 +35,8 @@ interface PileBufferRecord {
   expiresAt: number;
   isFallbackError: boolean;
   status: PileLiveStatus;
+  overlayVersion: number;
+  overlaidStatus: PileLiveStatus;
 }
 
 export interface UpstreamServiceMetrics {
@@ -50,31 +51,61 @@ export interface UpstreamServiceMetrics {
   totalUpstreamErrors: number;
 }
 
+export function sumOccupiedPowerW(ports: PortLiveDetail[]): number {
+  let total = 0;
+  for (const p of ports) {
+    if (p.powerW !== null && p.powerW > 0 && p.barState !== 'available') {
+      total += p.powerW;
+    }
+  }
+  return total;
+}
+
+export function computeUpstreamSavedPct(metrics: {
+  totalBufferHits: number;
+  totalInflightCoalesced: number;
+  totalUpstreamRequests: number;
+}): { totalQueries: number; savedPct: number } {
+  const totalQueries =
+    metrics.totalBufferHits + metrics.totalInflightCoalesced + metrics.totalUpstreamRequests;
+  const savedQueries = metrics.totalBufferHits + metrics.totalInflightCoalesced;
+  const savedPct = totalQueries > 0 ? Math.round((savedQueries / totalQueries) * 1000) / 10 : 0;
+  return { totalQueries, savedPct };
+}
+
 /**
  * 多用户并发充电桩实时状态缓冲与合并查询服务：
- * 1. 单桩缓冲窗口（默认 5000ms）：单座充电桩在 5 秒缓冲期内的所有用户并发查询（含懒加载、心跳、手动刷新）
- *    均直接返回同一缓冲结果，绝不重复向上游发起请求；
- * 2. 在途请求合并（Singleflight）：同一时刻多用户命中缓冲过期的同一充电桩时，共享同一个在途 Promise；
- * 3. 上游并发上限与有界等待队列（AsyncSemaphore）+ 瞬时故障旧值兜底（Last-Known-Good Fallback）：
- *    避免上游抖动导致多用户雪崩阻塞或误报全离线。
+ * 1. 单桩 5 秒硬缓冲 + 损坏口版本缓存（O(1) 零分配命中）；
+ * 2. Singleflight 在途请求合并；
+ * 3. 前台用户与后台巡检隔离双信号量（杜绝后台全校巡检饿死前台查询）；
+ * 4. 强制巡检保留 previousRecord 以维持 Last-Known-Good 故障兜底能力。
  */
-export class PowerliberService {
-  private readonly semaphore = new AsyncSemaphore(
+class PowerliberService {
+  private readonly userSemaphore = new AsyncSemaphore(
     config.upstream.maxConcurrency,
+    config.upstream.maxQueueSize
+  );
+  private readonly adminSemaphore = new AsyncSemaphore(
+    config.upstream.adminMaxConcurrency,
     config.upstream.maxQueueSize
   );
   private readonly buffer = new Map<string, PileBufferRecord>();
   private readonly inflight = new Map<string, Promise<PileLiveStatus>>();
+  private freshStatusListener: ((status: PileLiveStatus) => void) | null = null;
 
   private totalBufferHits = 0;
   private totalInflightCoalesced = 0;
   private totalUpstreamRequests = 0;
   private totalUpstreamErrors = 0;
 
+  setOnFreshStatusListener(listener: (status: PileLiveStatus) => void): void {
+    this.freshStatusListener = listener;
+  }
+
   getMetrics(): UpstreamServiceMetrics {
     return {
-      activeUpstream: this.semaphore.active,
-      queuedUpstream: this.semaphore.queued,
+      activeUpstream: this.userSemaphore.active + this.adminSemaphore.active,
+      queuedUpstream: this.userSemaphore.queued + this.adminSemaphore.queued,
       bufferedPiles: this.buffer.size,
       inflightPiles: this.inflight.size,
       bufferWindowMs: config.upstream.pileBufferMs,
@@ -85,12 +116,6 @@ export class PowerliberService {
     };
   }
 
-  /**
-   * 叠加管理员人工标注的「损坏」端口覆盖层：
-   * - 前端色条归为 unavailable（红色占用状态），不计入可用/将满数；
-   * - 点击端口或查看详情时 statusText 显示「损坏」，不显示无效功率与时长；
-   * - 内存缓冲始终保留上游原始快照，管理员在后台勾选或取消损坏后 0ms 即时生效。
-   */
   private applyBrokenPortsOverlay(rawStatus: PileLiveStatus): PileLiveStatus {
     const brokenSet = pileRepository.getBrokenPortsSet(rawStatus.suid);
     if (brokenSet.size === 0) {
@@ -127,16 +152,42 @@ export class PowerliberService {
     };
   }
 
-  /**
-   * 零网络开销读取当前内存缓冲中所有已知充电桩状态（供管理员看板与设备台账首屏瞬时渲染）
-   */
+  private getOverlaidFromRecord(record: PileBufferRecord): PileLiveStatus {
+    const currentVer = pileRepository.getBrokenPortsVersion();
+    if (record.overlayVersion !== currentVer) {
+      record.overlaidStatus = this.applyBrokenPortsOverlay(record.status);
+      record.overlayVersion = currentVer;
+    }
+    return record.overlaidStatus;
+  }
+
+  private storeBufferRecord(
+    suid: string,
+    fetchedAt: number,
+    expiresAt: number,
+    isFallbackError: boolean,
+    rawStatus: PileLiveStatus
+  ): PileLiveStatus {
+    const ver = pileRepository.getBrokenPortsVersion();
+    const overlaid = this.applyBrokenPortsOverlay(rawStatus);
+    this.buffer.set(suid, {
+      fetchedAt,
+      expiresAt,
+      isFallbackError,
+      status: rawStatus,
+      overlayVersion: ver,
+      overlaidStatus: overlaid,
+    });
+    return overlaid;
+  }
+
   getBufferedStatuses(): Record<string, PileLiveStatus> {
     const now = Date.now();
     const maxAge = config.upstream.staleFallbackMs * 2;
     const out: Record<string, PileLiveStatus> = {};
     for (const [suid, rec] of this.buffer.entries()) {
       if (now - rec.fetchedAt <= maxAge) {
-        out[suid] = this.applyBrokenPortsOverlay(rec.status);
+        out[suid] = this.getOverlaidFromRecord(rec);
       }
     }
     return out;
@@ -148,11 +199,12 @@ export class PowerliberService {
     if (Date.now() - rec.fetchedAt > config.upstream.staleFallbackMs * 2) {
       return null;
     }
-    return this.applyBrokenPortsOverlay(rec.status);
+    return this.getOverlaidFromRecord(rec);
   }
 
   /**
-   * 管理员专用全校/单校区实时设备巡检（受同一上游信号量并发保护，不阻塞普通用户查询）
+   * 管理员专用全校/单校区实时设备巡检：
+   * 使用独立后台信号量（不阻塞前台用户），且 force=true 时保留旧快照以维持异常回退保护。
    */
   async inspectAllPiles(
     suids: string[],
@@ -161,22 +213,16 @@ export class PowerliberService {
     const unique = Array.from(new Set(suids)).slice(0, 200);
     if (unique.length === 0) return {};
 
-    if (force) {
-      for (const s of unique) {
-        this.buffer.delete(s);
-      }
-    }
-
     const out: Record<string, PileLiveStatus> = {};
     await Promise.all(
       unique.map(async (suid) => {
-        out[suid] = await this.queryOne(suid);
+        out[suid] = await this.queryOne(suid, this.adminSemaphore, force);
       })
     );
     return out;
   }
 
-  async queryBatch(suids: string[], force = false): Promise<Record<string, PileLiveStatus>> {
+  async queryBatch(suids: string[]): Promise<Record<string, PileLiveStatus>> {
     const unique = Array.from(new Set(suids)).slice(0, config.upstream.maxLazyBatchSize);
     if (unique.length === 0) return {};
 
@@ -184,15 +230,14 @@ export class PowerliberService {
     log.debug('收到多用户按需批次状态查询', {
       requested: suids.length,
       accepted: unique.length,
-      force,
-      activeUpstream: this.semaphore.active,
-      queuedUpstream: this.semaphore.queued,
+      activeUpstream: this.userSemaphore.active,
+      queuedUpstream: this.userSemaphore.queued,
     });
 
     const out: Record<string, PileLiveStatus> = {};
     await Promise.all(
       unique.map(async (suid) => {
-        out[suid] = await this.queryOne(suid);
+        out[suid] = await this.queryOne(suid, this.userSemaphore, false);
       })
     );
 
@@ -204,18 +249,21 @@ export class PowerliberService {
     return out;
   }
 
-  private async queryOne(suid: string): Promise<PileLiveStatus> {
+  private async queryOne(
+    suid: string,
+    semaphore: AsyncSemaphore,
+    bypassBuffer: boolean
+  ): Promise<PileLiveStatus> {
     const now = Date.now();
     const record = this.buffer.get(suid);
 
-    // 5 秒单桩硬缓冲窗口（或故障短冷却期内）直接 O(1) 返回缓冲结果，不占信号量、不查上游
-    if (record && now < record.expiresAt) {
+    // 5 秒单桩硬缓冲窗口（或故障短冷却期内）直接 O(1) 返回缓存叠加结果
+    if (!bypassBuffer && record && now < record.expiresAt) {
       this.totalBufferHits += 1;
       log.trace('命中单桩 5s 并发缓冲', { suid, ageMs: now - record.fetchedAt });
-      return this.applyBrokenPortsOverlay(record.status);
+      return this.getOverlaidFromRecord(record);
     }
 
-    // 在途请求合并（Singleflight）：并发多用户共享同一次上游查询
     const existingInflight = this.inflight.get(suid);
     if (existingInflight) {
       this.totalInflightCoalesced += 1;
@@ -223,7 +271,7 @@ export class PowerliberService {
       return existingInflight;
     }
 
-    const task = this.executeBufferedFetch(suid, record).finally(() => {
+    const task = this.executeBufferedFetch(suid, record, semaphore).finally(() => {
       this.inflight.delete(suid);
     });
 
@@ -233,20 +281,21 @@ export class PowerliberService {
 
   private async executeBufferedFetch(
     suid: string,
-    previousRecord: PileBufferRecord | undefined
+    previousRecord: PileBufferRecord | undefined,
+    semaphore: AsyncSemaphore
   ): Promise<PileLiveStatus> {
     try {
-      const freshStatus = await this.semaphore.run(() => this.fetchUpstreamStrict(suid));
+      const freshStatus = await semaphore.run(() => this.fetchUpstreamStrict(suid));
       const completedAt = Date.now();
       this.pruneBufferIfNeeded(completedAt);
-      this.buffer.set(suid, {
-        fetchedAt: completedAt,
-        expiresAt: completedAt + config.upstream.pileBufferMs,
-        isFallbackError: false,
-        status: freshStatus,
-      });
-      const overlaid = this.applyBrokenPortsOverlay(freshStatus);
-      mlTelemetryService.recordPileSupplySnapshot(overlaid);
+      const overlaid = this.storeBufferRecord(
+        suid,
+        completedAt,
+        completedAt + config.upstream.pileBufferMs,
+        false,
+        freshStatus
+      );
+      this.freshStatusListener?.(overlaid);
       return overlaid;
     } catch (err) {
       this.totalUpstreamErrors += 1;
@@ -254,7 +303,6 @@ export class PowerliberService {
       const isQueueFull = err instanceof SemaphoreQueueFullError;
       const msg = err instanceof Error ? err.message : String(err);
 
-      // 若存在最近有效缓存数据，优先返回上次已知状态并设置短退避窗口，防止瞬时抖动误报离线
       if (
         previousRecord &&
         !previousRecord.isFallbackError &&
@@ -265,24 +313,24 @@ export class PowerliberService {
           queueFull: isQueueFull,
           error: msg,
         });
-        this.buffer.set(suid, {
-          fetchedAt: previousRecord.fetchedAt,
-          expiresAt: now + config.upstream.errorCooldownMs,
-          isFallbackError: false,
-          status: previousRecord.status,
-        });
-        return this.applyBrokenPortsOverlay(previousRecord.status);
+        return this.storeBufferRecord(
+          suid,
+          previousRecord.fetchedAt,
+          now + config.upstream.errorCooldownMs,
+          false,
+          previousRecord.status
+        );
       }
 
       log.error('请求上游充电桩详情失败，返回短时降级离线态', { suid, error: msg });
       const offline = this.buildOfflineStatus(suid);
-      this.buffer.set(suid, {
-        fetchedAt: now,
-        expiresAt: now + config.upstream.errorCooldownMs,
-        isFallbackError: true,
-        status: offline,
-      });
-      return this.applyBrokenPortsOverlay(offline);
+      return this.storeBufferRecord(
+        suid,
+        now,
+        now + config.upstream.errorCooldownMs,
+        true,
+        offline
+      );
     }
   }
 
@@ -300,22 +348,16 @@ export class PowerliberService {
     this.totalUpstreamRequests += 1;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.upstream.timeoutMs);
-    const body = new URLSearchParams({
-      client_id: '1',
-      app_id: 'dd',
-      base_app_uid: 'dd',
-      suid,
-    });
+    const body = `client_id=1&app_id=dd&base_app_uid=dd&suid=${encodeURIComponent(suid)}`;
 
     try {
-      log.trace('向上游接口发起单桩查询', { suid, active: this.semaphore.active });
+      log.trace('向上游接口发起单桩查询', { suid, active: this.userSemaphore.active });
       const res = await fetch(config.upstream.apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-          Connection: 'keep-alive',
         },
-        body: body.toString(),
+        body,
         signal: controller.signal,
       });
 

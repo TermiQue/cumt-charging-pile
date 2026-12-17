@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { config, LogLevelName } from './config';
+import { getBeijingDateParts } from './utils/time';
 
 export const LEVEL_PRIORITY: Record<LogLevelName, number> = {
   TRACE: 0,
@@ -54,6 +55,7 @@ export interface LogFileStatItem {
 }
 
 const requestContextStorage = new AsyncLocalStorage<RequestLogContext>();
+const PROCESS_SEED_HEX = crypto.randomBytes(2).toString('hex');
 
 let runtimeLogLevel: LogLevelName = VALID_LEVELS.has(config.logLevel)
   ? config.logLevel
@@ -84,8 +86,7 @@ export function generateRequestId(incomingHeader?: unknown): string {
   reqSeq = (reqSeq + 1) & 0xffff;
   const timePart = (Date.now() & 0xfffff).toString(36).padStart(4, '0');
   const seqPart = reqSeq.toString(16).padStart(4, '0');
-  const randPart = crypto.randomBytes(2).toString('hex');
-  return `${timePart}${seqPart}${randPart}`;
+  return `${timePart}${seqPart}${PROCESS_SEED_HEX}`;
 }
 
 export function runWithLogContext<T>(ctx: RequestLogContext, fn: () => T): T {
@@ -103,21 +104,7 @@ export function setLogContextUser(userId: number): void {
   }
 }
 
-export function getBeijingDateParts(date = new Date()): {
-  dateStr: string;
-  isoStr: string;
-} {
-  const utcMs = date.getTime() + date.getTimezoneOffset() * 60000;
-  const bj = new Date(utcMs + 8 * 3600000);
-  const pad = (n: number, w = 2) => String(n).padStart(w, '0');
-  const dateStr = `${bj.getFullYear()}-${pad(bj.getMonth() + 1)}-${pad(bj.getDate())}`;
-  const isoStr =
-    `${dateStr}T${pad(bj.getHours())}:${pad(bj.getMinutes())}:${pad(bj.getSeconds())}` +
-    `.${pad(bj.getMilliseconds(), 3)}+08:00`;
-  return { dateStr, isoStr };
-}
-
-export function maskEmailAddress(raw: string): string {
+function maskEmailAddress(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.includes('***')) return trimmed;
   const atIdx = trimmed.indexOf('@');
@@ -208,7 +195,7 @@ function sanitizeMeta(meta?: Record<string, unknown>): Record<string, unknown> |
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-export function formatLogEntryText(entry: StructuredLogEntry): string {
+function formatLogEntryText(entry: StructuredLogEntry): string {
   const ctxTags: string[] = [];
   if (entry.reqId) ctxTags.push(`req=${entry.reqId}`);
   if (entry.userId !== undefined) ctxTags.push(`uid=${entry.userId}`);
@@ -221,12 +208,24 @@ export function formatLogEntryText(entry: StructuredLogEntry): string {
   return `[${entry.ts}] [${entry.level.padEnd(5, ' ')}] [${entry.scope}]${ctxPrefix} ${entry.msg}${metaStr}`;
 }
 
+function endStreamGracefully(stream: fs.WriteStream | null): Promise<void> {
+  if (!stream) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const onDone = () => resolve();
+    stream.once('finish', onDone);
+    stream.once('error', onDone);
+    stream.end();
+  });
+}
+
 /**
- * 内存环形缓冲区 + 非阻塞按日与体积双轮转 NDJSON 持久化写入器
+ * O(1) 真正环形内存缓冲区 + 非阻塞按日与体积双轮转 NDJSON 持久化写入器
  */
 class LogStorageEngine {
   private readonly ringCapacity = 600;
-  private readonly ringBuffer: StructuredLogEntry[] = [];
+  private readonly ringSlots: Array<StructuredLogEntry | undefined> = new Array(600);
+  private ringHead = 0;
+  private ringSize = 0;
   private dirReady = false;
 
   private activeDate = '';
@@ -259,7 +258,11 @@ class LogStorageEngine {
     }
   }
 
-  private resolveStreamFilePath(prefix: 'app' | 'error', dateStr: string, partIndex: number): string {
+  private resolveStreamFilePath(
+    prefix: 'app' | 'error',
+    dateStr: string,
+    partIndex: number
+  ): string {
     const suffix = partIndex > 0 ? `.${partIndex}` : '';
     return path.join(config.logging.dir, `${prefix}-${dateStr}${suffix}.ndjson`);
   }
@@ -277,9 +280,7 @@ class LogStorageEngine {
       const targetPath = this.resolveStreamFilePath(prefix, dateStr, part);
       let existingSize = 0;
       try {
-        if (fs.existsSync(targetPath)) {
-          existingSize = fs.statSync(targetPath).size;
-        }
+        existingSize = fs.statSync(targetPath).size;
       } catch {
         existingSize = 0;
       }
@@ -301,7 +302,8 @@ class LogStorageEngine {
 
   private ensureStreamsForDate(dateStr: string): void {
     if (this.activeDate !== dateStr) {
-      this.closeStreams();
+      this.appStream?.end();
+      this.errStream?.end();
       this.activeDate = dateStr;
 
       const appOpened = this.openRotatedStream('app', dateStr, 0);
@@ -321,9 +323,10 @@ class LogStorageEngine {
   }
 
   record(entry: StructuredLogEntry, dateStr: string, syncFlush = false): void {
-    this.ringBuffer.push(entry);
-    if (this.ringBuffer.length > this.ringCapacity) {
-      this.ringBuffer.shift();
+    this.ringSlots[this.ringHead] = entry;
+    this.ringHead = (this.ringHead + 1) % this.ringCapacity;
+    if (this.ringSize < this.ringCapacity) {
+      this.ringSize += 1;
     }
 
     if (!config.logging.enableFile) return;
@@ -386,215 +389,58 @@ class LogStorageEngine {
         const now = Date.now();
         const appMaxAgeMs = config.logging.appRetentionDays * 86400 * 1000;
         const errMaxAgeMs = config.logging.errorRetentionDays * 86400 * 1000;
+        const targets = files.filter((n) => n.endsWith('.ndjson') || n.endsWith('.log'));
 
-        for (const name of files) {
-          if (!name.endsWith('.ndjson') && !name.endsWith('.log')) continue;
-          const fullPath = path.join(config.logging.dir, name);
-          try {
-            const st = await fs.promises.stat(fullPath);
-            const ageMs = now - st.mtimeMs;
-            const maxAge = name.startsWith('error-') ? errMaxAgeMs : appMaxAgeMs;
-            if (ageMs > maxAge) {
-              await fs.promises.unlink(fullPath);
+        await Promise.all(
+          targets.map(async (name) => {
+            const fullPath = path.join(config.logging.dir, name);
+            try {
+              const st = await fs.promises.stat(fullPath);
+              const ageMs = now - st.mtimeMs;
+              const maxAge = name.startsWith('error-') ? errMaxAgeMs : appMaxAgeMs;
+              if (ageMs > maxAge) {
+                await fs.promises.unlink(fullPath);
+              }
+            } catch {
+              // ignore concurrent removal
             }
-          } catch {
-            // ignore concurrent removal
-          }
-        }
+          })
+        );
       })
       .catch(() => {});
   }
 
   getRecentFromMemory(): StructuredLogEntry[] {
-    return this.ringBuffer.slice();
+    const out: StructuredLogEntry[] = [];
+    const start =
+      this.ringSize < this.ringCapacity ? 0 : this.ringHead;
+    for (let i = 0; i < this.ringSize; i++) {
+      const item = this.ringSlots[(start + i) % this.ringCapacity];
+      if (item) out.push(item);
+    }
+    return out;
   }
 
   async close(): Promise<void> {
-    this.closeStreams();
-  }
-
-  private closeStreams(): void {
-    if (this.appStream) {
-      this.appStream.end();
-      this.appStream = null;
-    }
-    if (this.errStream) {
-      this.errStream.end();
-      this.errStream = null;
-    }
+    const appS = this.appStream;
+    const errS = this.errStream;
+    this.appStream = null;
+    this.errStream = null;
+    await Promise.all([endStreamGracefully(appS), endStreamGracefully(errS)]);
   }
 }
 
 const storageEngine = new LogStorageEngine();
 
+export function getRecentMemoryLogs(): StructuredLogEntry[] {
+  return storageEngine.getRecentFromMemory();
+}
+
 export async function closeLogger(): Promise<void> {
   await storageEngine.close();
 }
 
-export async function listLogFilesSummary(): Promise<LogFileStatItem[]> {
-  if (!config.logging.enableFile || !fs.existsSync(config.logging.dir)) {
-    return [];
-  }
-  const names = await fs.promises.readdir(config.logging.dir);
-  const out: LogFileStatItem[] = [];
-  for (const name of names) {
-    if (!name.endsWith('.ndjson') && !name.endsWith('.log')) continue;
-    try {
-      const st = await fs.promises.stat(path.join(config.logging.dir, name));
-      out.push({
-        name,
-        stream: name.startsWith('error-')
-          ? 'error'
-          : name.startsWith('app-')
-          ? 'app'
-          : 'other',
-        sizeBytes: st.size,
-        updatedAt: getBeijingDateParts(st.mtime).isoStr,
-      });
-    } catch {
-      // ignore
-    }
-  }
-  out.sort((a, b) => b.name.localeCompare(a.name));
-  return out;
-}
-
-function matchLogEntry(
-  entry: StructuredLogEntry,
-  minPriority: number,
-  scopeSet: Set<string> | null,
-  reqId: string,
-  userId: number | undefined,
-  keywordLower: string
-): boolean {
-  const pri = LEVEL_PRIORITY[entry.level] ?? 0;
-  if (pri < minPriority) return false;
-  if (scopeSet && !scopeSet.has(entry.scope.toLowerCase())) return false;
-  if (reqId && entry.reqId !== reqId) return false;
-  if (userId !== undefined && entry.userId !== userId) return false;
-  if (keywordLower) {
-    const hay =
-      `${entry.msg} ${entry.scope} ${entry.reqId || ''} ${entry.ip || ''} ` +
-      (entry.meta ? JSON.stringify(entry.meta) : '');
-    if (!hay.toLowerCase().includes(keywordLower)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-async function readTailNdjsonFile(filePath: string, maxBytes = 4 * 1024 * 1024): Promise<string[]> {
-  try {
-    const st = await fs.promises.stat(filePath);
-    if (st.size === 0) return [];
-    const readLen = Math.min(st.size, maxBytes);
-    const startOffset = st.size - readLen;
-    const fh = await fs.promises.open(filePath, 'r');
-    try {
-      const buf = Buffer.allocUnsafe(readLen);
-      const { bytesRead } = await fh.read(buf, 0, readLen, startOffset);
-      const raw = buf.subarray(0, bytesRead).toString('utf8');
-      const lines = raw.split('\n');
-      if (startOffset > 0 && lines.length > 0) {
-        // 丢弃截断的首行半截 JSON
-        lines.shift();
-      }
-      return lines.filter((l) => l.trim().length > 0);
-    } finally {
-      await fh.close();
-    }
-  } catch {
-    return [];
-  }
-}
-
-export async function queryLogs(options: LogQueryOptions = {}): Promise<{
-  entries: StructuredLogEntry[];
-  source: string;
-}> {
-  const limit = Math.min(500, Math.max(1, Number(options.limit || 80)));
-  const minLevel: LogLevelName = options.minLevel || 'INFO';
-  const minPriority = LEVEL_PRIORITY[minLevel] ?? LEVEL_PRIORITY.INFO;
-  const scopeSet = options.scope
-    ? new Set(
-        options.scope
-          .split(',')
-          .map((s) => s.trim().toLowerCase())
-          .filter(Boolean)
-      )
-    : null;
-  const reqId = (options.reqId || '').trim();
-  const userId =
-    options.userId !== undefined && Number.isFinite(options.userId)
-      ? Number(options.userId)
-      : undefined;
-  const keywordLower = (options.keyword || '').trim().toLowerCase();
-
-  const preferredStream: 'app' | 'error' =
-    options.stream || (minPriority >= LEVEL_PRIORITY.WARN ? 'error' : 'app');
-
-  if (config.logging.enableFile && fs.existsSync(config.logging.dir)) {
-    const explicitDate =
-      options.date && /^\d{4}-\d{2}-\d{2}$/.test(options.date.trim())
-        ? options.date.trim()
-        : '';
-
-    const allFiles = await fs.promises.readdir(config.logging.dir).catch(() => [] as string[]);
-    const prefix = explicitDate
-      ? `${preferredStream}-${explicitDate}`
-      : `${preferredStream}-`;
-    const matchedFiles = allFiles
-      .filter((name) => name.startsWith(prefix) && name.endsWith('.ndjson'))
-      .sort();
-
-    if (matchedFiles.length > 0 || explicitDate) {
-      const collected: StructuredLogEntry[] = [];
-      const usedFiles: string[] = [];
-      for (let fIdx = matchedFiles.length - 1; fIdx >= 0 && collected.length < limit; fIdx--) {
-        const fileName = matchedFiles[fIdx];
-        const lines = await readTailNdjsonFile(path.join(config.logging.dir, fileName));
-        let hitInFile = false;
-        for (let i = lines.length - 1; i >= 0 && collected.length < limit; i--) {
-          try {
-            const parsed = JSON.parse(lines[i]) as StructuredLogEntry;
-            if (matchLogEntry(parsed, minPriority, scopeSet, reqId, userId, keywordLower)) {
-              collected.push(parsed);
-              hitInFile = true;
-            }
-          } catch {
-            // skip malformed line
-          }
-        }
-        if (hitInFile) {
-          usedFiles.push(fileName);
-        }
-      }
-      collected.reverse();
-      return {
-        entries: collected,
-        source:
-          usedFiles.length > 0
-            ? usedFiles.reverse().join(', ')
-            : matchedFiles.length > 0
-            ? matchedFiles[matchedFiles.length - 1]
-            : `${preferredStream}-${explicitDate}.ndjson (not found)`,
-      };
-    }
-  }
-
-  // 内存环形缓冲区回退
-  const mem = storageEngine.getRecentFromMemory();
-  const matched: StructuredLogEntry[] = [];
-  for (let i = mem.length - 1; i >= 0 && matched.length < limit; i--) {
-    if (matchLogEntry(mem[i], minPriority, scopeSet, reqId, userId, keywordLower)) {
-      matched.push(mem[i]);
-    }
-  }
-  matched.reverse();
-  return { entries: matched, source: 'memory-ring-buffer' };
-}
-
-export class Logger {
+class Logger {
   private readonly scope: string;
 
   constructor(scope: string) {

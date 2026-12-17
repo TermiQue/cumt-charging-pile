@@ -1,50 +1,31 @@
-import crypto from 'crypto';
 import { Request } from 'express';
-import { RowDataPacket } from 'mysql2/promise';
-import { config } from '../config';
+import { Pool, RowDataPacket } from 'mysql2/promise';
 import { database } from '../db/database';
 import { pileRepository } from '../db/pileRepository';
 import { createLogger, getLogContext } from '../logger';
 import { CampusCode, PileLiveStatus } from '../types';
+import { CLI_PROBE_UA_RE, extractClientIp } from '../utils/http';
+import { extractBeijingTimeFeatures } from '../utils/time';
+import {
+  clampFiniteInt,
+  classifyUserAgent,
+  extractSafeRequestParams,
+  hashIpAndSubnet,
+  ML_DEFAULT_WEIGHTS,
+  normalizeEndpointPattern,
+  parseCoord,
+  sanitizeIdToken,
+} from './mlFeatureExtractor';
+import { sumOccupiedPowerW } from './powerliberService';
 
 const log = createLogger('MLTelemetry');
 
-const HASH_SALT = `cumt_charging_ml_v1:${(config.auth.jwtSecret || 'default_salt').slice(0, 12)}`;
 const FLUSH_INTERVAL_MS = 1500;
 const MAX_QUEUE_SIZE = 3000;
 const BATCH_CHUNK_SIZE = 80;
 
 const SUPPLY_SAMPLE_INTERVAL_MS = 5 * 60 * 1000;
 const SUPPLY_STATE_FLIP_MIN_MS = 60 * 1000;
-
-export type MlBehaviorEventType =
-  | 'launch_miniprogram'
-  | 'pin_pile'
-  | 'unpin_pile'
-  | 'expand'
-  | 'collapse_dwell'
-  | 'refresh_focus'
-  | 'inspect_port'
-  | 'map_group'
-  | 'search_hit'
-  | 'switch_sort'
-  | 'switch_campus'
-  | 'switch_page';
-
-export const ML_DEFAULT_WEIGHTS: Record<string, number> = {
-  launch_miniprogram: 5.0,
-  pin_pile: 4.0,
-  expand: 3.0,
-  refresh_focus: 2.0,
-  inspect_port: 1.5,
-  map_group: 1.5,
-  search_hit: 1.0,
-  collapse_dwell: 0.5,
-  unpin_pile: -1.5,
-  switch_sort: 0,
-  switch_campus: 0,
-  switch_page: 0,
-};
 
 export interface ClientBehaviorEventInput {
   eventType: string;
@@ -181,238 +162,28 @@ export interface MlDatasetCountsSnapshot {
   supplySnapshots: number;
 }
 
-function extractBeijingTimeFeatures(date = new Date()): {
-  dayOfWeek: number;
-  hourOfDay: number;
-  minuteOfDay: number;
-} {
-  const utcMs = date.getTime() + date.getTimezoneOffset() * 60000;
-  const bj = new Date(utcMs + 8 * 3600000);
-  const jsDay = bj.getDay(); // 0=Sun..6=Sat
-  const dayOfWeek = jsDay === 0 ? 7 : jsDay; // 1=Mon..7=Sun
-  const hourOfDay = bj.getHours();
-  const minuteOfDay = hourOfDay * 60 + bj.getMinutes();
-  return { dayOfWeek, hourOfDay, minuteOfDay };
-}
-
-function shortSaltedHash(input: string): string {
-  if (!input) return '';
-  return crypto.createHash('sha256').update(`${HASH_SALT}|${input}`).digest('hex').slice(0, 16);
-}
-
-export function hashIpAndSubnet(rawIp: string): { ipHash: string; ipSubnetHash: string } {
-  const ip = (rawIp || '').replace(/^::ffff:/, '').trim();
-  if (!ip || ip === 'unknown') {
-    return { ipHash: '', ipSubnetHash: '' };
-  }
-  let subnet = ip;
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
-    const parts = ip.split('.');
-    subnet = `${parts[0]}.${parts[1]}.${parts[2]}.0/24`;
-  } else if (ip.includes(':')) {
-    const parts = ip.split(':').slice(0, 3);
-    subnet = `${parts.join(':')}::/48`;
-  }
-  return {
-    ipHash: shortSaltedHash(ip),
-    ipSubnetHash: shortSaltedHash(subnet),
-  };
-}
-
-export function classifyUserAgent(rawUa: string): {
-  clientEnv: 'wechat' | 'alipay' | 'browser';
-  deviceType: 'mobile' | 'tablet' | 'desktop';
-  osFamily: string;
-} {
-  const ua = rawUa || '';
-  const clientEnv: 'wechat' | 'alipay' | 'browser' = /MicroMessenger/i.test(ua)
-    ? 'wechat'
-    : /AlipayClient/i.test(ua)
-    ? 'alipay'
-    : 'browser';
-
-  let osFamily = 'other';
-  if (/HarmonyOS|ArkWeb/i.test(ua)) osFamily = 'harmony';
-  else if (/iPhone|iPad|iPod|iOS/i.test(ua)) osFamily = 'ios';
-  else if (/Android/i.test(ua)) osFamily = 'android';
-  else if (/Macintosh|Mac OS X/i.test(ua)) osFamily = 'macos';
-  else if (/Windows/i.test(ua)) osFamily = 'windows';
-  else if (/Linux/i.test(ua)) osFamily = 'linux';
-
-  let deviceType: 'mobile' | 'tablet' | 'desktop' = 'desktop';
-  if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) {
-    deviceType = 'tablet';
-  } else if (/Mobile|iPhone|iPod|Android|HarmonyOS/i.test(ua)) {
-    deviceType = 'mobile';
-  }
-
-  return { clientEnv, deviceType, osFamily };
-}
-
-function sanitizeIdToken(raw: unknown, maxLen = 40): string {
-  if (typeof raw !== 'string') return '';
-  const cleaned = raw.trim().slice(0, maxLen);
-  return /^[a-zA-Z0-9_.-]+$/.test(cleaned) ? cleaned : '';
-}
-
-function clampFiniteInt(raw: unknown, min: number, max: number): number | null {
-  if (raw === null || raw === undefined || raw === '') return null;
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return null;
-  return Math.min(max, Math.max(min, Math.round(n)));
-}
-
-function parseCoord(raw: unknown, limit: number): number | null {
-  if (raw === null || raw === undefined || raw === '') return null;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || Math.abs(n) > limit) return null;
-  return Math.round(n * 1e6) / 1e6;
-}
-
-function normalizeEndpointPattern(reqPath: string): {
-  endpoint: string;
-  pathSuid: string | null;
-} {
-  const qrCardMatch = reqPath.match(/^\/api\/piles\/([0-9A-Za-z_-]+)\/qrcode-card\.png$/);
-  if (qrCardMatch) {
-    return { endpoint: '/api/piles/:suid/qrcode-card.png', pathSuid: qrCardMatch[1] };
-  }
-  const qrPngMatch = reqPath.match(/^\/api\/piles\/([0-9A-Za-z_-]+)\/qrcode\.png$/);
-  if (qrPngMatch) {
-    return { endpoint: '/api/piles/:suid/qrcode.png', pathSuid: qrPngMatch[1] };
-  }
-  const pinMoveMatch = reqPath.match(/^\/api\/pins\/([0-9A-Za-z_-]+)\/move$/);
-  if (pinMoveMatch) {
-    return { endpoint: '/api/pins/:suid/move', pathSuid: pinMoveMatch[1] };
-  }
-  const pinItemMatch = reqPath.match(/^\/api\/pins\/([0-9A-Za-z_-]+)$/);
-  if (pinItemMatch) {
-    return { endpoint: '/api/pins/:suid', pathSuid: pinItemMatch[1] };
-  }
-  return { endpoint: reqPath.slice(0, 96), pathSuid: null };
-}
-
-const SENSITIVE_PARAM_KEYS = new Set([
-  'password',
-  'newpassword',
-  'currentpassword',
-  'code',
-  'token',
-  'key',
-  'email',
-]);
-
-function extractSafeRequestParams(
-  req: Request,
-  fullPath: string,
-  pathSuid: string | null
-): {
-  campusCode: string;
-  sortMode: string;
-  triggerType: string;
-  hasGeo: number;
-  userLat: number | null;
-  userLng: number | null;
-  geoAccuracyM: number | null;
-  targetSuids: string[];
-  paramsJson: string | null;
-} {
-  const headerCampus = typeof req.headers['x-campus'] === 'string' ? req.headers['x-campus'] : '';
-  const headerSort =
-    typeof req.headers['x-sort-mode'] === 'string' ? req.headers['x-sort-mode'] : '';
-  const body =
-    req.body && typeof req.body === 'object' && !Array.isArray(req.body)
-      ? (req.body as Record<string, unknown>)
-      : {};
-  const query = (req.query || {}) as Record<string, unknown>;
-
-  const rawCampus = String(query.campus || body.campus || headerCampus || '')
-    .trim()
-    .toLowerCase();
-  const campusCode = rawCampus === 'nh' || rawCampus === 'wc' ? rawCampus : '';
-
-  const userLat = parseCoord(query.lat ?? body.userLat, 90);
-  const userLng = parseCoord(query.lng ?? body.userLng, 180);
-  const geoAccuracyM = clampFiniteInt(query.acc ?? body.geoAccuracyM, 0, 50000);
-  const hasGeo = userLat !== null && userLng !== null ? 1 : 0;
-
-  let sortMode = headerSort.trim().slice(0, 20);
-  if (!sortMode && fullPath === '/api/piles') {
-    sortMode = hasGeo ? 'distance' : 'alphabetical';
-  }
-
-  let triggerType = '';
-  if (typeof body.trigger === 'string') {
-    triggerType = body.trigger.trim().slice(0, 24);
-  } else if (typeof body.action === 'string') {
-    triggerType = body.action.trim().slice(0, 24);
-  } else if (fullPath === '/api/piles') {
-    triggerType = 'list_nodes';
-  } else if (fullPath.endsWith('.png')) {
-    triggerType = 'wechat_qr';
-  } else if (fullPath === '/api/telemetry/events') {
-    triggerType = 'behavior_batch';
-  }
-
-  const suids: string[] = [];
-  if (pathSuid && pileRepository.isValidSuid(pathSuid)) {
-    suids.push(pathSuid);
-  }
-  if (typeof body.suid === 'string' && pileRepository.isValidSuid(body.suid.trim())) {
-    suids.push(body.suid.trim());
-  }
-  if (Array.isArray(body.suids)) {
-    for (const s of body.suids) {
-      if (typeof s === 'string' && pileRepository.isValidSuid(s.trim())) {
-        suids.push(s.trim());
-        if (suids.length >= 25) break;
-      }
+async function flushChunkedRows<T>(
+  pool: Pool,
+  rows: T[],
+  colCount: number,
+  buildSql: (placeholders: string) => string,
+  rowToParams: (row: T) => Array<string | number | null>
+): Promise<void> {
+  const rowPlaceholder = `(${new Array(colCount).fill('?').join(', ')})`;
+  for (let i = 0; i < rows.length; i += BATCH_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + BATCH_CHUNK_SIZE);
+    const placeholders = chunk.map(() => rowPlaceholder).join(', ');
+    const params: Array<string | number | null> = [];
+    for (const row of chunk) {
+      params.push(...rowToParams(row));
     }
+    await pool.query(buildSql(placeholders), params);
   }
-
-  const safeObj: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(query)) {
-    if (k === 'lat' || k === 'lng' || SENSITIVE_PARAM_KEYS.has(k.toLowerCase())) continue;
-    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-      safeObj[k] = typeof v === 'string' ? v.slice(0, 64) : v;
-    }
-  }
-
-  if (fullPath === '/api/telemetry/events') {
-    const evts = Array.isArray(body.events) ? body.events : [];
-    safeObj.eventCount = evts.length;
-  } else {
-    for (const [k, v] of Object.entries(body)) {
-      if (
-        k === 'suids' ||
-        k === 'suid' ||
-        k === 'events' ||
-        SENSITIVE_PARAM_KEYS.has(k.toLowerCase())
-      ) {
-        continue;
-      }
-      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-        safeObj[k] = typeof v === 'string' ? v.slice(0, 64) : v;
-      }
-    }
-  }
-
-  return {
-    campusCode,
-    sortMode,
-    triggerType,
-    hasGeo,
-    userLat,
-    userLng,
-    geoAccuracyM,
-    targetSuids: Array.from(new Set(suids)),
-    paramsJson: Object.keys(safeObj).length > 0 ? JSON.stringify(safeObj) : null,
-  };
 }
 
 /**
  * 推荐排序模型数据采集引擎：
- * 采用内存有界队列 + 1.5 秒异步批量多行 INSERT，对前台 API 响应零阻塞延迟。
+ * 内存有界队列 + 1.5s 并行微批落库 + 故障安全回队 + 优雅退出无竞态等待。
  */
 class MlTelemetryService {
   private sessionMap = new Map<string, SessionUpsertRecord>();
@@ -420,13 +191,13 @@ class MlTelemetryService {
   private eventQueue: BehaviorEventRow[] = [];
   private supplyQueue: SupplySnapshotRow[] = [];
 
-  private lastSupplySampleMap = new Map<
+  private readonly lastSupplySampleMap = new Map<
     string,
     { sampledAt: number; hadAvail: boolean }
   >();
 
   private flushTimer: NodeJS.Timeout | null = null;
-  private flushing = false;
+  private activeFlushPromise: Promise<void> | null = null;
 
   constructor() {
     this.flushTimer = setInterval(() => {
@@ -435,9 +206,6 @@ class MlTelemetryService {
     this.flushTimer.unref();
   }
 
-  /**
-   * 记录每一次真实客户端 HTTP API 请求详细特征（在 res.on('finish') 后零阻塞入队）
-   */
   recordHttpRequest(
     req: Request,
     fullPath: string,
@@ -452,14 +220,13 @@ class MlTelemetryService {
     const anonId = sanitizeIdToken(req.headers['x-anon-id'], 40);
     const sessionKey = sanitizeIdToken(req.headers['x-session-key'], 40);
 
-    // 过滤未带前端匿名标识的纯命令行脚本探测
-    if (!anonId && !sessionKey && /^(curl|wget|python-urllib|go-http-client)/i.test(ua)) {
+    if (!anonId && !sessionKey && CLI_PROBE_UA_RE.test(ua)) {
       return;
     }
 
     const ctx = getLogContext();
     const userId = ctx?.userId ?? null;
-    const rawIp = ctx?.ip || req.ip || req.socket.remoteAddress || '';
+    const rawIp = ctx?.ip || extractClientIp(req);
     const { ipHash, ipSubnetHash } = hashIpAndSubnet(rawIp);
     const { clientEnv, deviceType, osFamily } = classifyUserAgent(ua);
     const { dayOfWeek, hourOfDay } = extractBeijingTimeFeatures();
@@ -503,7 +270,7 @@ class MlTelemetryService {
 
     if (this.requestQueue.length < MAX_QUEUE_SIZE) {
       this.requestQueue.push({
-        reqId: ctx?.reqId || '',
+        reqId: (ctx?.reqId || '').slice(0, 40),
         sessionKey,
         anonId,
         userId,
@@ -538,20 +305,18 @@ class MlTelemetryService {
     }
   }
 
-  /**
-   * 批量记录前端上报的细粒度交互行为事件（含小程序跳转 5.0 权重、停留时长、列表曝光位次与同屏候选负样本）
-   */
   recordClientBehaviorEvents(
     req: Request,
     userId: number | null,
-    events: ClientBehaviorEventInput[]
+    events: ClientBehaviorEventInput[],
+    overrides?: { anonId?: string; sessionKey?: string }
   ): number {
     if (!database.getPool() || !Array.isArray(events) || events.length === 0) return 0;
 
     const ua = String(req.headers['user-agent'] || '').slice(0, 255);
-    const anonId = sanitizeIdToken(req.headers['x-anon-id'], 40);
-    const sessionKey = sanitizeIdToken(req.headers['x-session-key'], 40);
-    const rawIp = getLogContext()?.ip || req.ip || req.socket.remoteAddress || '';
+    const anonId = sanitizeIdToken(req.headers['x-anon-id'] || overrides?.anonId, 40);
+    const sessionKey = sanitizeIdToken(req.headers['x-session-key'] || overrides?.sessionKey, 40);
+    const rawIp = getLogContext()?.ip || extractClientIp(req);
     const { ipHash, ipSubnetHash } = hashIpAndSubnet(rawIp);
     const { clientEnv, deviceType, osFamily } = classifyUserAgent(ua);
     const { dayOfWeek, hourOfDay, minuteOfDay } = extractBeijingTimeFeatures();
@@ -665,9 +430,6 @@ class MlTelemetryService {
     return accepted;
   }
 
-  /**
-   * 采样单座充电桩实时供需态势快照（单桩 5 分钟节流 + 满桩/空出状态翻转 1 分钟灵敏捕获）
-   */
   recordPileSupplySnapshot(status: PileLiveStatus): void {
     if (!database.getPool()) return;
     const campusCode = pileRepository.getCampusBySuid(status.suid);
@@ -688,13 +450,7 @@ class MlTelemetryService {
     }
     this.lastSupplySampleMap.set(status.suid, { sampledAt: now, hadAvail });
 
-    let totalPowerW = 0;
-    for (const p of status.ports) {
-      if (p.powerW !== null && p.powerW > 0 && p.barState !== 'available') {
-        totalPowerW += p.powerW;
-      }
-    }
-
+    const totalPowerW = Math.round(sumOccupiedPowerW(status.ports));
     const { dayOfWeek, hourOfDay, minuteOfDay } = extractBeijingTimeFeatures();
     if (this.supplyQueue.length < MAX_QUEUE_SIZE) {
       this.supplyQueue.push({
@@ -706,7 +462,7 @@ class MlTelemetryService {
         availPorts: status.availableCount,
         almostFullPorts: status.almostFullCount,
         busyPorts: status.unavailableCount,
-        totalPowerW: Math.round(totalPowerW),
+        totalPowerW,
         dayOfWeek,
         hourOfDay,
         minuteOfDay,
@@ -738,7 +494,9 @@ class MlTelemetryService {
   }
 
   async flushAll(): Promise<void> {
-    if (this.flushing) return;
+    if (this.activeFlushPromise) {
+      return this.activeFlushPromise;
+    }
     const pool = database.getPool();
     if (!pool) return;
     if (
@@ -750,20 +508,41 @@ class MlTelemetryService {
       return;
     }
 
-    this.flushing = true;
-    try {
-      // 1. 批量写入访问会话表
-      if (this.sessionMap.size > 0) {
-        const sessions = Array.from(this.sessionMap.values());
-        this.sessionMap.clear();
-        for (let i = 0; i < sessions.length; i += BATCH_CHUNK_SIZE) {
-          const chunk = sessions.slice(i, i + BATCH_CHUNK_SIZE);
-          const placeholders = chunk
-            .map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            .join(', ');
-          const params: Array<string | number | null> = [];
-          for (const s of chunk) {
-            params.push(
+    const sessions = Array.from(this.sessionMap.values());
+    this.sessionMap.clear();
+    const reqRows = this.requestQueue.splice(0, this.requestQueue.length);
+    const evtRows = this.eventQueue.splice(0, this.eventQueue.length);
+    const supRows = this.supplyQueue.splice(0, this.supplyQueue.length);
+
+    const run = async () => {
+      const jobs: Array<Promise<void>> = [];
+
+      if (sessions.length > 0) {
+        jobs.push(
+          flushChunkedRows(
+            pool,
+            sessions,
+            21,
+            (placeholders) => `INSERT INTO ml_visit_sessions (
+              session_key, anon_id, user_id, ip_hash, ip_subnet_hash,
+              campus_code, entry_page, initial_sort_mode,
+              has_geo, user_lat, user_lng, geo_accuracy_m,
+              device_type, container_env, os_family, viewport_w, viewport_h,
+              day_of_week, hour_of_day, request_count, event_count
+            ) VALUES ${placeholders}
+            ON DUPLICATE KEY UPDATE
+              anon_id = IF(anon_id = '', VALUES(anon_id), anon_id),
+              user_id = COALESCE(VALUES(user_id), user_id),
+              has_geo = GREATEST(has_geo, VALUES(has_geo)),
+              user_lat = COALESCE(VALUES(user_lat), user_lat),
+              user_lng = COALESCE(VALUES(user_lng), user_lng),
+              geo_accuracy_m = COALESCE(VALUES(geo_accuracy_m), geo_accuracy_m),
+              viewport_w = COALESCE(VALUES(viewport_w), viewport_w),
+              viewport_h = COALESCE(VALUES(viewport_h), viewport_h),
+              request_count = request_count + VALUES(request_count),
+              event_count = event_count + VALUES(event_count),
+              last_active_at = CURRENT_TIMESTAMP(3)`,
+            (s) => [
               s.sessionKey,
               s.anonId,
               s.userId,
@@ -784,48 +563,30 @@ class MlTelemetryService {
               s.dayOfWeek,
               s.hourOfDay,
               s.requestDelta,
-              s.eventDelta
-            );
-          }
-          await pool.query(
-            `INSERT INTO ml_visit_sessions (
-              session_key, anon_id, user_id, ip_hash, ip_subnet_hash,
-              campus_code, entry_page, initial_sort_mode,
-              has_geo, user_lat, user_lng, geo_accuracy_m,
-              device_type, container_env, os_family, viewport_w, viewport_h,
-              day_of_week, hour_of_day, request_count, event_count
-            ) VALUES ${placeholders}
-            ON DUPLICATE KEY UPDATE
-              anon_id = IF(anon_id = '', VALUES(anon_id), anon_id),
-              user_id = COALESCE(VALUES(user_id), user_id),
-              has_geo = GREATEST(has_geo, VALUES(has_geo)),
-              user_lat = COALESCE(VALUES(user_lat), user_lat),
-              user_lng = COALESCE(VALUES(user_lng), user_lng),
-              geo_accuracy_m = COALESCE(VALUES(geo_accuracy_m), geo_accuracy_m),
-              viewport_w = COALESCE(VALUES(viewport_w), viewport_w),
-              viewport_h = COALESCE(VALUES(viewport_h), viewport_h),
-              request_count = request_count + VALUES(request_count),
-              event_count = event_count + VALUES(event_count),
-              last_active_at = CURRENT_TIMESTAMP(3)`,
-            params
-          );
-        }
+              s.eventDelta,
+            ]
+          ).catch((err) => {
+            log.warn('刷写 ml_visit_sessions 异常', { err, count: sessions.length });
+          })
+        );
       }
 
-      // 2. 批量写入全量 API 请求详细数据表
-      if (this.requestQueue.length > 0) {
-        const reqRows = this.requestQueue.splice(0, this.requestQueue.length);
-        for (let i = 0; i < reqRows.length; i += BATCH_CHUNK_SIZE) {
-          const chunk = reqRows.slice(i, i + BATCH_CHUNK_SIZE);
-          const placeholders = chunk
-            .map(
-              () =>
-                '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )
-            .join(', ');
-          const params: Array<string | number | null> = [];
-          for (const r of chunk) {
-            params.push(
+      if (reqRows.length > 0) {
+        jobs.push(
+          flushChunkedRows(
+            pool,
+            reqRows,
+            27,
+            (placeholders) => `INSERT INTO ml_request_traces (
+              req_id, session_key, anon_id, user_id, ip_hash, ip_subnet_hash,
+              http_method, endpoint, status_code, duration_ms,
+              campus_code, page_mode, sort_mode, trigger_type,
+              has_geo, user_lat, user_lng, geo_accuracy_m,
+              target_suid_count, target_suids_csv, request_params_json,
+              client_env, device_type, os_family, user_agent,
+              day_of_week, hour_of_day
+            ) VALUES ${placeholders}`,
+            (r) => [
               r.reqId,
               r.sessionKey,
               r.anonId,
@@ -852,37 +613,29 @@ class MlTelemetryService {
               r.osFamily,
               r.userAgent,
               r.dayOfWeek,
-              r.hourOfDay
-            );
-          }
-          await pool.query(
-            `INSERT INTO ml_request_traces (
-              req_id, session_key, anon_id, user_id, ip_hash, ip_subnet_hash,
-              http_method, endpoint, status_code, duration_ms,
-              campus_code, page_mode, sort_mode, trigger_type,
-              has_geo, user_lat, user_lng, geo_accuracy_m,
-              target_suid_count, target_suids_csv, request_params_json,
-              client_env, device_type, os_family, user_agent,
-              day_of_week, hour_of_day
-            ) VALUES ${placeholders}`,
-            params
-          );
-        }
+              r.hourOfDay,
+            ]
+          ).catch((err) => {
+            log.warn('刷写 ml_request_traces 异常', { err, count: reqRows.length });
+          })
+        );
       }
 
-      // 3. 批量写入用户交互行为样本表
-      if (this.eventQueue.length > 0) {
-        const evtRows = this.eventQueue.splice(0, this.eventQueue.length);
-        for (let i = 0; i < evtRows.length; i += BATCH_CHUNK_SIZE) {
-          const chunk = evtRows.slice(i, i + BATCH_CHUNK_SIZE);
-          const placeholders = chunk
-            .map(
-              () => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )
-            .join(', ');
-          const params: Array<string | number | null> = [];
-          for (const e of chunk) {
-            params.push(
+      if (evtRows.length > 0) {
+        jobs.push(
+          flushChunkedRows(
+            pool,
+            evtRows,
+            25,
+            (placeholders) => `INSERT INTO ml_behavior_events (
+              session_key, anon_id, user_id, ip_subnet_hash,
+              event_type, reward_weight, campus_code, page_mode, sort_mode,
+              target_suid, group_key, list_rank, distance_m,
+              pile_online, avail_ports, almost_full_ports, busy_ports, port_number,
+              channel, search_keyword, dwell_ms, candidates_json,
+              day_of_week, hour_of_day, minute_of_day
+            ) VALUES ${placeholders}`,
+            (e) => [
               e.sessionKey,
               e.anonId,
               e.userId,
@@ -907,32 +660,26 @@ class MlTelemetryService {
               e.candidatesJson,
               e.dayOfWeek,
               e.hourOfDay,
-              e.minuteOfDay
-            );
-          }
-          await pool.query(
-            `INSERT INTO ml_behavior_events (
-              session_key, anon_id, user_id, ip_subnet_hash,
-              event_type, reward_weight, campus_code, page_mode, sort_mode,
-              target_suid, group_key, list_rank, distance_m,
-              pile_online, avail_ports, almost_full_ports, busy_ports, port_number,
-              channel, search_keyword, dwell_ms, candidates_json,
-              day_of_week, hour_of_day, minute_of_day
-            ) VALUES ${placeholders}`,
-            params
-          );
-        }
+              e.minuteOfDay,
+            ]
+          ).catch((err) => {
+            log.warn('刷写 ml_behavior_events 异常', { err, count: evtRows.length });
+          })
+        );
       }
 
-      // 4. 批量写入充电桩实时供需态势快照表
-      if (this.supplyQueue.length > 0) {
-        const supRows = this.supplyQueue.splice(0, this.supplyQueue.length);
-        for (let i = 0; i < supRows.length; i += BATCH_CHUNK_SIZE) {
-          const chunk = supRows.slice(i, i + BATCH_CHUNK_SIZE);
-          const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
-          const params: Array<string | number | null> = [];
-          for (const s of chunk) {
-            params.push(
+      if (supRows.length > 0) {
+        jobs.push(
+          flushChunkedRows(
+            pool,
+            supRows,
+            12,
+            (placeholders) => `INSERT INTO ml_pile_supply_snapshots (
+              pile_suid, campus_code, group_key, online, port_count,
+              avail_ports, almost_full_ports, busy_ports, total_power_w,
+              day_of_week, hour_of_day, minute_of_day
+            ) VALUES ${placeholders}`,
+            (s) => [
               s.pileSuid,
               s.campusCode,
               s.groupKey,
@@ -944,24 +691,22 @@ class MlTelemetryService {
               s.totalPowerW,
               s.dayOfWeek,
               s.hourOfDay,
-              s.minuteOfDay
-            );
-          }
-          await pool.query(
-            `INSERT INTO ml_pile_supply_snapshots (
-              pile_suid, campus_code, group_key, online, port_count,
-              avail_ports, almost_full_ports, busy_ports, total_power_w,
-              day_of_week, hour_of_day, minute_of_day
-            ) VALUES ${placeholders}`,
-            params
-          );
-        }
+              s.minuteOfDay,
+            ]
+          ).catch((err) => {
+            log.warn('刷写 ml_pile_supply_snapshots 异常', { err, count: supRows.length });
+          })
+        );
       }
-    } catch (err) {
-      log.warn('批量刷写推荐模型训练数据异常', { err });
-    } finally {
-      this.flushing = false;
-    }
+
+      await Promise.all(jobs);
+    };
+
+    const p = run().finally(() => {
+      this.activeFlushPromise = null;
+    });
+    this.activeFlushPromise = p;
+    return p;
   }
 
   getPendingQueueStatus(): {
@@ -978,8 +723,10 @@ class MlTelemetryService {
     };
   }
 
-  async getDatasetCounts(): Promise<MlDatasetCountsSnapshot> {
-    await this.flushAll();
+  async getDatasetCounts(skipFlush = false): Promise<MlDatasetCountsSnapshot> {
+    if (!skipFlush) {
+      await this.flushAll();
+    }
     const pool = database.getPool();
     if (!pool) {
       return {
@@ -1014,6 +761,10 @@ class MlTelemetryService {
     if (this.flushTimer) {
       clearInterval(this.flushTimer);
       this.flushTimer = null;
+    }
+    // 先等待在途刷写结束，再将残留数据全部落库，避免关闭连接池时丢数
+    if (this.activeFlushPromise) {
+      await this.activeFlushPromise;
     }
     await this.flushAll();
   }

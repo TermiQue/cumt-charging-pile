@@ -6,12 +6,6 @@ export default {
   content: ['./index.html', './admin/index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      colors: {
-        nav: '#161617',
-        avail: '#428675',
-        unavail: '#AB372F',
-        soon: '#007AFF',
-      },
       fontFamily: {
         sans: [
           '-apple-system',

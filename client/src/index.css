@@ -83,6 +83,30 @@
   }
 }
 
+@keyframes mapLocPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.32;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+.map-loc-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mapLocPulse 2.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-loc-pulse {
+    animation: none;
+    opacity: 0.16;
+  }
+}
+
 /* 降级弹窗二维码图片样式：保持与微信默认一致的 -webkit-touch-callout: none，避免覆盖微信注入样式而触发 iOS 原生菜单 */
 .wechat-qr-img {
   -webkit-touch-callout: none !important;
@@ -111,94 +135,6 @@
   background-color: rgba(22, 22, 23, 1);
   color: rgba(255, 255, 255, 1);
   transform: scale(0.94);
-}
-
-/* 恢复被 Tailwind Preflight 重置的 GitHub Markdown 列表圆点与编号样式 */
-.markdown-body ul {
-  list-style-type: disc;
-}
-.markdown-body ul ul {
-  list-style-type: circle;
-}
-.markdown-body ul ul ul {
-  list-style-type: square;
-}
-.markdown-body ol {
-  list-style-type: decimal;
-}
-.markdown-body li.task-list-item {
-  list-style-type: none;
-}
-
-/* GitHub Flavored Markdown Alerts 样式补全（配合 github-markdown-light.css 呈现原生 GitHub 提示框） */
-.markdown-body .markdown-alert {
-  padding: 0.5rem 1rem;
-  margin-bottom: 1rem;
-  color: inherit;
-  border-left: 0.25em solid #d0d7de;
-}
-.markdown-body .markdown-alert > :first-child {
-  margin-top: 0;
-}
-.markdown-body .markdown-alert > :last-child {
-  margin-bottom: 0;
-}
-.markdown-body .markdown-alert .markdown-alert-title {
-  display: flex;
-  font-weight: 600;
-  align-items: center;
-  line-height: 1;
-  margin-bottom: 0.5rem;
-}
-.markdown-body .markdown-alert-note {
-  border-left-color: #0969da;
-}
-.markdown-body .markdown-alert-note .markdown-alert-title {
-  color: #0969da;
-}
-.markdown-body .markdown-alert-tip {
-  border-left-color: #1a7f37;
-}
-.markdown-body .markdown-alert-tip .markdown-alert-title {
-  color: #1a7f37;
-}
-.markdown-body .markdown-alert-important {
-  border-left-color: #8250df;
-}
-.markdown-body .markdown-alert-important .markdown-alert-title {
-  color: #8250df;
-}
-.markdown-body .markdown-alert-warning {
-  border-left-color: #9a6700;
-}
-.markdown-body .markdown-alert-warning .markdown-alert-title {
-  color: #9a6700;
-}
-.markdown-body .markdown-alert-caution {
-  border-left-color: #d1242f;
-}
-.markdown-body .markdown-alert-caution .markdown-alert-title {
-  color: #d1242f;
-}
-
-/* 帮助页竖版 9:16 功能演示视频自适应容器（兼顾移动端单屏可读性与 PC 桌面端完整视口展示） */
-.markdown-body video.help-demo-video {
-  display: block;
-  width: 100%;
-  max-width: 310px;
-  aspect-ratio: 9 / 16;
-  margin: 0.75rem auto 1.5rem;
-  border-radius: 14px;
-  background-color: #f4f5f6;
-  border: 1px solid rgba(22, 22, 23, 0.08);
-  box-shadow: 0 6px 24px rgba(22, 22, 23, 0.06);
-  object-fit: cover;
-}
-
-@media (min-width: 1024px) {
-  .markdown-body video.help-demo-video {
-    max-width: 340px;
-  }
 }
 
 /* 深色菜单认证输入框适配各平台浏览器密码自动填充（Safari Keychain / Chrome / Android / Edge） */

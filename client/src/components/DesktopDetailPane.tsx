@@ -1,27 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import miniMapData from '../data/campusMiniMap.json';
 import { CampusCode, ChargingPileItem, PileLiveStatus } from '../types';
-import {
-  deriveGroupBaseName,
-  formatDistanceTag,
-  formatDurationCell,
-  TEXT_COLOR_CLASS,
-} from '../utils/pileUtils';
-import { CampusVectorLayer } from './CampusVectorLayers';
+import { CampusVectorLayer, useCampusVectorLayer } from '../utils/campusVectorLoader';
+import { buildPileGroupClusters, summarizeGroupStatuses } from '../utils/pileGrouping';
+import { formatDistanceTag } from '../utils/pileUtils';
+import { CampusBasemapSvg } from './map/CampusBasemapSvg';
+import { PortDetailTable } from './pile/PortDetailTable';
 import { SplitMiniMap } from './SplitMiniMap';
+import { CloseIcon, PinIcon } from './ui/Icons';
 
 interface DesktopDetailPaneProps {
   campus: CampusCode;
   piles: ChargingPileItem[];
   selectedPile: ChargingPileItem | null;
   statuses: Record<string, PileLiveStatus>;
-  isLoggedIn: boolean;
   isPinned: boolean;
   pinBusy: boolean;
   onSelectPile: (suid: string) => void;
   onCloseSelection: () => void;
   onOpenMapMode: () => void;
-  onRequireAuthForPin: () => void;
   onPinToggle: (suid: string, currentlyPinned: boolean) => void;
 }
 
@@ -30,83 +26,70 @@ const OVERVIEW_VIEWBOX: Record<CampusCode, string> = {
   wc: '45 45 1115 990',
 };
 
+/**
+ * 静态概览底图 + 一级地标层：与悬浮态/实时状态严格隔离
+ */
+const OverviewBasemapWithLabels: React.FC<{
+  campusGeo: CampusVectorLayer;
+  labelFont: number;
+}> = React.memo(({ campusGeo, labelFont }) => {
+  const tier1Labels = useMemo(
+    () => campusGeo.l.filter(([, , , tier]) => (tier ?? 2) === 1),
+    [campusGeo]
+  );
+
+  return (
+    <>
+      <CampusBasemapSvg campusGeo={campusGeo} variant="overview" />
+      {tier1Labels.map(([lx, ly, label], idx) => (
+        <text
+          key={`${lx}-${ly}-${idx}`}
+          x={lx}
+          y={ly}
+          fontSize={labelFont}
+          fontWeight="600"
+          fill="#64748B"
+          stroke="#FCFBF8"
+          strokeWidth={labelFont * 0.22}
+          paintOrder="stroke"
+          textAnchor="middle"
+          className="pointer-events-none"
+        >
+          {label}
+        </text>
+      ))}
+    </>
+  );
+});
+OverviewBasemapWithLabels.displayName = 'OverviewBasemapWithLabels';
+
 export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
   ({
     campus,
     piles,
     selectedPile,
     statuses,
-    isLoggedIn,
     isPinned,
     pinBusy,
     onSelectPile,
     onCloseSelection,
     onOpenMapMode,
-    onRequireAuthForPin,
     onPinToggle,
   }) => {
     const [hoveredGroupKey, setHoveredGroupKey] = useState<string | null>(null);
+    const campusGeo = useCampusVectorLayer(campus);
 
-    const campusGeo = (
-      campus === 'nh' ? miniMapData.nh : miniMapData.wc
-    ) as unknown as CampusVectorLayer;
+    // 静态分组仅在校区或桩列表变化时重算
+    const staticGroups = useMemo(
+      () => buildPileGroupClusters(piles, campus),
+      [piles, campus]
+    );
 
-    const overviewGroups = useMemo(() => {
-      const map = new Map<string, ChargingPileItem[]>();
-      for (const p of piles) {
-        if (p.campusCode !== campus) continue;
-        const base = deriveGroupBaseName(p.name);
-        const key = `${campus}:${base}`;
-        const arr = map.get(key);
-        if (arr) arr.push(p);
-        else map.set(key, [p]);
-      }
-
-      const out: Array<{
-        key: string;
-        baseName: string;
-        x: number;
-        y: number;
-        firstSuid: string;
-        count: number;
-        color: string;
-      }> = [];
-
-      map.forEach((list, key) => {
-        let sx = 0;
-        let sy = 0;
-        let loaded = 0;
-        let avail = 0;
-        let almost = 0;
-        for (const p of list) {
-          sx += p.mapX;
-          sy += p.mapY;
-          const st = statuses[p.suid];
-          if (st?.ports?.length) {
-            loaded += 1;
-            avail += st.availableCount || 0;
-            almost += st.almostFullCount || 0;
-          }
-        }
-        let color = '#94A3B8';
-        if (loaded > 0) {
-          if (avail > 0) color = '#428675';
-          else if (almost > 0) color = '#007AFF';
-          else color = '#AB372F';
-        }
-        out.push({
-          key,
-          baseName: deriveGroupBaseName(list[0].name),
-          x: sx / list.length,
-          y: sy / list.length,
-          firstSuid: list[0].suid,
-          count: list.length,
-          color,
-        });
-      });
-
-      return out;
-    }, [piles, campus, statuses]);
+    // 动态颜色汇总仅在实时状态更新时重算
+    const groupStatusMap = useMemo(
+      () => summarizeGroupStatuses(staticGroups, statuses),
+      [staticGroups, statuses]
+    );
 
     const campusStats = useMemo(() => {
       let loadedPiles = 0;
@@ -151,28 +134,12 @@ export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
                 disabled={pinBusy}
                 aria-label={isPinned ? '取消置顶' : '置顶充电桩'}
                 title={isPinned ? '取消置顶' : '置顶充电桩'}
-                onClick={() => {
-                  onPinToggle(selectedPile.suid, isPinned);
-                }}
+                onClick={() => onPinToggle(selectedPile.suid, isPinned)}
                 className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors disabled:opacity-45 ${
-                  isPinned
-                    ? 'text-[#428675]'
-                    : 'text-[#8E8E93] hover:text-[#161617]'
+                  isPinned ? 'text-[#428675]' : 'text-[#8E8E93] hover:text-[#161617]'
                 }`}
               >
-                <svg
-                  width="16.5"
-                  height="16.5"
-                  viewBox="0 0 24 24"
-                  fill={isPinned ? 'currentColor' : 'none'}
-                  stroke="currentColor"
-                  strokeWidth={isPinned ? '1.5' : '1.85'}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M16 3l-1.8 1.8 1.4 5.6 2.1 2.1H6.3l2.1-2.1 1.4-5.6L8 3h8z" />
-                  <line x1="12" y1="14.5" x2="12" y2="21" />
-                </svg>
+                <PinIcon filled={isPinned} />
               </button>
 
               {distTag && (
@@ -186,17 +153,7 @@ export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
                 title="关闭详情 (Esc)"
                 className="w-7 h-7 flex items-center justify-center rounded-md text-[#8E8E93] hover:text-[#161617] hover:bg-black/[0.04] transition-colors"
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                >
-                  <path d="M4 4l8 8M12 4l-8 8" />
-                </svg>
+                <CloseIcon size={14} strokeWidth={1.75} />
               </button>
             </div>
           </div>
@@ -204,59 +161,7 @@ export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
           <SplitMiniMap pile={selectedPile} status={status} tall={true} />
 
           <div className="pt-2.5 bg-white">
-            <table className="w-full table-fixed text-left border-collapse text-[13px] tabular-nums">
-              <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[25%]" />
-                <col className="w-[29%]" />
-                <col className="w-[26%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-black/[0.07] text-[12px] text-[#8E8E93] font-normal">
-                  <th className="py-2 pl-2.5 pr-1 font-normal">端口</th>
-                  <th className="py-2 px-1.5 font-normal">状态</th>
-                  <th className="py-2 px-1.5 font-normal">功率</th>
-                  <th className="py-2 pl-1.5 pr-2 font-normal">时长</th>
-                </tr>
-              </thead>
-              <tbody>
-                {status?.ports?.length
-                  ? status.ports.map((p) => (
-                      <tr
-                        key={p.port}
-                        className="border-b border-black/[0.04] last:border-b-0 hover:bg-black/[0.015] transition-colors"
-                      >
-                        <td className="py-1.5 pl-2.5 pr-1 text-[#161617] font-medium">
-                          {p.port}
-                        </td>
-                        <td className={`py-1.5 px-1.5 font-medium ${TEXT_COLOR_CLASS[p.barState]}`}>
-                          {p.statusText}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-[#3A3A3C]">
-                          {p.powerW !== null && p.barState !== 'available'
-                            ? `${p.powerW.toFixed(1)} W`
-                            : '—'}
-                        </td>
-                        <td className="py-1.5 pl-1.5 pr-2 text-[#6E6E73]">
-                          {formatDurationCell(p.durationMinutes)}
-                        </td>
-                      </tr>
-                    ))
-                  : Array.from({ length: portCount }, (_, i) => (
-                      <tr
-                        key={i + 1}
-                        className="border-b border-black/[0.04] last:border-b-0 animate-pulse"
-                      >
-                        <td className="py-1.5 pl-2.5 pr-1 text-[#8E8E93] font-medium">{i + 1}</td>
-                        <td className="py-1.5 px-1.5">
-                          <span className="inline-block w-7 h-3 rounded bg-[#E5E5EA] align-middle" />
-                        </td>
-                        <td className="py-1.5 px-1.5 text-[#8E8E93]">—</td>
-                        <td className="py-1.5 pl-1.5 pr-2 text-[#8E8E93]">—</td>
-                      </tr>
-                    ))}
-              </tbody>
-            </table>
+            <PortDetailTable status={status} portCount={portCount} variant="desktop" />
           </div>
         </aside>
       );
@@ -264,6 +169,9 @@ export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
 
     const dotR = campus === 'nh' ? 23 : 16;
     const labelFont = campus === 'nh' ? 34 : 24;
+    const hoveredGroup = hoveredGroupKey
+      ? staticGroups.find((item) => item.key === hoveredGroupKey) || null
+      : null;
 
     return (
       <aside
@@ -284,106 +192,50 @@ export const DesktopDetailPane: React.FC<DesktopDetailPaneProps> = React.memo(
         </div>
 
         <div className="relative h-[320px] xl:h-[350px] border-t border-b border-black/[0.06] bg-[#F3F5F3] overflow-hidden">
-          <svg
-            viewBox={OVERVIEW_VIEWBOX[campus]}
-            preserveAspectRatio="xMidYMid meet"
-            className="w-full h-full block"
-          >
-            <path
-              d={campusGeo.c}
-              fill="#FCFBF8"
-              stroke="#CBD5E1"
-              strokeWidth="4"
-              strokeDasharray="14 9"
-            />
-            {campusGeo.p && <path d={campusGeo.p} fill="#E2F1E6" fillRule="evenodd" />}
-            {campusGeo.pl && <path d={campusGeo.pl} fill="#EFECE6" />}
-            {campusGeo.w && <path d={campusGeo.w} fill="#D5EBFA" fillRule="evenodd" />}
-            {campusGeo.mr && (
-              <path
-                d={campusGeo.mr}
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            )}
-            {campusGeo.cr && (
-              <path
-                d={campusGeo.cr}
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth="11"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            )}
-            {campusGeo.b && (
-              <path
-                d={campusGeo.b}
-                fill="#E5E8EC"
-                fillRule="evenodd"
-                stroke="#CBD5E1"
-                strokeWidth="1.5"
-              />
-            )}
+          {campusGeo ? (
+            <svg
+              viewBox={OVERVIEW_VIEWBOX[campus]}
+              preserveAspectRatio="xMidYMid meet"
+              className="w-full h-full block"
+            >
+              <OverviewBasemapWithLabels campusGeo={campusGeo} labelFont={labelFont} />
 
-            {campusGeo.l
-              .filter(([, , , tier]) => (tier ?? 2) === 1)
-              .map(([lx, ly, label], idx) => (
-                <text
-                  key={idx}
-                  x={lx}
-                  y={ly}
-                  fontSize={labelFont}
-                  fontWeight="600"
-                  fill="#64748B"
-                  stroke="#FCFBF8"
-                  strokeWidth={labelFont * 0.22}
-                  paintOrder="stroke"
-                  textAnchor="middle"
-                  className="pointer-events-none"
-                >
-                  {label}
-                </text>
-              ))}
+              {staticGroups.map((g) => {
+                const isHovered = hoveredGroupKey === g.key;
+                const color = groupStatusMap.get(g.key)?.color || '#94A3B8';
+                return (
+                  <g
+                    key={g.key}
+                    onMouseEnter={() => setHoveredGroupKey(g.key)}
+                    onMouseLeave={() =>
+                      setHoveredGroupKey((prev) => (prev === g.key ? null : prev))
+                    }
+                    onClick={() => onSelectPile(g.piles[0].suid)}
+                    className="cursor-pointer"
+                  >
+                    <circle cx={g.x} cy={g.y} r={dotR * 1.9} fill="transparent" />
+                    {isHovered && (
+                      <circle cx={g.x} cy={g.y} r={dotR * 1.85} fill={color} opacity="0.24" />
+                    )}
+                    <circle
+                      cx={g.x}
+                      cy={g.y}
+                      r={isHovered ? dotR * 1.2 : dotR}
+                      fill={color}
+                      stroke="#FFFFFF"
+                      strokeWidth={dotR * 0.26}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+          ) : (
+            <div className="w-full h-full bg-[#F3F5F3] animate-pulse" />
+          )}
 
-            {overviewGroups.map((g) => {
-              const isHovered = hoveredGroupKey === g.key;
-              return (
-                <g
-                  key={g.key}
-                  onMouseEnter={() => setHoveredGroupKey(g.key)}
-                  onMouseLeave={() =>
-                    setHoveredGroupKey((prev) => (prev === g.key ? null : prev))
-                  }
-                  onClick={() => onSelectPile(g.firstSuid)}
-                  className="cursor-pointer"
-                >
-                  <circle cx={g.x} cy={g.y} r={dotR * 1.9} fill="transparent" />
-                  {isHovered && (
-                    <circle cx={g.x} cy={g.y} r={dotR * 1.85} fill={g.color} opacity="0.24" />
-                  )}
-                  <circle
-                    cx={g.x}
-                    cy={g.y}
-                    r={isHovered ? dotR * 1.2 : dotR}
-                    fill={g.color}
-                    stroke="#FFFFFF"
-                    strokeWidth={dotR * 0.26}
-                  />
-                </g>
-              );
-            })}
-          </svg>
-
-          {hoveredGroupKey && (
+          {hoveredGroup && (
             <div className="absolute bottom-2.5 left-3 pointer-events-none px-2.5 py-1 rounded-md bg-white/90 backdrop-blur-sm border border-black/[0.06] text-[12px] text-[#161617] shadow-sm">
-              {(() => {
-                const g = overviewGroups.find((item) => item.key === hoveredGroupKey);
-                return g ? `${g.baseName}（${g.count}台）· 点击查看` : '';
-              })()}
+              {`${hoveredGroup.baseName}（${hoveredGroup.piles.length}台）· 点击查看`}
             </div>
           )}
         </div>

@@ -19,6 +19,11 @@ import {
   updateUserPreferencesApi,
 } from '../api';
 import {
+  normalizeCampusMode,
+  normalizeSortMode,
+  normalizeStartPage,
+} from '../api/http';
+import {
   AuthSessionResponse,
   AuthUser,
   CampusCode,
@@ -49,18 +54,6 @@ interface UseAuthSessionOptions {
   onScrollPinnedExpandedOnHome?: (suid: string) => void;
 }
 
-function normalizeRemotePage(raw: unknown): StartPageMode {
-  return raw === 'map' ? 'map' : 'home';
-}
-
-function normalizeRemoteSort(raw: unknown): SortMode {
-  return raw === 'alphabetical' || raw === 'frequency' ? raw : 'distance';
-}
-
-function normalizeRemoteCampus(raw: unknown): DefaultCampusMode {
-  return raw === 'nh' || raw === 'wc' ? raw : 'distance';
-}
-
 function normalizeRemoteHistory(raw?: CampusSearchHistory): CampusSearchHistory {
   return {
     nh: Array.isArray(raw?.nh) ? raw!.nh.slice(0, MAX_SEARCH_HISTORY) : [],
@@ -81,7 +74,6 @@ export function useAuthSession({
   onFallbackSortFromFrequency,
   onScrollPinnedExpandedOnHome,
 }: UseAuthSessionOptions) {
-  // 浏览器仅缓存区分会话的 ID（lameichezhu_anon_id_v1 / 登录令牌），所有个性化配置与行为记录均由服务端持久保存
   const [authToken, setAuthToken] = useState<string | null>(() => getStoredAuthToken());
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [defaultStartPage, setDefaultStartPage] = useState<StartPageMode>('home');
@@ -93,55 +85,46 @@ export function useAuthSession({
   const [pinBusy, setPinBusy] = useState(false);
 
   const [searchHistory, setSearchHistory] = useState<CampusSearchHistory>({ nh: [], wc: [] });
-  const [frequencyScores, setFrequencyScores] = useState<Record<string, number>>({});
+  // 仅用于“按频率”排序触发快照，不触发任何 UI 渲染，改为纯 Ref 消除每次点击引发的根组件整树重渲染
+  const frequencyScoresRef = useRef<Record<string, number>>({});
   const [freqSortSnapshot, setFreqSortSnapshot] = useState<Record<string, number>>({});
   const [clearingFreq, setClearingFreq] = useState(false);
   const [freqClearedFlash, setFreqClearedFlash] = useState(false);
 
   const authTokenRef = useRef<string | null>(authToken);
   authTokenRef.current = authToken;
-
-  const currentUserRef = useRef<AuthUser | null>(currentUser);
-  currentUserRef.current = currentUser;
-
   const pinnedSuidsRef = useRef<string[]>(pinnedSuids);
   pinnedSuidsRef.current = pinnedSuids;
-
-  const frequencyScoresRef = useRef<Record<string, number>>(frequencyScores);
-  frequencyScoresRef.current = frequencyScores;
-
   const searchHistoryRef = useRef<CampusSearchHistory>(searchHistory);
   searchHistoryRef.current = searchHistory;
-
-  const defaultStartPageRef = useRef<StartPageMode>(defaultStartPage);
-  defaultStartPageRef.current = defaultStartPage;
-
-  const defaultSortModeRef = useRef<SortMode>(defaultSortMode);
-  defaultSortModeRef.current = defaultSortMode;
-
-  const defaultCampusModeRef = useRef<DefaultCampusMode>(defaultCampusMode);
-  defaultCampusModeRef.current = defaultCampusMode;
-
+  const pinBusyRef = useRef<boolean>(pinBusy);
+  pinBusyRef.current = pinBusy;
+  const clearingFreqRef = useRef<boolean>(clearingFreq);
+  clearingFreqRef.current = clearingFreq;
+  const menuExpandedRef = useRef<boolean>(menuExpanded);
+  menuExpandedRef.current = menuExpanded;
   const activeExpandedSuidRef = useRef<string | null>(activeExpandedSuid);
   activeExpandedSuidRef.current = activeExpandedSuid;
+  const scrollPinnedCbRef = useRef(onScrollPinnedExpandedOnHome);
+  scrollPinnedCbRef.current = onScrollPinnedExpandedOnHome;
+
   const prevActiveExpandedRef = useRef<string | null>(null);
   const deferredPinSyncTimerRef = useRef<number | null>(null);
+  const freqFlashTimerRef = useRef<number | null>(null);
+  const prefSeqRef = useRef({ page: 0, sort: 0, campus: 0 });
 
   const lastInspectReportMapRef = useRef<Map<string, number>>(new Map());
   const lastMapGroupReportRef = useRef<Map<string, number>>(new Map());
 
   const applyRemoteSnapshot = useCallback(
     (snap: RemotePersonalizationSnapshot, syncInitialPage = true) => {
-      const nextPage = normalizeRemotePage(snap.defaultPage);
-      const nextSort = normalizeRemoteSort(snap.defaultSort);
-      const nextCampus = normalizeRemoteCampus(snap.defaultCampus);
+      const nextPage = normalizeStartPage(snap.defaultPage);
+      const nextSort = normalizeSortMode(snap.defaultSort);
+      const nextCampus = normalizeCampusMode(snap.defaultCampus);
       const nextPins = Array.isArray(snap.pinnedSuids) ? snap.pinnedSuids : [];
       const nextScores = snap.frequencyScores || {};
       const nextHistory = normalizeRemoteHistory(snap.searchHistory);
 
-      defaultStartPageRef.current = nextPage;
-      defaultSortModeRef.current = nextSort;
-      defaultCampusModeRef.current = nextCampus;
       pinnedSuidsRef.current = nextPins;
       frequencyScoresRef.current = nextScores;
       searchHistoryRef.current = nextHistory;
@@ -151,7 +134,6 @@ export function useAuthSession({
       setDefaultCampusMode(nextCampus);
       setPinnedSuids(nextPins);
       setSortPinnedSuids(nextPins);
-      setFrequencyScores(nextScores);
       setFreqSortSnapshot(nextScores);
       setSearchHistory(nextHistory);
 
@@ -169,6 +151,9 @@ export function useAuthSession({
     return () => {
       if (deferredPinSyncTimerRef.current !== null) {
         window.clearTimeout(deferredPinSyncTimerRef.current);
+      }
+      if (freqFlashTimerRef.current !== null) {
+        window.clearTimeout(freqFlashTimerRef.current);
       }
     };
   }, []);
@@ -201,8 +186,9 @@ export function useAuthSession({
     setSortPinnedSuids(pinnedSuidsRef.current);
   }, []);
 
-  // 页面启动：清理旧版本地业务缓存键，并统一向服务端拉取已登录账户或非注册访客（X-Anon-Id）的持久化配置
+  // 页面启动：清理旧版本地业务缓存键，并向服务端拉取已登录账户或访客配置（支持卸载中断）
   useEffect(() => {
+    const controller = new AbortController();
     const legacyPayload = consumeAndPurgeLegacyBrowserStorage();
     const token = getStoredAuthToken();
 
@@ -210,29 +196,33 @@ export function useAuthSession({
       try {
         const guestRes = legacyPayload
           ? await syncLegacyGuestActivityApi(legacyPayload)
-          : await fetchGuestSession();
-        applyRemoteSnapshot(guestRes, true);
+          : await fetchGuestSession(controller.signal);
+        if (!controller.signal.aborted) {
+          applyRemoteSnapshot(guestRes, true);
+        }
       } catch {
-        // 网络异常时保持内存默认初始态
+        // 网络异常或已取消时保持内存默认初始态
       }
     };
 
     if (!token) {
       void loadGuestFromServer();
-      return;
+      return () => controller.abort();
     }
 
-    void fetchCurrentSession(token)
+    void fetchCurrentSession(token, controller.signal)
       .then(async (res) => {
+        if (controller.signal.aborted) return;
         authTokenRef.current = token;
-        currentUserRef.current = res.user;
         setAuthToken(token);
         setCurrentUser(res.user);
 
         if (legacyPayload) {
           try {
             const synced = await syncLocalActivityToCloudApi(token, legacyPayload);
-            applyRemoteSnapshot(synced, true);
+            if (!controller.signal.aborted) {
+              applyRemoteSnapshot(synced, true);
+            }
             return;
           } catch {
             // ignore legacy migration error and fall back to fetched session
@@ -242,36 +232,32 @@ export function useAuthSession({
         applyRemoteSnapshot(res, true);
       })
       .catch(() => {
-        // 登录令牌过期失效：清除令牌并回退加载服务端访客会话数据
+        if (controller.signal.aborted) return;
         setStoredAuthToken(null);
         authTokenRef.current = null;
-        currentUserRef.current = null;
         setAuthToken(null);
         setCurrentUser(null);
         void loadGuestFromServer();
       });
+
+    return () => controller.abort();
   }, [applyRemoteSnapshot]);
 
-  // 登录 / 注册 / 重置密码成功：服务端已通过 X-Anon-Id 自动将该会话访客数据合并入账，直接应用返回状态
   const handleAuthSuccess = useCallback(
     (session: AuthSessionResponse) => {
       consumeAndPurgeLegacyBrowserStorage();
       setStoredAuthToken(session.token);
       authTokenRef.current = session.token;
-      currentUserRef.current = session.user;
       setAuthToken(session.token);
       setCurrentUser(session.user);
-
       applyRemoteSnapshot(session, true);
     },
     [applyRemoteSnapshot]
   );
 
-  // 退出登录：清除登录令牌并切换回服务端当前浏览器会话（X-Anon-Id）的访客状态
   const handleLogout = useCallback(() => {
     setStoredAuthToken(null);
     authTokenRef.current = null;
-    currentUserRef.current = null;
     setAuthToken(null);
     setCurrentUser(null);
 
@@ -300,31 +286,28 @@ export function useAuthSession({
       .catch(() => {});
   }, [applyRemoteSnapshot, onFallbackSortFromFrequency]);
 
-  const handleChangeDefaultStartPage = useCallback(
-    (nextMode: StartPageMode) => {
-      setDefaultStartPage(nextMode);
-      defaultStartPageRef.current = nextMode;
-
-      void updateUserPreferencesApi(authTokenRef.current, { defaultPage: nextMode })
-        .then((saved) => {
+  const handleChangeDefaultStartPage = useCallback((nextMode: StartPageMode) => {
+    setDefaultStartPage(nextMode);
+    const seq = ++prefSeqRef.current.page;
+    void updateUserPreferencesApi(authTokenRef.current, { defaultPage: nextMode })
+      .then((saved) => {
+        if (prefSeqRef.current.page === seq) {
           setDefaultStartPage(saved.defaultPage);
-          defaultStartPageRef.current = saved.defaultPage;
-        })
-        .catch(() => {});
-    },
-    []
-  );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleChangeDefaultSortMode = useCallback(
     (nextSort: SortMode) => {
       setDefaultSortMode(nextSort);
-      defaultSortModeRef.current = nextSort;
       onSyncPreferredSort(nextSort, true);
-
+      const seq = ++prefSeqRef.current.sort;
       void updateUserPreferencesApi(authTokenRef.current, { defaultSort: nextSort })
         .then((saved) => {
-          setDefaultSortMode(saved.defaultSort);
-          defaultSortModeRef.current = saved.defaultSort;
+          if (prefSeqRef.current.sort === seq) {
+            setDefaultSortMode(saved.defaultSort);
+          }
         })
         .catch(() => {});
     },
@@ -334,13 +317,13 @@ export function useAuthSession({
   const handleChangeDefaultCampusMode = useCallback(
     (nextCampus: DefaultCampusMode) => {
       setDefaultCampusMode(nextCampus);
-      defaultCampusModeRef.current = nextCampus;
       onSyncPreferredCampus(nextCampus, true);
-
+      const seq = ++prefSeqRef.current.campus;
       void updateUserPreferencesApi(authTokenRef.current, { defaultCampus: nextCampus })
         .then((saved) => {
-          setDefaultCampusMode(saved.defaultCampus);
-          defaultCampusModeRef.current = saved.defaultCampus;
+          if (prefSeqRef.current.campus === seq) {
+            setDefaultCampusMode(saved.defaultCampus);
+          }
         })
         .catch(() => {});
     },
@@ -352,7 +335,6 @@ export function useAuthSession({
 
     void reportPileUsage(authTokenRef.current, suids, action)
       .then((nextScores) => {
-        setFrequencyScores(nextScores);
         frequencyScoresRef.current = nextScores;
       })
       .catch(() => {});
@@ -465,9 +447,8 @@ export function useAuthSession({
   }, []);
 
   const handleClearFrequencyRecords = useCallback(async () => {
-    if (clearingFreq) return;
+    if (clearingFreqRef.current) return;
     setClearingFreq(true);
-    setFrequencyScores({});
     setFreqSortSnapshot({});
     frequencyScoresRef.current = {};
     lastInspectReportMapRef.current.clear();
@@ -476,18 +457,25 @@ export function useAuthSession({
     try {
       await clearFrequencyRecordsOnlyApi(authTokenRef.current);
       setFreqClearedFlash(true);
-      window.setTimeout(() => setFreqClearedFlash(false), 1400);
+      if (freqFlashTimerRef.current !== null) {
+        window.clearTimeout(freqFlashTimerRef.current);
+      }
+      freqFlashTimerRef.current = window.setTimeout(() => {
+        setFreqClearedFlash(false);
+        freqFlashTimerRef.current = null;
+      }, 1400);
     } catch {
       // ignore
     } finally {
       setClearingFreq(false);
     }
-  }, [clearingFreq]);
+  }, []);
 
   const snapshotFrequencyOrder = useCallback(() => {
     setFreqSortSnapshot(frequencyScoresRef.current);
   }, []);
 
+  // 通过 Ref 读取 menuExpanded / pinBusy / scrollPinnedCb，确保以下回调跨渲染 100% 引用稳定，彻底保护 PileRow React.memo
   const applyNewPinnedList = useCallback(
     (nextPinned: string[], suid: string, currentlyPinned: boolean) => {
       setPinnedSuids(nextPinned);
@@ -499,25 +487,26 @@ export function useAuthSession({
       });
 
       const deferReorder =
-        !menuExpanded && currentlyPinned && activeExpandedSuidRef.current === suid;
+        !menuExpandedRef.current && currentlyPinned && activeExpandedSuidRef.current === suid;
 
       if (!deferReorder) {
         setSortPinnedSuids(nextPinned);
       }
       onScheduleLazyFlush();
 
-      if (!deferReorder && !currentlyPinned && onScrollPinnedExpandedOnHome) {
-        onScrollPinnedExpandedOnHome(suid);
+      if (!deferReorder && !currentlyPinned) {
+        scrollPinnedCbRef.current?.(suid);
       }
     },
-    [menuExpanded, onScheduleLazyFlush, onScrollPinnedExpandedOnHome]
+    [onScheduleLazyFlush]
   );
 
   const handlePinToggle = useCallback(
     async (suid: string, currentlyPinned: boolean) => {
-      if (pinBusy) return;
+      if (pinBusyRef.current) return;
 
       const tokenSnapshot = authTokenRef.current;
+      pinBusyRef.current = true;
       setPinBusy(true);
       try {
         const nextPinned = currentlyPinned
@@ -532,17 +521,19 @@ export function useAuthSession({
           onNotice(err instanceof Error ? err.message : '置顶操作失败');
         }
       } finally {
+        pinBusyRef.current = false;
         setPinBusy(false);
       }
     },
-    [pinBusy, applyNewPinnedList, handleLogout, onOpenAuthMenu, onNotice]
+    [applyNewPinnedList, handleLogout, onOpenAuthMenu, onNotice]
   );
 
   const handlePinMove = useCallback(
     async (suid: string, direction: 'up' | 'down') => {
-      if (pinBusy) return;
+      if (pinBusyRef.current) return;
 
       const tokenSnapshot = authTokenRef.current;
+      pinBusyRef.current = true;
       setPinBusy(true);
       try {
         const nextPinned = await movePinnedChargingPile(tokenSnapshot, suid, direction);
@@ -555,10 +546,11 @@ export function useAuthSession({
           handleLogout();
         }
       } finally {
+        pinBusyRef.current = false;
         setPinBusy(false);
       }
     },
-    [pinBusy, onScheduleLazyFlush, handleLogout]
+    [onScheduleLazyFlush, handleLogout]
   );
 
   const pinnedSet = useMemo(() => new Set(pinnedSuids), [pinnedSuids]);
@@ -594,7 +586,6 @@ export function useAuthSession({
     defaultStartPage,
     defaultSortMode,
     defaultCampusMode,
-    pinnedSuids,
     sortPinnedSuids,
     pinnedSet,
     pinBusy,

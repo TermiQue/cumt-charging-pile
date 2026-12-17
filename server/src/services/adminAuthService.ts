@@ -1,9 +1,10 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import { NextFunction, Request, Response } from 'express';
 import { config, resolveSecretsFilePath } from '../config';
-import { AppHttpError } from '../db/errors';
+import { AppHttpError } from '../errors/AppHttpError';
 import { createLogger } from '../logger';
+import { signHs256Jwt, verifyHs256Jwt } from '../utils/jwt';
+import { timingSafeEqualText } from '../utils/validation';
 import { hashPassword, verifyPassword } from './authToken';
 
 const log = createLogger('AdminAuth');
@@ -16,7 +17,7 @@ interface StoredAdminSecrets {
   updatedAt: string;
 }
 
-export interface AdminTokenPayload {
+interface AdminTokenPayload {
   role: 'admin';
   username: string;
   ver: number;
@@ -24,37 +25,23 @@ export interface AdminTokenPayload {
   exp: number;
 }
 
-export interface AdminAuthenticatedRequest extends Request {
-  adminUser?: {
-    username: string;
-    updatedAt: string;
-  };
-}
-
-function b64urlEncode(buf: Buffer): string {
-  return buf.toString('base64url');
-}
-
-function b64urlDecode(str: string): Buffer {
-  return Buffer.from(str, 'base64url');
-}
-
-function timingSafeEqualString(a: string, b: string): boolean {
-  const hashA = crypto.createHash('sha256').update(a).digest();
-  const hashB = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(hashA, hashB) && a.length === b.length;
-}
+const STAT_SYNC_COOLDOWN_MS = 2000;
 
 class AdminAuthService {
   private cachedState: StoredAdminSecrets | null = null;
   private lastMtimeMs = -1;
+  private lastStatCheckAt = 0;
 
-  private loadOrSyncState(): StoredAdminSecrets | null {
+  private loadOrSyncState(forceCheck = false): StoredAdminSecrets | null {
+    const now = Date.now();
+    // 2 秒内直接复用内存缓存，避免每次后台 API 请求都执行同步 statSync 磁盘系统调用
+    if (!forceCheck && this.cachedState && now - this.lastStatCheckAt < STAT_SYNC_COOLDOWN_MS) {
+      return this.cachedState;
+    }
+    this.lastStatCheckAt = now;
+
     const filePath = resolveSecretsFilePath();
     try {
-      if (!fs.existsSync(filePath)) {
-        return this.cachedState;
-      }
       const stat = fs.statSync(filePath);
       if (this.cachedState && stat.mtimeMs === this.lastMtimeMs) {
         return this.cachedState;
@@ -102,25 +89,25 @@ class AdminAuthService {
       this.lastMtimeMs = stat.mtimeMs;
       return state;
     } catch (err) {
-      log.error('读取管理员密钥配置失败', {
-        error: err instanceof Error ? err.message : String(err),
-      });
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        log.error('读取管理员密钥配置失败', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       return this.cachedState;
     }
   }
 
-  private persistAdminBlock(nextState: StoredAdminSecrets): void {
+  private async persistAdminBlock(nextState: StoredAdminSecrets): Promise<void> {
     const filePath = resolveSecretsFilePath();
     let rootObj: Record<string, unknown> = {};
-    if (fs.existsSync(filePath)) {
-      try {
-        rootObj = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
-      } catch {
-        rootObj = {};
-      }
+    try {
+      const raw = await fs.promises.readFile(filePath, 'utf-8');
+      rootObj = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      rootObj = {};
     }
 
-    // 彻底移除旧版 statsKey，仅保留独立管理员账号哈希与会话签名密钥
     rootObj.admin = {
       username: nextState.username,
       passwordHash: nextState.passwordHash,
@@ -129,51 +116,22 @@ class AdminAuthService {
       updatedAt: nextState.updatedAt,
     };
 
-    const tmpPath = `${filePath}.tmp.${process.pid}`;
-    fs.writeFileSync(tmpPath, JSON.stringify(rootObj, null, 2) + '\n', {
+    const tmpPath = `${filePath}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+    await fs.promises.writeFile(tmpPath, JSON.stringify(rootObj, null, 2) + '\n', {
       encoding: 'utf-8',
       mode: 0o600,
     });
-    fs.renameSync(tmpPath, filePath);
+    await fs.promises.rename(tmpPath, filePath);
 
-    const stat = fs.statSync(filePath);
+    const stat = await fs.promises.stat(filePath);
     this.cachedState = nextState;
     this.lastMtimeMs = stat.mtimeMs;
-  }
-
-  isConfigured(): boolean {
-    return this.loadOrSyncState() !== null;
-  }
-
-  getPublicProfile(): { username: string; updatedAt: string } | null {
-    const st = this.loadOrSyncState();
-    if (!st) return null;
-    return { username: st.username, updatedAt: st.updatedAt };
-  }
-
-  /**
-   * 仅供初始化或测试注入凭据
-   */
-  async bootstrapCredentials(username: string, plainPassword: string): Promise<void> {
-    const cleanUser = username.trim();
-    const passwordHash = await hashPassword(plainPassword);
-    const existing = this.loadOrSyncState();
-    const nextState: StoredAdminSecrets = {
-      username: cleanUser,
-      passwordHash,
-      jwtSecret: existing?.jwtSecret || crypto.randomBytes(32).toString('hex'),
-      tokenVersion: (existing?.tokenVersion ?? 0) + 1,
-      updatedAt: new Date().toISOString(),
-    };
-    this.persistAdminBlock(nextState);
+    this.lastStatCheckAt = Date.now();
   }
 
   private signToken(state: StoredAdminSecrets): { token: string; expiresAt: number } {
     const nowSec = Math.floor(Date.now() / 1000);
     const expSec = nowSec + config.admin.sessionExpiresHours * 3600;
-    const headerB64 = b64urlEncode(
-      Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'ADMIN_JWT' }))
-    );
     const payload: AdminTokenPayload = {
       role: 'admin',
       username: state.username,
@@ -181,14 +139,8 @@ class AdminAuthService {
       iat: nowSec,
       exp: expSec,
     };
-    const payloadB64 = b64urlEncode(Buffer.from(JSON.stringify(payload)));
-    const signingInput = `${headerB64}.${payloadB64}`;
-    const sig = crypto
-      .createHmac('sha256', state.jwtSecret)
-      .update(signingInput)
-      .digest('base64url');
     return {
-      token: `${signingInput}.${sig}`,
+      token: signHs256Jwt(payload, state.jwtSecret, 'ADMIN_JWT'),
       expiresAt: expSec * 1000,
     };
   }
@@ -197,51 +149,20 @@ class AdminAuthService {
     const state = this.loadOrSyncState();
     if (!state || !token) return null;
 
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    const [headerB64, payloadB64, sigB64] = parts;
-    const signingInput = `${headerB64}.${payloadB64}`;
-    const expectedSig = crypto
-      .createHmac('sha256', state.jwtSecret)
-      .update(signingInput)
-      .digest();
-
-    let actualSig: Buffer;
-    try {
-      actualSig = b64urlDecode(sigB64);
-    } catch {
-      return null;
-    }
-
+    const payload = verifyHs256Jwt<Partial<AdminTokenPayload>>(token, state.jwtSecret);
     if (
-      actualSig.length !== expectedSig.length ||
-      !crypto.timingSafeEqual(actualSig, expectedSig)
+      !payload ||
+      payload.role !== 'admin' ||
+      payload.username !== state.username ||
+      payload.ver !== state.tokenVersion
     ) {
       return null;
     }
 
-    try {
-      const payload = JSON.parse(
-        b64urlDecode(payloadB64).toString('utf-8')
-      ) as Partial<AdminTokenPayload>;
-      const nowSec = Math.floor(Date.now() / 1000);
-      if (
-        payload.role !== 'admin' ||
-        payload.username !== state.username ||
-        payload.ver !== state.tokenVersion ||
-        typeof payload.exp !== 'number' ||
-        payload.exp <= nowSec
-      ) {
-        return null;
-      }
-      return {
-        username: state.username,
-        updatedAt: state.updatedAt,
-      };
-    } catch {
-      return null;
-    }
+    return {
+      username: state.username,
+      updatedAt: state.updatedAt,
+    };
   }
 
   async login(
@@ -252,13 +173,13 @@ class AdminAuthService {
     expiresAt: number;
     admin: { username: string; updatedAt: string };
   }> {
-    const state = this.loadOrSyncState();
+    const state = this.loadOrSyncState(true);
     if (!state) {
       throw new AppHttpError(503, '服务端尚未初始化管理员账号配置');
     }
 
     const username = rawUsername.trim();
-    const userMatch = timingSafeEqualString(username, state.username);
+    const userMatch = timingSafeEqualText(username, state.username);
     const pwMatch = await verifyPassword(rawPassword, state.passwordHash);
 
     if (!userMatch || !pwMatch) {
@@ -286,7 +207,7 @@ class AdminAuthService {
     expiresAt: number;
     admin: { username: string; updatedAt: string };
   }> {
-    const state = this.loadOrSyncState();
+    const state = this.loadOrSyncState(true);
     if (!state) {
       throw new AppHttpError(503, '服务端尚未初始化管理员账号配置');
     }
@@ -326,7 +247,7 @@ class AdminAuthService {
       updatedAt: new Date().toISOString(),
     };
 
-    this.persistAdminBlock(nextState);
+    await this.persistAdminBlock(nextState);
     const signed = this.signToken(nextState);
     log.info('管理员账号凭据已更新并轮换会话版本号', {
       prevUsername: state.username,
@@ -345,21 +266,3 @@ class AdminAuthService {
 }
 
 export const adminAuthService = new AdminAuthService();
-
-export function requireAdminAuth(
-  req: AdminAuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void {
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-
-  const admin = adminAuthService.verifyToken(token);
-  if (!admin) {
-    res.status(401).json({ error: '管理员会话未登录或已过期，请重新登录' });
-    return;
-  }
-
-  req.adminUser = admin;
-  next();
-}

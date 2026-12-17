@@ -1,4 +1,4 @@
-import { useEffect, RefObject } from 'react';
+import { RefObject, useEffect } from 'react';
 
 type ObserveCallback = (suid: string, isNear: boolean, isStrictlyVisible: boolean) => void;
 
@@ -51,9 +51,16 @@ function ensureObservers(): {
   };
 }
 
+function disposeObserversIfIdle(): void {
+  if (registry.size > 0) return;
+  sharedPreloadObserver?.disconnect();
+  sharedPreloadObserver = null;
+  sharedVisibleObserver?.disconnect();
+  sharedVisibleObserver = null;
+}
+
 /**
- * 全局共享双 IntersectionObserver 单例池：
- * 将旧版每行创建 2 个独立 Observer（50 行 = 100 个实例）收敛为全局仅 2 个共享实例，显著降低 DOM 观察开销。
+ * 全局共享双 IntersectionObserver 单例池（空闲时自动释放 Observer 实例避免残留）
  */
 export function usePileVisibilityObserver(
   ref: RefObject<HTMLElement | null>,
@@ -80,6 +87,7 @@ export function usePileVisibilityObserver(
       visible.unobserve(node);
       registry.delete(node);
       onObserveChange(suid, false, false);
+      disposeObserversIfIdle();
     };
   }, [ref, suid, onObserveChange]);
 }

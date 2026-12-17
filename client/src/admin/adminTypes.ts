@@ -136,7 +136,6 @@ export interface AdminUserItem {
   interactedPiles: number;
   totalHits: number;
   lastActiveAt: string | null;
-  searchCount: number;
 }
 
 export interface AdminUsersListResponse {
@@ -156,8 +155,6 @@ export interface StructuredLogEntry {
   reqId?: string;
   userId?: number;
   ip?: string;
-  method?: string;
-  path?: string;
   meta?: Record<string, unknown>;
 }
 

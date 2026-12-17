@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChargingPileItem } from '../types';
 import {
@@ -9,6 +9,7 @@ import {
   preloadPileQrImage,
 } from '../utils/miniProgramJump';
 import { notifyMiniProgramLaunch } from '../utils/telemetry';
+import { CloseIcon } from './ui/Icons';
 
 interface MiniProgramActionsProps {
   pile: Pick<ChargingPileItem, 'suid' | 'name'>;
@@ -21,6 +22,7 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
     const alipayTarget = useMemo(() => buildAlipayJumpTarget(pile.suid), [pile.suid]);
     const qrFallbackImageUrl = useMemo(() => buildPileQrImageUrl(pile.suid), [pile.suid]);
 
+    const imgRef = useRef<HTMLImageElement | null>(null);
     const [qrOpen, setQrOpen] = useState(false);
     const [qrLoaded, setQrLoaded] = useState(false);
     const [qrError, setQrError] = useState(false);
@@ -37,6 +39,10 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
     useEffect(() => {
       if (!qrOpen) return;
       setQrError(false);
+      const img = imgRef.current;
+      if (img && img.complete && img.naturalWidth > 0) {
+        setQrLoaded(true);
+      }
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
           setQrOpen(false);
@@ -44,7 +50,7 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [qrOpen, pile.suid]);
+    }, [qrOpen, qrFallbackImageUrl]);
 
     const handleOpenWeChatQr = useCallback(() => {
       notifyMiniProgramLaunch(pile.suid, 'wechat');
@@ -133,17 +139,7 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
                     onClick={() => setQrOpen(false)}
                     className="w-7 h-7 -mr-1 rounded-md flex items-center justify-center text-[#8E8E93] hover:text-[#161617] active:bg-black/[0.05] transition-colors shrink-0 focus:outline-none"
                   >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    >
-                      <path d="M4 4l8 8M12 4l-8 8" />
-                    </svg>
+                    <CloseIcon size={14} strokeWidth={1.8} />
                   </button>
                 </div>
 
@@ -158,11 +154,7 @@ export const MiniProgramActions: React.FC<MiniProgramActionsProps> = React.memo(
                         <div className="absolute inset-0 rounded bg-[#F3F5F3] animate-pulse pointer-events-none" />
                       )}
                       <img
-                        ref={(el) => {
-                          if (el && el.complete && el.naturalWidth > 0 && !qrLoaded) {
-                            setQrLoaded(true);
-                          }
-                        }}
+                        ref={imgRef}
                         src={qrFallbackImageUrl}
                         alt=""
                         draggable={false}

@@ -1,21 +1,24 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   downloadAdminMlDatasetApi,
   fetchAdminMlSummaryApi,
   flushAdminMlQueuesApi,
 } from '../adminApi';
 import { AdminMlSummaryResponse } from '../adminTypes';
+import { AlertBanner } from '../components/AlertBanner';
+import { KpiCard } from '../components/KpiCard';
+import { useTransientNotice } from '../components/useTransientNotice';
 
 const EVENT_LABELS: Record<string, string> = {
-  launch_miniprogram: '跳转微信/支付宝小程序 (5.0)',
-  pin_pile: '置顶常用充电桩 (4.0)',
-  expand: '展开单桩详情 (3.0)',
-  refresh_focus: '聚焦态手动刷新 (2.0)',
-  inspect_port: '点击/滑动探查单口 (1.5)',
-  map_group: '地图点击组团 (1.5)',
-  search_hit: '搜索精准命中 (1.0)',
-  collapse_dwell: '收起详情停留时长 (0.5)',
-  unpin_pile: '取消置顶 (-1.5)',
+  launch_miniprogram: '跳转微信/支付宝小程序',
+  pin_pile: '置顶常用充电桩',
+  expand: '展开单桩详情',
+  refresh_focus: '聚焦态手动刷新',
+  inspect_port: '点击/滑动探查单口',
+  map_group: '地图点击组团',
+  search_hit: '搜索精准命中',
+  collapse_dwell: '收起详情停留时长',
+  unpin_pile: '取消置顶',
   switch_sort: '切换排序方式',
   switch_campus: '切换南湖/文昌校区',
   switch_page: '切换列表/地图模式',
@@ -27,7 +30,7 @@ export const MlDatasetTab: React.FC = () => {
   const [flushing, setFlushing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notice, showNotice } = useTransientNotice<string>();
 
   const [exportTable, setExportTable] = useState<
     'events' | 'sessions' | 'requests' | 'supply'
@@ -35,20 +38,31 @@ export const MlDatasetTab: React.FC = () => {
   const [exportFormat, setExportFormat] = useState<'csv' | 'ndjson'>('csv');
   const [exportDays, setExportDays] = useState<'all' | '30' | '7'>('all');
 
+  const abortRef = useRef<AbortController | null>(null);
+
   const loadSummary = useCallback(async () => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+
     setError(null);
     try {
-      const res = await fetchAdminMlSummaryApi();
+      const res = await fetchAdminMlSummaryApi(ac.signal);
+      if (ac.signal.aborted) return;
       setData(res);
     } catch (err) {
+      if (ac.signal.aborted) return;
       setError(err instanceof Error ? err.message : '加载推荐数据集统计失败');
     } finally {
-      setLoading(false);
+      if (!ac.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadSummary();
+    return () => abortRef.current?.abort();
   }, [loadSummary]);
 
   const handleFlushNow = async () => {
@@ -58,8 +72,7 @@ export const MlDatasetTab: React.FC = () => {
     try {
       await flushAdminMlQueuesApi();
       await loadSummary();
-      setNotice('已将内存微批缓冲全部刷写落盘至 MySQL');
-      window.setTimeout(() => setNotice(null), 2400);
+      showNotice('已将内存微批缓冲全部刷写落盘至 MySQL', 2400);
     } catch (err) {
       setError(err instanceof Error ? err.message : '刷写队列失败');
     } finally {
@@ -77,8 +90,7 @@ export const MlDatasetTab: React.FC = () => {
         format: exportFormat,
         days: exportDays,
       });
-      setNotice('训练数据集文件已开始下载');
-      window.setTimeout(() => setNotice(null), 2400);
+      showNotice('训练数据集文件已开始下载', 2400);
     } catch (err) {
       setError(err instanceof Error ? err.message : '导出训练数据集失败');
     } finally {
@@ -92,7 +104,9 @@ export const MlDatasetTab: React.FC = () => {
   }, [data]);
 
   if (loading && !data) {
-    return <div className="p-8 text-center text-xs text-[#8E8E93]">加载推荐模型训练数据统计中...</div>;
+    return (
+      <div className="p-8 text-center text-xs text-[#8E8E93]">加载推荐模型训练数据统计中...</div>
+    );
   }
 
   if (!data) {
@@ -101,58 +115,32 @@ export const MlDatasetTab: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {notice && (
-        <div className="px-4 py-2.5 rounded-lg border border-[#428675]/30 bg-[#428675]/[0.06] text-xs text-[#428675] font-medium">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="px-4 py-2.5 rounded-lg border border-[#AB372F]/25 bg-[#AB372F]/[0.04] text-xs text-[#AB372F]">
-          {error}
-        </div>
-      )}
+      <AlertBanner tone="success" message={notice} />
+      <AlertBanner tone="error" message={error} />
 
       {/* 4 张训练特征表规模卡片 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
-        <div className="p-4 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">1. 访问会话表 (ml_visit_sessions)</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#161617]">
-            {data.counts.visitSessions.toLocaleString()}
-          </div>
-          <div className="mt-1 text-[11px] text-[#6E6E73]">
-            定位授权率 {data.envBreakdown.geoRatePct}%
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">2. 请求轨迹表 (ml_request_traces)</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#161617]">
-            {data.counts.requestTraces.toLocaleString()}
-          </div>
-          <div className="mt-1 text-[11px] text-[#6E6E73]">
-            待落盘队列 {data.pending.pendingRequests} 条
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">3. 交互行为样本 (ml_behavior_events)</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#428675]">
-            {data.counts.behaviorEvents.toLocaleString()}
-          </div>
-          <div className="mt-1 text-[11px] text-[#6E6E73]">
-            含小程序强正样本 {data.counts.miniprogramLaunches.toLocaleString()} 条
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">4. 供需态势快照 (ml_pile_supply_snapshots)</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#161617]">
-            {data.counts.supplySnapshots.toLocaleString()}
-          </div>
-          <div className="mt-1 text-[11px] text-[#6E6E73]">
-            待落盘队列 {data.pending.pendingSupply} 条
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard
+          label="1. 访问会话表 (ml_visit_sessions)"
+          value={data.counts.visitSessions.toLocaleString()}
+          subText={`定位授权率 ${data.envBreakdown.geoRatePct}%`}
+        />
+        <KpiCard
+          label="2. 请求轨迹表 (ml_request_traces)"
+          value={data.counts.requestTraces.toLocaleString()}
+          subText={`待落盘队列 ${data.pending.pendingRequests} 条`}
+        />
+        <KpiCard
+          label="3. 交互行为样本 (ml_behavior_events)"
+          value={data.counts.behaviorEvents.toLocaleString()}
+          valueColorClass="text-[#428675]"
+          subText={`含小程序强正样本 ${data.counts.miniprogramLaunches.toLocaleString()} 条`}
+        />
+        <KpiCard
+          label="4. 供需态势快照 (ml_pile_supply_snapshots)"
+          value={data.counts.supplySnapshots.toLocaleString()}
+          subText={`待落盘队列 ${data.pending.pendingSupply} 条`}
+        />
       </div>
 
       {/* 一键流式导出面板 */}
@@ -168,9 +156,7 @@ export const MlDatasetTab: React.FC = () => {
           <select
             value={exportTable}
             onChange={(e) =>
-              setExportTable(
-                e.target.value as 'events' | 'sessions' | 'requests' | 'supply'
-              )
+              setExportTable(e.target.value as 'events' | 'sessions' | 'requests' | 'supply')
             }
             className="h-9 px-3 rounded-lg border border-black/12 bg-white focus:outline-none"
           >
@@ -222,7 +208,9 @@ export const MlDatasetTab: React.FC = () => {
       {/* 24 小时查桩需求时段分布 */}
       <section className="p-4 sm:p-5 rounded-xl border border-black/[0.08] bg-white">
         <div className="mb-3">
-          <h2 className="text-[15px] font-semibold text-[#161617]">24 小时校园查桩活跃时段分布（北京时间）</h2>
+          <h2 className="text-[15px] font-semibold text-[#161617]">
+            24 小时校园查桩活跃时段分布（北京时间）
+          </h2>
           <p className="text-xs text-[#8E8E93]">直观反映早八、午休、晚课前后的用电高峰检索规律</p>
         </div>
         <div className="overflow-x-auto">
@@ -259,7 +247,9 @@ export const MlDatasetTab: React.FC = () => {
       {/* 事件类型分布 + 终端环境 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <section className="lg:col-span-7 p-4 sm:p-5 rounded-xl border border-black/[0.08] bg-white">
-          <h2 className="text-[15px] font-semibold text-[#161617] mb-3">行为标签与平均停留时长分布</h2>
+          <h2 className="text-[15px] font-semibold text-[#161617] mb-3">
+            行为标签与平均停留时长分布
+          </h2>
           {data.eventBreakdown.length === 0 ? (
             <div className="py-6 text-center text-xs text-[#8E8E93]">暂无采集到的行为样本</div>
           ) : (

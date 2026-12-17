@@ -5,6 +5,8 @@ import path from 'path';
 import { config } from './config';
 import { database } from './db/database';
 import { pileRepository } from './db/pileRepository';
+import { statsRepository } from './db/statsRepository';
+import { AppHttpError } from './errors/AppHttpError';
 import {
   closeLogger,
   createLogger,
@@ -12,11 +14,17 @@ import {
   getLogContext,
   runWithLogContext,
 } from './logger';
+import { activityRouter } from './routes/activity';
 import { adminRouter } from './routes/admin';
 import { apiRouter } from './routes/api';
 import { authRouter } from './routes/auth';
+import { mailService } from './services/mailService';
 import { mlTelemetryService } from './services/mlTelemetryService';
-import { powerliberService } from './services/powerliberService';
+import {
+  computeUpstreamSavedPct,
+  powerliberService,
+} from './services/powerliberService';
+import { extractClientIp } from './utils/http';
 
 const log = createLogger('Server');
 const httpLog = createLogger('HTTP');
@@ -44,18 +52,19 @@ function createEmptyCounters(): HttpTrafficCounters {
   };
 }
 
-// 高频只读轮询/静态目录接口：正常快速 2xx 时仅在 DEBUG 级别输出并计入周期摘要，避免污染 INFO 主日志
-const HIGH_FREQ_READ_PATHS = new Set<string>([
+// 高频只读轮询/静态目录/行为埋点接口：正常 2xx 时仅在 DEBUG 级别输出并计入周期摘要，避免刷屏 INFO 日志
+const HIGH_FREQ_QUIET_PATHS = new Set<string>([
   '/api/piles/status',
   '/api/piles',
   '/api/piles/catalog',
   '/api/stats/visit',
+  '/api/telemetry/events',
   '/api/health',
   '/api/help',
 ]);
 
 function isHighFrequencyQuietRequest(method: string, reqPath: string): boolean {
-  if (HIGH_FREQ_READ_PATHS.has(reqPath)) return true;
+  if (HIGH_FREQ_QUIET_PATHS.has(reqPath)) return true;
   if (method === 'GET' && reqPath.startsWith('/api/piles/') && reqPath.endsWith('.png')) {
     return true;
   }
@@ -74,12 +83,16 @@ async function bootstrap(): Promise<void> {
     process.exit(1);
   });
 
+  // 解耦上游状态拉取与 ML 供需采样：通过事件回调注入而非服务间硬耦合
+  powerliberService.setOnFreshStatusListener((status) => {
+    mlTelemetryService.recordPileSupplySnapshot(status);
+  });
+
   await database.init();
   await pileRepository.init();
 
   const app = express();
   app.disable('x-powered-by');
-  // 仅信任本机回环 Nginx 转发的真实客户端 IP（用于邮件验证码与接口并发限流）
   app.set('trust proxy', 'loopback');
   app.use(cors());
 
@@ -89,8 +102,7 @@ async function bootstrap(): Promise<void> {
   // 全链路请求上下文绑定（reqId + 客户端 IP）与分层 HTTP 访问日志
   app.use((req, res, next) => {
     const reqId = generateRequestId(req.headers['x-request-id']);
-    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    // 在进入子路由前锁定原始路径（防止 Express 子路由挂载改写 req.path）
+    const clientIp = extractClientIp(req);
     const fullPath = (req.originalUrl || req.url || req.path).split('?')[0];
     res.setHeader('X-Request-Id', reqId);
 
@@ -108,10 +120,8 @@ async function bootstrap(): Promise<void> {
           const durationMs = Date.now() - t0;
           const status = res.statusCode;
 
-          // 异步微批采集全量客户端请求明细特征供推荐模型训练（自动跳过 /api/admin 与健康探针）
           mlTelemetryService.recordHttpRequest(req, fullPath, status, durationMs);
 
-          // 管理员轮询系统健康与检索日志接口自身不重复刷 INFO 访问日志，避免连续查日志时自我嵌套刷屏
           if (
             (fullPath === '/api/admin/logs' || fullPath === '/api/admin/system') &&
             status < 400
@@ -168,29 +178,57 @@ async function bootstrap(): Promise<void> {
   app.use('/api/admin', adminRouter);
   app.use('/api', apiRouter);
   app.use('/api', authRouter);
+  app.use('/api', activityRouter);
 
   if (fs.existsSync(config.staticClientDir)) {
-    app.use(express.static(config.staticClientDir, { maxAge: '1h', index: 'index.html' }));
+    const adminHtmlPath = path.join(config.staticClientDir, 'admin', 'index.html');
+    const mainHtmlPath = path.join(config.staticClientDir, 'index.html');
+    const hasAdminHtml = fs.existsSync(adminHtmlPath);
+
+    app.use(
+      '/assets',
+      express.static(path.join(config.staticClientDir, 'assets'), {
+        maxAge: '30d',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(config.staticClientDir, {
+        maxAge: '1h',
+        index: 'index.html',
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
+
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api')) {
         next();
         return;
       }
-      if (req.path === '/admin' || req.path.startsWith('/admin/')) {
-        const adminHtml = path.join(config.staticClientDir, 'admin', 'index.html');
-        if (fs.existsSync(adminHtml)) {
-          res.setHeader('Cache-Control', 'no-cache');
-          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-          res.sendFile(adminHtml);
-          return;
-        }
+      if (hasAdminHtml && (req.path === '/admin' || req.path.startsWith('/admin/'))) {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.sendFile(adminHtmlPath);
+        return;
       }
-      res.sendFile(path.join(config.staticClientDir, 'index.html'));
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(mainHtmlPath);
     });
   }
 
-  // 全局 Express 异常兜底中间件（拦截畸形 JSON 请求体及未捕获路由异常）
+  // 全局 Express 异常兜底中间件（支持 AppHttpError、畸形 JSON 及未捕获路由异常）
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof AppHttpError) {
+      if (!res.headersSent) {
+        res.status(err.statusCode).json({ error: err.message, ...(err.extra || {}) });
+      }
+      return;
+    }
+
     const isJsonSyntaxError =
       err instanceof SyntaxError &&
       'status' in err &&
@@ -215,7 +253,6 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // 周期运行健康摘要（仅在窗口内产生流量时输出，掌控并发缓冲命中率、慢请求与内存水位）
   const digestTimer = setInterval(() => {
     if (digestCounters.totalApiRequests === 0) return;
 
@@ -227,11 +264,11 @@ async function bootstrap(): Promise<void> {
       currentUpstream.totalUpstreamRequests - lastUpstreamSnapshot.totalUpstreamRequests;
     const deltaUpstreamErr =
       currentUpstream.totalUpstreamErrors - lastUpstreamSnapshot.totalUpstreamErrors;
-    const totalPileQueries = deltaHits + deltaCoalesced + deltaUpstreamReq;
-    const bufferSavedPct =
-      totalPileQueries > 0
-        ? `${(((deltaHits + deltaCoalesced) / totalPileQueries) * 100).toFixed(1)}%`
-        : '—';
+    const { totalQueries, savedPct } = computeUpstreamSavedPct({
+      totalBufferHits: deltaHits,
+      totalInflightCoalesced: deltaCoalesced,
+      totalUpstreamRequests: deltaUpstreamReq,
+    });
 
     const mem = process.memoryUsage();
     monitorLog.info('周期运行摘要', {
@@ -243,10 +280,10 @@ async function bootstrap(): Promise<void> {
       err5xx: digestCounters.status5xx,
       slowReqs: digestCounters.slowRequests,
       maxDurationMs: digestCounters.maxDurationMs,
-      pileQueries: totalPileQueries,
+      pileQueries: totalQueries,
       upstreamFetches: deltaUpstreamReq,
       upstreamErrors: deltaUpstreamErr,
-      bufferSavedPct,
+      bufferSavedPct: totalQueries > 0 ? `${savedPct.toFixed(1)}%` : '—',
       rssMB: Math.round((mem.rss / (1024 * 1024)) * 10) / 10,
     });
 
@@ -267,7 +304,6 @@ async function bootstrap(): Promise<void> {
     });
   });
 
-  // 提升与反向代理 Nginx 长连接复用超时协同，避免瞬时并发 Keep-Alive 竞态断连
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
 
@@ -277,12 +313,26 @@ async function bootstrap(): Promise<void> {
     shuttingDown = true;
     clearInterval(digestTimer);
     log.info(`收到 ${signal} 信号，开始优雅关闭服务`);
+
+    // 设置 8 秒兜底强制退出，防止长连接挂起阻塞进程退出
+    const forceTimer = setTimeout(() => {
+      process.exit(1);
+    }, 8000);
+    forceTimer.unref();
+
     server.close(async () => {
-      await mlTelemetryService.flushAndStop();
+      await Promise.allSettled([
+        statsRepository.flushAndStop(),
+        mlTelemetryService.flushAndStop(),
+      ]);
+      mailService.close();
       await database.close();
       await closeLogger();
+      clearTimeout(forceTimer);
       process.exit(0);
     });
+    // 立即释放空闲 Keep-Alive 连接（Node 18.2+）
+    server.closeIdleConnections?.();
   };
 
   process.on('SIGINT', () => void shutdown('SIGINT'));

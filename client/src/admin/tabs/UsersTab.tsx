@@ -1,6 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchAdminUsersApi, updateAdminUserStatusApi } from '../adminApi';
 import { AdminUserItem } from '../adminTypes';
+import { AlertBanner } from '../components/AlertBanner';
+import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
+
+const PAGE_SIZE = 20;
 
 const PAGE_LABELS: Record<string, string> = {
   home: '列表',
@@ -19,11 +23,16 @@ const CAMPUS_LABELS: Record<string, string> = {
   wc: '文昌',
 };
 
+const STATUS_OPTIONS: ReadonlyArray<SegmentOption<'all' | '1' | '0'>> = [
+  { key: 'all', label: '全部用户' },
+  { key: '1', label: '正常状态' },
+  { key: '0', label: '已禁用' },
+];
+
 export const UsersTab: React.FC = () => {
   const [items, setItems] = useState<AdminUserItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(20);
   const [statusFilter, setStatusFilter] = useState<'all' | '1' | '0'>('all');
   const [queryInput, setQueryInput] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
@@ -31,27 +40,43 @@ export const UsersTab: React.FC = () => {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const reqSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
   const loadUsers = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchAdminUsersApi({
-        q: appliedQuery,
-        status: statusFilter,
-        page,
-        pageSize,
-      });
+      const res = await fetchAdminUsersApi(
+        {
+          q: appliedQuery,
+          status: statusFilter,
+          page,
+          pageSize: PAGE_SIZE,
+        },
+        ac.signal
+      );
+      if (seq !== reqSeqRef.current || ac.signal.aborted) return;
       setItems(res.items);
       setTotal(res.total);
     } catch (err) {
+      if (seq !== reqSeqRef.current || ac.signal.aborted) return;
       setError(err instanceof Error ? err.message : '加载注册用户失败');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current && !ac.signal.aborted) {
+        setLoading(false);
+      }
     }
-  }, [appliedQuery, statusFilter, page, pageSize]);
+  }, [appliedQuery, statusFilter, page]);
 
   useEffect(() => {
     void loadUsers();
+    return () => abortRef.current?.abort();
   }, [loadUsers]);
 
   const handleToggleUserStatus = async (user: AdminUserItem) => {
@@ -71,7 +96,12 @@ export const UsersTab: React.FC = () => {
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const handleStatusFilterChange = useCallback((next: 'all' | '1' | '0') => {
+    setStatusFilter(next);
+    setPage(1);
+  }, []);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="space-y-4">
@@ -109,38 +139,14 @@ export const UsersTab: React.FC = () => {
         </form>
       </div>
 
-      {error && (
-        <div className="px-4 py-2.5 rounded-lg border border-[#AB372F]/25 bg-[#AB372F]/[0.04] text-xs text-[#AB372F]">
-          {error}
-        </div>
-      )}
+      <AlertBanner tone="error" message={error} />
 
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex p-0.5 rounded-lg bg-black/[0.04] border border-black/[0.06] text-xs">
-          {(
-            [
-              { key: 'all', label: '全部用户' },
-              { key: '1', label: '正常状态' },
-              { key: '0', label: '已禁用' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.key}
-              type="button"
-              onClick={() => {
-                setStatusFilter(opt.key);
-                setPage(1);
-              }}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                statusFilter === opt.key
-                  ? 'bg-white text-[#161617] shadow-sm'
-                  : 'text-[#6E6E73] hover:text-[#161617]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={STATUS_OPTIONS}
+          value={statusFilter}
+          onChange={handleStatusFilterChange}
+        />
 
         <button
           type="button"

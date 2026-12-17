@@ -4,6 +4,59 @@ export type PortBarState = 'available' | 'unavailable' | 'almost_full';
 
 export type PortStatusLabel = '可用' | '将满' | '占用' | '故障' | '损坏' | '离线';
 
+export type StartPageMode = 'home' | 'map';
+export type SortModePreference = 'distance' | 'alphabetical' | 'frequency';
+export type CampusPreference = 'distance' | 'nh' | 'wc';
+
+export interface UserPreferences {
+  defaultPage: StartPageMode;
+  defaultSort: SortModePreference;
+  defaultCampus: CampusPreference;
+}
+
+export interface UserPreferencesPatch {
+  defaultPage?: StartPageMode;
+  defaultSort?: SortModePreference;
+  defaultCampus?: CampusPreference;
+}
+
+export interface CampusSearchHistory {
+  nh: string[];
+  wc: string[];
+}
+
+export interface LocalFrequencySyncItem {
+  suid: string;
+  score: number;
+  lastTs?: number;
+}
+
+export interface LocalActivitySyncInput {
+  pinnedSuids?: string[];
+  frequencyItems?: LocalFrequencySyncItem[];
+  searchHistory?: {
+    nh?: string[];
+    wc?: string[];
+  };
+}
+
+export type UsageActionType =
+  | 'launch_miniprogram'
+  | 'expand'
+  | 'inspect_port'
+  | 'search_hit'
+  | 'refresh_focus'
+  | 'map_group';
+
+export const ACTION_WEIGHTS: Record<UsageActionType, number> = {
+  launch_miniprogram: 5.0,
+  expand: 3.0,
+  refresh_focus: 2.0,
+  inspect_port: 1.5,
+  map_group: 1.5,
+  search_hit: 1.0,
+};
+
 export interface ChargingPileRecord {
   suid: string;
   device_id: number;
@@ -41,6 +94,31 @@ export interface ChargingPileListItem {
   mapY: number;
   alphaRank: number;
   distanceMeters: number | null;
+}
+
+export interface PileCatalogBrief {
+  suid: string;
+  name: string;
+  campusCode: CampusCode;
+}
+
+export interface AdminPileRecord extends ChargingPileRecord {
+  group_key: string;
+  broken_ports: number[];
+  is_active: number;
+  updated_at?: string;
+}
+
+export interface AdminPilePatchInput {
+  displayName?: string;
+  regionName?: string;
+  campusCode?: CampusCode;
+  longitude?: number;
+  latitude?: number;
+  mapX?: number;
+  mapY?: number;
+  isActive?: boolean;
+  brokenPorts?: number[];
 }
 
 export interface PortLiveDetail {

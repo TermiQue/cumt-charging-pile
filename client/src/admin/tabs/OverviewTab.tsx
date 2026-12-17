@@ -1,20 +1,26 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchAdminOverviewApi, runAdminPileInspectionApi } from '../adminApi';
 import { AdminOverviewData, CampusSupplySummary } from '../adminTypes';
+import { AlertBanner } from '../components/AlertBanner';
+import { KpiCard } from '../components/KpiCard';
+import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
 
-function renderCampusSupplyCard(
-  title: string,
-  badge: string,
-  supply: CampusSupplySummary
-): React.ReactNode {
-  const totalCheckedPorts =
-    supply.availablePorts + supply.almostFullPorts + supply.busyPorts;
+const TREND_OPTIONS: ReadonlyArray<SegmentOption<14 | 30>> = [
+  { key: 14, label: '近 14 天' },
+  { key: 30, label: '近 30 天' },
+];
+
+const CampusSupplyCard: React.FC<{
+  title: string;
+  badge: string;
+  supply: CampusSupplySummary;
+}> = React.memo(({ title, badge, supply }) => {
+  const totalCheckedPorts = supply.availablePorts + supply.almostFullPorts + supply.busyPorts;
   const availPct =
     totalCheckedPorts > 0 ? Math.round((supply.availablePorts / totalCheckedPorts) * 100) : 0;
   const almostPct =
     totalCheckedPorts > 0 ? Math.round((supply.almostFullPorts / totalCheckedPorts) * 100) : 0;
-  const busyPct =
-    totalCheckedPorts > 0 ? Math.max(0, 100 - availPct - almostPct) : 0;
+  const busyPct = totalCheckedPorts > 0 ? Math.max(0, 100 - availPct - almostPct) : 0;
 
   return (
     <div className="p-4 sm:p-5 rounded-xl border border-black/[0.08] bg-white">
@@ -103,12 +109,13 @@ function renderCampusSupplyCard(
       )}
     </div>
   );
-}
+});
+CampusSupplyCard.displayName = 'CampusSupplyCard';
 
-function renderDistRow(
-  label: string,
-  segments: Array<{ name: string; count: number; color: string }>
-): React.ReactNode {
+const PreferenceDistRow: React.FC<{
+  label: string;
+  segments: Array<{ name: string; count: number; color: string }>;
+}> = React.memo(({ label, segments }) => {
   const total = segments.reduce((acc, s) => acc + s.count, 0);
   return (
     <div className="space-y-1.5">
@@ -145,7 +152,8 @@ function renderDistRow(
       </div>
     </div>
   );
-}
+});
+PreferenceDistRow.displayName = 'PreferenceDistRow';
 
 export const OverviewTab: React.FC = () => {
   const [data, setData] = useState<AdminOverviewData | null>(null);
@@ -153,21 +161,30 @@ export const OverviewTab: React.FC = () => {
   const [sampling, setSampling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [trendRange, setTrendRange] = useState<14 | 30>(14);
+  const abortRef = useRef<AbortController | null>(null);
 
   const loadData = useCallback(async () => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
     setError(null);
     try {
-      const res = await fetchAdminOverviewApi();
+      const res = await fetchAdminOverviewApi(ac.signal);
+      if (ac.signal.aborted) return;
       setData(res);
     } catch (err) {
+      if (ac.signal.aborted) return;
       setError(err instanceof Error ? err.message : '加载运营概览失败');
     } finally {
-      setLoading(false);
+      if (!ac.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadData();
+    return () => abortRef.current?.abort();
   }, [loadData]);
 
   const handleSampleAllCampuses = async () => {
@@ -243,6 +260,8 @@ export const OverviewTab: React.FC = () => {
     );
   }
 
+  const totalPilesCount =
+    data.campusSupply.nh.totalPiles + data.campusSupply.wc.totalPiles;
   const totalQueries =
     data.upstream.totalBufferHits +
     data.upstream.totalInflightCoalesced +
@@ -258,54 +277,32 @@ export const OverviewTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {error && (
-        <div className="px-4 py-2.5 rounded-lg border border-[#AB372F]/25 bg-[#AB372F]/[0.04] text-xs text-[#AB372F]">
-          {error}
-        </div>
-      )}
+      <AlertBanner tone="error" message={error} />
 
       {/* 顶部核心指标卡片 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 sm:p-5 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">累计访问人次</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#161617] tabular-nums">
-            {data.siteStats.totalVisits.toLocaleString()}
-          </div>
-          <div className="mt-1.5 text-xs text-[#428675] tabular-nums">
-            今日 +{data.siteStats.today.visits.toLocaleString()} 人次
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">累计注册用户</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#161617] tabular-nums">
-            {data.siteStats.cumulativeRegisteredUsers.toLocaleString()}
-          </div>
-          <div className="mt-1.5 text-xs text-[#6E6E73] tabular-nums">
-            正常 {data.siteStats.currentActiveUsers} · 今日 +{data.siteStats.today.registeredUsers}
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">小程序高意向跳转</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#428675] tabular-nums">
-            {data.mlDataset.miniprogramLaunches.toLocaleString()}
-          </div>
-          <div className="mt-1.5 text-xs text-[#6E6E73] tabular-nums">
-            总交互样本 {data.mlDataset.behaviorEvents.toLocaleString()} 条
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-xl border border-black/[0.08] bg-white">
-          <div className="text-xs text-[#8E8E93]">5s 并发缓冲节流率</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[#161617] tabular-nums">
-            {savedPct}%
-          </div>
-          <div className="mt-1.5 text-xs text-[#6E6E73] tabular-nums">
-            上游实查 {data.upstream.totalUpstreamRequests.toLocaleString()} / 总请求{' '}
-            {totalQueries.toLocaleString()}
-          </div>
-        </div>
+        <KpiCard
+          label="累计访问人次"
+          value={data.siteStats.totalVisits.toLocaleString()}
+          subText={`今日 +${data.siteStats.today.visits.toLocaleString()} 人次`}
+          subColorClass="text-[#428675]"
+        />
+        <KpiCard
+          label="累计注册用户"
+          value={data.siteStats.cumulativeRegisteredUsers.toLocaleString()}
+          subText={`正常 ${data.siteStats.currentActiveUsers} · 今日 +${data.siteStats.today.registeredUsers}`}
+        />
+        <KpiCard
+          label="小程序高意向跳转"
+          value={data.mlDataset.miniprogramLaunches.toLocaleString()}
+          valueColorClass="text-[#428675]"
+          subText={`总交互样本 ${data.mlDataset.behaviorEvents.toLocaleString()} 条`}
+        />
+        <KpiCard
+          label="5s 并发缓冲节流率"
+          value={`${savedPct}%`}
+          subText={`上游实查 ${data.upstream.totalUpstreamRequests.toLocaleString()} / 总请求 ${totalQueries.toLocaleString()}`}
+        />
       </div>
 
       {/* 南湖 / 文昌实时供需态势 */}
@@ -314,7 +311,7 @@ export const OverviewTab: React.FC = () => {
           <div>
             <h2 className="text-[15px] font-semibold text-[#161617]">双校区实时端口占用态势</h2>
             <p className="text-xs text-[#8E8E93]">
-              默认展示当前内存缓冲池快照，点击右侧按钮可主动更新全校 107 台充电桩
+              默认展示当前内存缓冲池快照，点击右侧按钮可主动更新全校 {totalPilesCount} 台充电桩
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -337,8 +334,8 @@ export const OverviewTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {renderCampusSupplyCard('南湖校区', 'NH', data.campusSupply.nh)}
-          {renderCampusSupplyCard('文昌校区', 'WC', data.campusSupply.wc)}
+          <CampusSupplyCard title="南湖校区" badge="NH" supply={data.campusSupply.nh} />
+          <CampusSupplyCard title="文昌校区" badge="WC" supply={data.campusSupply.wc} />
         </div>
       </section>
 
@@ -347,31 +344,23 @@ export const OverviewTab: React.FC = () => {
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-[15px] font-semibold text-[#161617]">访问人次与新增注册趋势</h2>
-            <p className="text-xs text-[#8E8E93]">绿色柱为每日访问人次，顶部深色徽标为当日新增注册数</p>
+            <p className="text-xs text-[#8E8E93]">
+              绿色柱为每日访问人次，顶部深色徽标为当日新增注册数
+            </p>
           </div>
-          <div className="inline-flex p-0.5 rounded-lg bg-black/[0.04] border border-black/[0.06] text-xs">
-            {([14, 30] as const).map((days) => (
-              <button
-                key={days}
-                type="button"
-                onClick={() => setTrendRange(days)}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  trendRange === days
-                    ? 'bg-white text-[#161617] shadow-sm'
-                    : 'text-[#6E6E73] hover:text-[#161617]'
-                }`}
-              >
-                近 {days} 天
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            options={TREND_OPTIONS}
+            value={trendRange}
+            onChange={setTrendRange}
+          />
         </div>
 
         <div className="overflow-x-auto pb-1">
           <div className="min-w-[540px] h-48 flex items-end gap-1.5 pt-6 px-1">
-            {chartDays.map((item) => {
+            {chartDays.map((item, idx) => {
               const heightPct =
                 item.visits > 0 ? Math.max(6, Math.round((item.visits / maxVisitsInChart) * 100)) : 2;
+              const showLabel = trendRange === 14 || idx % 2 === 0;
               return (
                 <div
                   key={item.date}
@@ -400,11 +389,7 @@ export const OverviewTab: React.FC = () => {
                     />
                   </div>
                   <span className="mt-1.5 text-[10px] text-[#8E8E93] tabular-nums truncate max-w-full">
-                    {trendRange === 30
-                      ? Number(item.shortDate.slice(-2)) % 2 === 1
-                        ? item.shortDate
-                        : ''
-                      : item.shortDate}
+                    {showLabel ? item.shortDate : ''}
                   </span>
                 </div>
               );
@@ -422,32 +407,37 @@ export const OverviewTab: React.FC = () => {
           </div>
 
           <div className="space-y-4 pt-1">
-            {renderDistRow('起始页默认', [
-              { name: '列表', count: data.preferenceStats.defaultPage.home, color: '#428675' },
-              { name: '地图', count: data.preferenceStats.defaultPage.map, color: '#007AFF' },
-            ])}
-            {renderDistRow('排序默认', [
-              { name: '距离', count: data.preferenceStats.defaultSort.distance, color: '#428675' },
-              {
-                name: '字母',
-                count: data.preferenceStats.defaultSort.alphabetical,
-                color: '#8E8E93',
-              },
-              {
-                name: '频率',
-                count: data.preferenceStats.defaultSort.frequency,
-                color: '#007AFF',
-              },
-            ])}
-            {renderDistRow('校区默认', [
-              {
-                name: '按距离',
-                count: data.preferenceStats.defaultCampus.distance,
-                color: '#428675',
-              },
-              { name: '南湖', count: data.preferenceStats.defaultCampus.nh, color: '#161617' },
-              { name: '文昌', count: data.preferenceStats.defaultCampus.wc, color: '#007AFF' },
-            ])}
+            <PreferenceDistRow
+              label="起始页默认"
+              segments={[
+                { name: '列表', count: data.preferenceStats.defaultPage.home, color: '#428675' },
+                { name: '地图', count: data.preferenceStats.defaultPage.map, color: '#007AFF' },
+              ]}
+            />
+            <PreferenceDistRow
+              label="排序默认"
+              segments={[
+                { name: '距离', count: data.preferenceStats.defaultSort.distance, color: '#428675' },
+                {
+                  name: '字母',
+                  count: data.preferenceStats.defaultSort.alphabetical,
+                  color: '#8E8E93',
+                },
+                { name: '频率', count: data.preferenceStats.defaultSort.frequency, color: '#007AFF' },
+              ]}
+            />
+            <PreferenceDistRow
+              label="校区默认"
+              segments={[
+                {
+                  name: '按距离',
+                  count: data.preferenceStats.defaultCampus.distance,
+                  color: '#428675',
+                },
+                { name: '南湖', count: data.preferenceStats.defaultCampus.nh, color: '#161617' },
+                { name: '文昌', count: data.preferenceStats.defaultCampus.wc, color: '#007AFF' },
+              ]}
+            />
           </div>
         </section>
 

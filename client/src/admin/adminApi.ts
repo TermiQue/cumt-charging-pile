@@ -13,6 +13,7 @@ import {
   AdminUsersListResponse,
   LogLevelName,
 } from './adminTypes';
+import { triggerFileDownload } from './components/adminUtils';
 
 const ADMIN_TOKEN_STORAGE_KEY = 'lameichezhu_admin_session_v1';
 
@@ -122,15 +123,17 @@ export async function updateAdminCredentialsApi(input: {
   });
 }
 
-export async function fetchAdminOverviewApi(): Promise<AdminOverviewData> {
-  return adminRequest<AdminOverviewData>('/overview');
+export async function fetchAdminOverviewApi(
+  signal?: AbortSignal
+): Promise<AdminOverviewData> {
+  return adminRequest<AdminOverviewData>('/overview', { signal });
 }
 
-export async function fetchAdminPilesApi(): Promise<{
+export async function fetchAdminPilesApi(signal?: AbortSignal): Promise<{
   total: number;
   items: AdminPileItem[];
 }> {
-  return adminRequest<{ total: number; items: AdminPileItem[] }>('/piles');
+  return adminRequest<{ total: number; items: AdminPileItem[] }>('/piles', { signal });
 }
 
 export async function runAdminPileInspectionApi(
@@ -168,19 +171,22 @@ export async function updateAdminPileApi(
   });
 }
 
-export async function fetchAdminUsersApi(params: {
-  q?: string;
-  status?: 'all' | '1' | '0';
-  page?: number;
-  pageSize?: number;
-}): Promise<AdminUsersListResponse> {
+export async function fetchAdminUsersApi(
+  params: {
+    q?: string;
+    status?: 'all' | '1' | '0';
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal
+): Promise<AdminUsersListResponse> {
   const qs = new URLSearchParams();
   if (params.q) qs.set('q', params.q);
   if (params.status) qs.set('status', params.status);
   if (params.page) qs.set('page', String(params.page));
   if (params.pageSize) qs.set('pageSize', String(params.pageSize));
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
-  return adminRequest<AdminUsersListResponse>(`/users${suffix}`);
+  return adminRequest<AdminUsersListResponse>(`/users${suffix}`, { signal });
 }
 
 export async function updateAdminUserStatusApi(
@@ -193,20 +199,25 @@ export async function updateAdminUserStatusApi(
   });
 }
 
-export async function fetchAdminSystemApi(): Promise<AdminSystemSnapshot> {
-  return adminRequest<AdminSystemSnapshot>('/system');
+export async function fetchAdminSystemApi(
+  signal?: AbortSignal
+): Promise<AdminSystemSnapshot> {
+  return adminRequest<AdminSystemSnapshot>('/system', { signal });
 }
 
-export async function fetchAdminLogsApi(params: {
-  stream?: 'app' | 'error';
-  level?: LogLevelName;
-  scope?: string;
-  reqId?: string;
-  userId?: string;
-  q?: string;
-  date?: string;
-  limit?: number;
-}): Promise<AdminLogsResponse> {
+export async function fetchAdminLogsApi(
+  params: {
+    stream?: 'app' | 'error';
+    level?: LogLevelName;
+    scope?: string;
+    reqId?: string;
+    userId?: string;
+    q?: string;
+    date?: string;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<AdminLogsResponse> {
   const qs = new URLSearchParams();
   if (params.stream) qs.set('stream', params.stream);
   if (params.level) qs.set('level', params.level);
@@ -217,7 +228,7 @@ export async function fetchAdminLogsApi(params: {
   if (params.date) qs.set('date', params.date);
   if (params.limit) qs.set('limit', String(params.limit));
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
-  return adminRequest<AdminLogsResponse>(`/logs${suffix}`);
+  return adminRequest<AdminLogsResponse>(`/logs${suffix}`, { signal });
 }
 
 export async function updateAdminLogLevelApi(
@@ -229,8 +240,10 @@ export async function updateAdminLogLevelApi(
   });
 }
 
-export async function fetchAdminMlSummaryApi(): Promise<AdminMlSummaryResponse> {
-  return adminRequest<AdminMlSummaryResponse>('/ml/summary');
+export async function fetchAdminMlSummaryApi(
+  signal?: AbortSignal
+): Promise<AdminMlSummaryResponse> {
+  return adminRequest<AdminMlSummaryResponse>('/ml/summary', { signal });
 }
 
 export async function flushAdminMlQueuesApi(): Promise<{ ok: boolean }> {
@@ -257,7 +270,16 @@ export async function downloadAdminMlDatasetApi(params: {
     if (res.status === 401 && unauthorizedListener) {
       unauthorizedListener();
     }
-    throw new AdminApiError(`导出数据失败 (HTTP ${res.status})`, res.status);
+    let detail = `导出数据失败 (HTTP ${res.status})`;
+    try {
+      const payload = (await res.json()) as { error?: unknown };
+      if (typeof payload.error === 'string' && payload.error) {
+        detail = payload.error;
+      }
+    } catch {
+      // ignore non-json error body
+    }
+    throw new AdminApiError(detail, res.status);
   }
 
   const disp = res.headers.get('Content-Disposition') || '';
@@ -265,22 +287,15 @@ export async function downloadAdminMlDatasetApi(params: {
   const filename = match ? match[1] : `ml_${params.table}.${params.format}`;
 
   const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 3000);
+  triggerFileDownload(blob, filename);
 }
 
-export async function fetchAdminHelpDocApi(): Promise<{
+export async function fetchAdminHelpDocApi(signal?: AbortSignal): Promise<{
   markdown: string;
   updatedAt: number;
   sizeBytes: number;
 }> {
-  return adminRequest('/help');
+  return adminRequest('/help', { signal });
 }
 
 export async function saveAdminHelpDocApi(markdown: string): Promise<{
@@ -294,8 +309,10 @@ export async function saveAdminHelpDocApi(markdown: string): Promise<{
   });
 }
 
-export async function fetchAdminDatabaseSchemaApi(): Promise<AdminDatabaseSchemaResponse> {
-  return adminRequest<AdminDatabaseSchemaResponse>('/database/schema');
+export async function fetchAdminDatabaseSchemaApi(
+  signal?: AbortSignal
+): Promise<AdminDatabaseSchemaResponse> {
+  return adminRequest<AdminDatabaseSchemaResponse>('/database/schema', { signal });
 }
 
 export async function fetchAdminDatabaseTableRowsApi(
@@ -306,7 +323,8 @@ export async function fetchAdminDatabaseTableRowsApi(
     sortBy?: string;
     sortOrder?: 'ASC' | 'DESC';
     q?: string;
-  } = {}
+  } = {},
+  signal?: AbortSignal
 ): Promise<AdminDatabaseTableRowsResponse> {
   const qs = new URLSearchParams();
   if (params.page) qs.set('page', String(params.page));
@@ -316,6 +334,7 @@ export async function fetchAdminDatabaseTableRowsApi(
   if (params.q) qs.set('q', params.q);
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
   return adminRequest<AdminDatabaseTableRowsResponse>(
-    `/database/tables/${encodeURIComponent(tableName)}/rows${suffix}`
+    `/database/tables/${encodeURIComponent(tableName)}/rows${suffix}`,
+    { signal }
   );
 }

@@ -1,24 +1,31 @@
-import crypto from 'crypto';
-import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { config } from '../config';
+import { AppHttpError } from '../errors/AppHttpError';
+import {
+  UserPreferences,
+  UserPreferencesPatch,
+} from '../types';
+import { BoundedTtlMap } from '../utils/lruCache';
+import {
+  normalizeCampusPreference,
+  normalizeSortPreference,
+  normalizeStartPage,
+  parseCampusPreference,
+  parseSortPreference,
+  parseStartPage,
+  timingSafeEqualText,
+} from '../utils/validation';
 import { database } from './database';
-import { AppHttpError } from './errors';
 import { statsRepository } from './statsRepository';
 
-export type StartPageMode = 'home' | 'map';
-export type SortModePreference = 'distance' | 'alphabetical' | 'frequency';
-export type CampusPreference = 'distance' | 'nh' | 'wc';
-export type CodePurpose = 'register' | 'reset';
+type CodePurpose = 'register' | 'reset';
 
-export interface UserSessionProfile {
+export interface UserSessionProfile extends UserPreferences {
   id: number;
   email: string;
-  defaultPage: StartPageMode;
-  defaultSort: SortModePreference;
-  defaultCampus: CampusPreference;
 }
 
-export interface UserRecord extends UserSessionProfile {
+interface UserRecord extends UserSessionProfile {
   passwordHash: string;
   status: number;
 }
@@ -34,30 +41,32 @@ interface MemoryCodeEntry {
   usedAt: number | null;
 }
 
-function safeEqualText(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf-8');
-  const bufB = Buffer.from(b, 'utf-8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+function rowToUserProfile(r: RowDataPacket): UserSessionProfile {
+  return {
+    id: Number(r.id),
+    email: String(r.email),
+    defaultPage: normalizeStartPage(r.default_page),
+    defaultSort: normalizeSortPreference(r.default_sort),
+    defaultCampus: normalizeCampusPreference(r.default_campus),
+  };
 }
 
-function normalizeSortPreference(raw: unknown): SortModePreference {
-  return raw === 'alphabetical' || raw === 'frequency' ? raw : 'distance';
-}
-
-function normalizeCampusPreference(raw: unknown): CampusPreference {
-  return raw === 'nh' || raw === 'wc' ? raw : 'distance';
+function rowToUserRecord(r: RowDataPacket): UserRecord {
+  return {
+    ...rowToUserProfile(r),
+    passwordHash: String(r.password_hash),
+    status: Number(r.status),
+  };
 }
 
 /**
- * 账号身份与邮箱验证码仓储（高内聚：仅负责账号鉴权、密码、起始页偏好与验证码生命周期）
+ * 账号身份与邮箱验证码仓储（高内聚 + 有界缓存防泄漏 + 公共验证码核验收敛）
  */
 class AuthRepository {
-  private verifyFailMap = new Map<string, { count: number; windowStart: number }>();
-  private sessionCache = new Map<
-    number,
-    { expiresAt: number; profile: UserSessionProfile }
-  >();
+  private readonly verifyFailMap = new BoundedTtlMap<string, { count: number; windowStart: number }>(
+    2000
+  );
+  private readonly sessionCache = new BoundedTtlMap<number, UserSessionProfile>(2000);
 
   // 本地无 MySQL 环境内存降级态
   private memUsers: UserRecord[] = [];
@@ -69,26 +78,12 @@ class AuthRepository {
   }
 
   private cacheUserProfile(profile: UserSessionProfile): void {
-    if (this.sessionCache.size > 2000) {
-      const now = Date.now();
-      for (const [k, v] of this.sessionCache.entries()) {
-        if (v.expiresAt <= now) this.sessionCache.delete(k);
-      }
-    }
-    this.sessionCache.set(profile.id, {
-      expiresAt: Date.now() + config.auth.userSessionCacheMs,
-      profile,
-    });
+    this.sessionCache.set(profile.id, profile, config.auth.userSessionCacheMs);
   }
 
   private checkVerifyFailureGuard(email: string): void {
     const entry = this.verifyFailMap.get(email);
     if (!entry) return;
-    const windowMs = config.auth.rateLimit.codeExpireMinutes * 60 * 1000;
-    if (Date.now() - entry.windowStart > windowMs) {
-      this.verifyFailMap.delete(email);
-      return;
-    }
     if (entry.count >= config.auth.rateLimit.maxVerifyFailuresPerWindow) {
       throw new AppHttpError(429, '验证码错误次数过多，请重新获取验证码');
     }
@@ -97,16 +92,82 @@ class AuthRepository {
   private recordVerifyFailure(email: string): void {
     const now = Date.now();
     const windowMs = config.auth.rateLimit.codeExpireMinutes * 60 * 1000;
-    const entry = this.verifyFailMap.get(email);
-    if (!entry || now - entry.windowStart > windowMs) {
-      this.verifyFailMap.set(email, { count: 1, windowStart: now });
+    const entry = this.verifyFailMap.get(email, now);
+    if (!entry) {
+      this.verifyFailMap.set(email, { count: 1, windowStart: now }, windowMs, now);
     } else {
-      entry.count += 1;
+      const remainingMs = Math.max(1000, windowMs - (now - entry.windowStart));
+      this.verifyFailMap.set(
+        email,
+        { count: entry.count + 1, windowStart: entry.windowStart },
+        remainingMs,
+        now
+      );
     }
   }
 
   private clearVerifyFailures(email: string): void {
     this.verifyFailMap.delete(email);
+  }
+
+  private pruneMemCodes(now: number): void {
+    if (this.memCodes.length <= 200) return;
+    const cutoff = now - 24 * 3600 * 1000;
+    this.memCodes = this.memCodes.filter((c) => c.createdAt >= cutoff);
+  }
+
+  private verifyAndConsumeMemCode(email: string, purpose: CodePurpose, code: string): void {
+    let latest: MemoryCodeEntry | undefined;
+    for (let i = this.memCodes.length - 1; i >= 0; i--) {
+      const c = this.memCodes[i];
+      if (c.email === email && c.purpose === purpose && c.usedAt === null) {
+        latest = c;
+        break;
+      }
+    }
+    if (!latest || Date.now() > latest.expiresAt || !timingSafeEqualText(latest.code, code)) {
+      this.recordVerifyFailure(email);
+      throw new AppHttpError(400, '验证码错误或已过期');
+    }
+    const now = Date.now();
+    for (const c of this.memCodes) {
+      if (c.email === email && c.purpose === purpose && c.usedAt === null) {
+        c.usedAt = now;
+      }
+    }
+  }
+
+  private async verifyAndConsumeDbCode(
+    conn: PoolConnection,
+    email: string,
+    purpose: CodePurpose,
+    code: string
+  ): Promise<void> {
+    const [codeRows] = await conn.query<RowDataPacket[]>(
+      `SELECT id, code, (expires_at > NOW()) AS is_valid
+       FROM email_verification_codes
+       WHERE email = ? AND purpose = ? AND used_at IS NULL
+       ORDER BY id DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [email, purpose]
+    );
+
+    if (codeRows.length === 0) {
+      this.recordVerifyFailure(email);
+      throw new AppHttpError(400, '请先获取邮箱验证码');
+    }
+
+    const latest = codeRows[0];
+    if (!Number(latest.is_valid) || !timingSafeEqualText(String(latest.code), code)) {
+      this.recordVerifyFailure(email);
+      throw new AppHttpError(400, '验证码错误或已过期');
+    }
+
+    await conn.query(
+      'UPDATE email_verification_codes SET used_at = NOW() WHERE email = ? AND purpose = ? AND used_at IS NULL',
+      [email, purpose]
+    );
   }
 
   async findUserByEmail(email: string): Promise<UserRecord | null> {
@@ -119,27 +180,12 @@ class AuthRepository {
       'SELECT id, email, password_hash, status, default_page, default_sort, default_campus FROM users WHERE email = ? LIMIT 1',
       [email]
     );
-    if (rows.length === 0) return null;
-    const r = rows[0];
-    return {
-      id: Number(r.id),
-      email: String(r.email),
-      passwordHash: String(r.password_hash),
-      status: Number(r.status),
-      defaultPage: r.default_page === 'map' ? 'map' : 'home',
-      defaultSort: normalizeSortPreference(r.default_sort),
-      defaultCampus: normalizeCampusPreference(r.default_campus),
-    };
+    return rows.length > 0 ? rowToUserRecord(rows[0]) : null;
   }
 
-  /**
-   * 轻量会话鉴权查询（带 15s 内存缓冲且不加载 password_hash，大幅降低多用户并发鉴权 DB 压力）
-   */
   async findActiveSessionUser(userId: number): Promise<UserSessionProfile | null> {
     const cached = this.sessionCache.get(userId);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.profile;
-    }
+    if (cached) return cached;
 
     const pool = database.getPool();
     if (!pool) {
@@ -164,14 +210,7 @@ class AuthRepository {
       this.sessionCache.delete(userId);
       return null;
     }
-    const r = rows[0];
-    const profile: UserSessionProfile = {
-      id: Number(r.id),
-      email: String(r.email),
-      defaultPage: r.default_page === 'map' ? 'map' : 'home',
-      defaultSort: normalizeSortPreference(r.default_sort),
-      defaultCampus: normalizeCampusPreference(r.default_campus),
-    };
+    const profile = rowToUserProfile(rows[0]);
     this.cacheUserProfile(profile);
     return profile;
   }
@@ -186,17 +225,7 @@ class AuthRepository {
       'SELECT id, email, password_hash, status, default_page, default_sort, default_campus FROM users WHERE id = ? AND status = 1 LIMIT 1',
       [userId]
     );
-    if (rows.length === 0) return null;
-    const r = rows[0];
-    return {
-      id: Number(r.id),
-      email: String(r.email),
-      passwordHash: String(r.password_hash),
-      status: Number(r.status),
-      defaultPage: r.default_page === 'map' ? 'map' : 'home',
-      defaultSort: normalizeSortPreference(r.default_sort),
-      defaultCampus: normalizeCampusPreference(r.default_campus),
-    };
+    return rows.length > 0 ? rowToUserRecord(rows[0]) : null;
   }
 
   async updateUserPassword(userId: number, newPasswordHash: string): Promise<void> {
@@ -213,38 +242,17 @@ class AuthRepository {
     ]);
   }
 
-  async updateUserPreferences(
+  async updateUserPreferencesInTx(
+    conn: PoolConnection,
     userId: number,
-    patch: {
-      defaultPage?: StartPageMode;
-      defaultSort?: SortModePreference;
-      defaultCampus?: CampusPreference;
-    }
-  ): Promise<{
-    defaultPage: StartPageMode;
-    defaultSort: SortModePreference;
-    defaultCampus: CampusPreference;
-  }> {
+    patch: UserPreferencesPatch
+  ): Promise<UserPreferences> {
+    const nextPage = parseStartPage(patch.defaultPage);
+    const nextSort = parseSortPreference(patch.defaultSort);
+    const nextCampus = parseCampusPreference(patch.defaultCampus);
+
     const sets: string[] = [];
     const params: Array<string | number> = [];
-
-    const nextPage: StartPageMode | undefined =
-      patch.defaultPage === 'home' || patch.defaultPage === 'map'
-        ? patch.defaultPage
-        : undefined;
-    const nextSort: SortModePreference | undefined =
-      patch.defaultSort === 'distance' ||
-      patch.defaultSort === 'alphabetical' ||
-      patch.defaultSort === 'frequency'
-        ? patch.defaultSort
-        : undefined;
-    const nextCampus: CampusPreference | undefined =
-      patch.defaultCampus === 'distance' ||
-      patch.defaultCampus === 'nh' ||
-      patch.defaultCampus === 'wc'
-        ? patch.defaultCampus
-        : undefined;
-
     if (nextPage !== undefined) {
       sets.push('default_page = ?');
       params.push(nextPage);
@@ -257,6 +265,31 @@ class AuthRepository {
       sets.push('default_campus = ?');
       params.push(nextCampus);
     }
+
+    if (sets.length > 0) {
+      params.push(userId);
+      await conn.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, params);
+    }
+
+    const [rows] = await conn.query<RowDataPacket[]>(
+      'SELECT default_page, default_sort, default_campus FROM users WHERE id = ? LIMIT 1',
+      [userId]
+    );
+    const r = rows[0];
+    return {
+      defaultPage: normalizeStartPage(r?.default_page ?? nextPage),
+      defaultSort: normalizeSortPreference(r?.default_sort ?? nextSort),
+      defaultCampus: normalizeCampusPreference(r?.default_campus ?? nextCampus),
+    };
+  }
+
+  async updateUserPreferences(
+    userId: number,
+    patch: UserPreferencesPatch
+  ): Promise<UserPreferences> {
+    const nextPage = parseStartPage(patch.defaultPage);
+    const nextSort = parseSortPreference(patch.defaultSort);
+    const nextCampus = parseCampusPreference(patch.defaultCampus);
 
     this.invalidateUserSessionCache(userId);
     const pool = database.getPool();
@@ -277,6 +310,21 @@ class AuthRepository {
         defaultSort: nextSort ?? 'distance',
         defaultCampus: nextCampus ?? 'distance',
       };
+    }
+
+    const sets: string[] = [];
+    const params: Array<string | number> = [];
+    if (nextPage !== undefined) {
+      sets.push('default_page = ?');
+      params.push(nextPage);
+    }
+    if (nextSort !== undefined) {
+      sets.push('default_sort = ?');
+      params.push(nextSort);
+    }
+    if (nextCampus !== undefined) {
+      sets.push('default_campus = ?');
+      params.push(nextCampus);
     }
 
     if (sets.length > 0) {
@@ -310,7 +358,14 @@ class AuthRepository {
     const pool = database.getPool();
     if (!pool) {
       const now = Date.now();
-      const latestForEmail = [...this.memCodes].reverse().find((c) => c.email === email);
+      this.pruneMemCodes(now);
+      let latestForEmail: MemoryCodeEntry | undefined;
+      for (let i = this.memCodes.length - 1; i >= 0; i--) {
+        if (this.memCodes[i].email === email) {
+          latestForEmail = this.memCodes[i];
+          break;
+        }
+      }
       if (latestForEmail) {
         const elapsedSec = Math.floor((now - latestForEmail.createdAt) / 1000);
         if (elapsedSec < rl.cooldownSeconds) {
@@ -334,9 +389,7 @@ class AuthRepository {
           throw new AppHttpError(429, '当前网络请求过于频繁，请稍后再试');
         }
       }
-      const globalHourCount = this.memCodes.filter(
-        (c) => now - c.createdAt < 3600 * 1000
-      ).length;
+      const globalHourCount = this.memCodes.filter((c) => now - c.createdAt < 3600 * 1000).length;
       if (globalHourCount >= rl.maxGlobalPerHour) {
         throw new AppHttpError(429, '邮件验证码服务繁忙，请稍后再试');
       }
@@ -356,28 +409,11 @@ class AuthRepository {
       return id;
     }
 
-    const [recentRows] = await pool.query<RowDataPacket[]>(
-      `SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed_sec
-       FROM email_verification_codes
-       WHERE email = ?
-       ORDER BY id DESC
-       LIMIT 1`,
-      [email]
-    );
-    if (recentRows.length > 0) {
-      const elapsedSec = Math.max(0, Number(recentRows[0].elapsed_sec ?? 0));
-      if (elapsedSec < rl.cooldownSeconds) {
-        const waitSec = rl.cooldownSeconds - elapsedSec;
-        throw new AppHttpError(429, `发送过于频繁，请在 ${waitSec} 秒后重试`, {
-          cooldownSeconds: waitSec,
-        });
-      }
-    }
-
-    // 并行执行邮箱日限额、IP 小时限额与全局小时限额三次覆盖索引计数
-    const [emailDayRes, ipHourRes, globalHourRes] = await Promise.all([
+    // 合并单邮箱冷却检查与 24h 限额计数，并与 IP / 全局小时限额一次并行执行
+    const [emailStatRes, ipHourRes, globalHourRes] = await Promise.all([
       pool.query<RowDataPacket[]>(
-        `SELECT COUNT(*) AS cnt
+        `SELECT COUNT(*) AS day_cnt,
+                TIMESTAMPDIFF(SECOND, MAX(created_at), NOW()) AS elapsed_sec
          FROM email_verification_codes
          WHERE email = ? AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)`,
         [email]
@@ -397,7 +433,19 @@ class AuthRepository {
       ),
     ]);
 
-    if (Number(emailDayRes[0][0]?.cnt ?? 0) >= rl.maxPerEmailPerDay) {
+    const emailDayCnt = Number(emailStatRes[0][0]?.day_cnt ?? 0);
+    const rawElapsed = emailStatRes[0][0]?.elapsed_sec;
+    if (emailDayCnt > 0 && rawElapsed !== null && rawElapsed !== undefined) {
+      const elapsedSec = Math.max(0, Number(rawElapsed));
+      if (elapsedSec < rl.cooldownSeconds) {
+        const waitSec = rl.cooldownSeconds - elapsedSec;
+        throw new AppHttpError(429, `发送过于频繁，请在 ${waitSec} 秒后重试`, {
+          cooldownSeconds: waitSec,
+        });
+      }
+    }
+
+    if (emailDayCnt >= rl.maxPerEmailPerDay) {
       throw new AppHttpError(429, '该邮箱今日验证码发送次数已达上限');
     }
     if (ip && Number(ipHourRes[0][0]?.cnt ?? 0) >= rl.maxPerIpPerHour) {
@@ -437,18 +485,7 @@ class AuthRepository {
       if (this.memUsers.some((u) => u.email === email)) {
         throw new AppHttpError(409, '该邮箱已注册，请直接登录');
       }
-      const latest = [...this.memCodes]
-        .reverse()
-        .find((c) => c.email === email && c.purpose === 'register' && c.usedAt === null);
-      if (!latest || Date.now() > latest.expiresAt || !safeEqualText(latest.code, code)) {
-        this.recordVerifyFailure(email);
-        throw new AppHttpError(400, '验证码无效或已过期');
-      }
-      this.memCodes.forEach((c) => {
-        if (c.email === email && c.purpose === 'register' && c.usedAt === null) {
-          c.usedAt = Date.now();
-        }
-      });
+      this.verifyAndConsumeMemCode(email, 'register', code);
       const user: UserRecord = {
         id: this.memNextId++,
         email,
@@ -479,31 +516,7 @@ class AuthRepository {
         throw new AppHttpError(409, '该邮箱已注册，请直接登录');
       }
 
-      const [codeRows] = await conn.query<RowDataPacket[]>(
-        `SELECT id, code, (expires_at > NOW()) AS is_valid
-         FROM email_verification_codes
-         WHERE email = ? AND purpose = 'register' AND used_at IS NULL
-         ORDER BY id DESC
-         LIMIT 1
-         FOR UPDATE`,
-        [email]
-      );
-
-      if (codeRows.length === 0) {
-        this.recordVerifyFailure(email);
-        throw new AppHttpError(400, '请先获取邮箱验证码');
-      }
-
-      const latest = codeRows[0];
-      if (!Number(latest.is_valid) || !safeEqualText(String(latest.code), code)) {
-        this.recordVerifyFailure(email);
-        throw new AppHttpError(400, '验证码错误或已过期');
-      }
-
-      await conn.query(
-        "UPDATE email_verification_codes SET used_at = NOW() WHERE email = ? AND purpose = 'register' AND used_at IS NULL",
-        [email]
-      );
+      await this.verifyAndConsumeDbCode(conn, email, 'register', code);
 
       const [insUser] = await conn.query<ResultSetHeader>(
         "INSERT INTO users (email, password_hash, status, default_page, default_sort, default_campus) VALUES (?, ?, 1, 'home', 'distance', 'distance')",
@@ -537,18 +550,7 @@ class AuthRepository {
       if (!user) {
         throw new AppHttpError(404, '该邮箱尚未注册账号');
       }
-      const latest = [...this.memCodes]
-        .reverse()
-        .find((c) => c.email === email && c.purpose === 'reset' && c.usedAt === null);
-      if (!latest || Date.now() > latest.expiresAt || !safeEqualText(latest.code, code)) {
-        this.recordVerifyFailure(email);
-        throw new AppHttpError(400, '验证码错误或已过期');
-      }
-      this.memCodes.forEach((c) => {
-        if (c.email === email && c.purpose === 'reset' && c.usedAt === null) {
-          c.usedAt = Date.now();
-        }
-      });
+      this.verifyAndConsumeMemCode(email, 'reset', code);
       user.passwordHash = newPasswordHash;
       this.clearVerifyFailures(email);
       return {
@@ -569,31 +571,7 @@ class AuthRepository {
         throw new AppHttpError(404, '该邮箱尚未注册账号');
       }
 
-      const [codeRows] = await conn.query<RowDataPacket[]>(
-        `SELECT id, code, (expires_at > NOW()) AS is_valid
-         FROM email_verification_codes
-         WHERE email = ? AND purpose = 'reset' AND used_at IS NULL
-         ORDER BY id DESC
-         LIMIT 1
-         FOR UPDATE`,
-        [email]
-      );
-
-      if (codeRows.length === 0) {
-        this.recordVerifyFailure(email);
-        throw new AppHttpError(400, '请先获取邮箱验证码');
-      }
-
-      const latest = codeRows[0];
-      if (!Number(latest.is_valid) || !safeEqualText(String(latest.code), code)) {
-        this.recordVerifyFailure(email);
-        throw new AppHttpError(400, '验证码错误或已过期');
-      }
-
-      await conn.query(
-        "UPDATE email_verification_codes SET used_at = NOW() WHERE email = ? AND purpose = 'reset' AND used_at IS NULL",
-        [email]
-      );
+      await this.verifyAndConsumeDbCode(conn, email, 'reset', code);
 
       const userId = Number(userRows[0].id);
       await conn.query('UPDATE users SET password_hash = ? WHERE id = ?', [
@@ -601,13 +579,7 @@ class AuthRepository {
         userId,
       ]);
 
-      return {
-        id: userId,
-        email: String(userRows[0].email),
-        defaultPage: userRows[0].default_page === 'map' ? 'map' : 'home',
-        defaultSort: normalizeSortPreference(userRows[0].default_sort),
-        defaultCampus: normalizeCampusPreference(userRows[0].default_campus),
-      };
+      return rowToUserProfile(userRows[0]);
     });
 
     this.clearVerifyFailures(email);

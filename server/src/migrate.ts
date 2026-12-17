@@ -1,6 +1,6 @@
 import { database } from './db/database';
 import { pileRepository } from './db/pileRepository';
-import { createLogger } from './logger';
+import { closeLogger, createLogger } from './logger';
 
 const log = createLogger('Migrate');
 
@@ -11,9 +11,11 @@ async function run(): Promise<void> {
     mode: database.getStorageMode(),
   });
   await database.close();
+  await closeLogger();
 }
 
-run().catch((err) => {
+run().catch(async (err) => {
   log.fatal('数据库迁移失败', { error: err instanceof Error ? err.message : String(err) });
+  await closeLogger().catch(() => {});
   process.exit(1);
 });

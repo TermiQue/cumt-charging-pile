@@ -1,15 +1,20 @@
-import DOMPurify from 'dompurify';
-import 'github-markdown-css/github-markdown-light.css';
-import { Marked } from 'marked';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { renderSanitizedGfmMarkdown } from '../../utils/markdownRenderer';
 import { fetchAdminHelpDocApi, saveAdminHelpDocApi } from '../adminApi';
+import { AlertBanner } from '../components/AlertBanner';
+import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
+import { useTransientNotice } from '../components/useTransientNotice';
 
-const previewMarked = new Marked({
-  gfm: true,
-  breaks: true,
-});
+const MOBILE_VIEW_OPTIONS: ReadonlyArray<SegmentOption<'edit' | 'preview'>> = [
+  { key: 'edit', label: '编辑源码' },
+  { key: 'preview', label: '实时预览' },
+];
 
-export const HelpEditorTab: React.FC = () => {
+interface HelpEditorTabProps {
+  onDirtyChange?: (dirty: boolean) => void;
+}
+
+export const HelpEditorTab: React.FC<HelpEditorTabProps> = ({ onDirtyChange }) => {
   const [markdown, setMarkdown] = useState('');
   const [savedBaseline, setSavedBaseline] = useState('');
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
@@ -18,27 +23,45 @@ export const HelpEditorTab: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit');
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notice, showNotice } = useTransientNotice<string>();
+
+  const abortRef = useRef<AbortController | null>(null);
 
   const loadDoc = useCallback(async () => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchAdminHelpDocApi();
+      const res = await fetchAdminHelpDocApi(ac.signal);
+      if (ac.signal.aborted) return;
       setMarkdown(res.markdown);
       setSavedBaseline(res.markdown);
       setUpdatedAt(res.updatedAt);
       setSizeBytes(res.sizeBytes);
     } catch (err) {
+      if (ac.signal.aborted) return;
       setError(err instanceof Error ? err.message : '读取帮助文档失败');
     } finally {
-      setLoading(false);
+      if (!ac.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadDoc();
+    return () => abortRef.current?.abort();
   }, [loadDoc]);
+
+  const isDirty = markdown !== savedBaseline;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
 
   const handleSave = async () => {
     if (saving || !markdown.trim()) return;
@@ -49,8 +72,7 @@ export const HelpEditorTab: React.FC = () => {
       setSavedBaseline(markdown);
       setUpdatedAt(res.updatedAt);
       setSizeBytes(res.sizeBytes);
-      setNotice('已保存并热更新至前台「使用帮助」页面（自动留存备份 help.md.bak）');
-      window.setTimeout(() => setNotice(null), 2800);
+      showNotice('已保存并热更新至前台「使用帮助」页面（自动留存备份 help.md.bak）', 2800);
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存帮助文档失败');
     } finally {
@@ -58,42 +80,12 @@ export const HelpEditorTab: React.FC = () => {
     }
   };
 
-  const sanitizedPreview = useMemo(() => {
-    if (!markdown) return '';
-    const raw = previewMarked.parse(markdown, { async: false }) as string;
-    return DOMPurify.sanitize(raw, {
-      ADD_TAGS: ['svg', 'path', 'kbd', 'details', 'summary', 'input', 'video', 'source'],
-      ADD_ATTR: [
-        'viewBox',
-        'd',
-        'fill',
-        'width',
-        'height',
-        'aria-hidden',
-        'class',
-        'target',
-        'rel',
-        'type',
-        'checked',
-        'disabled',
-        'open',
-        'align',
-        'id',
-        'src',
-        'poster',
-        'controls',
-        'playsinline',
-        'webkit-playsinline',
-        'x5-playsinline',
-        'preload',
-        'muted',
-        'loop',
-        'controlslist',
-      ],
-    });
-  }, [markdown]);
-
-  const isDirty = markdown !== savedBaseline;
+  // 使用 useDeferredValue 延迟解析大文档，保证编辑区高速敲击零卡顿且与前台 GFM Alerts 渲染 100% 一致
+  const deferredMarkdown = useDeferredValue(markdown);
+  const sanitizedPreview = useMemo(
+    () => renderSanitizedGfmMarkdown(deferredMarkdown),
+    [deferredMarkdown]
+  );
 
   return (
     <div className="space-y-4">
@@ -118,25 +110,12 @@ export const HelpEditorTab: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="lg:hidden inline-flex p-0.5 rounded-lg bg-black/[0.04] border border-black/[0.06] text-xs">
-            <button
-              type="button"
-              onClick={() => setMobileView('edit')}
-              className={`px-2.5 py-1 rounded-md font-medium ${
-                mobileView === 'edit' ? 'bg-white text-[#161617] shadow-sm' : 'text-[#6E6E73]'
-              }`}
-            >
-              编辑源码
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileView('preview')}
-              className={`px-2.5 py-1 rounded-md font-medium ${
-                mobileView === 'preview' ? 'bg-white text-[#161617] shadow-sm' : 'text-[#6E6E73]'
-              }`}
-            >
-              实时预览
-            </button>
+          <div className="lg:hidden">
+            <SegmentedControl
+              options={MOBILE_VIEW_OPTIONS}
+              value={mobileView}
+              onChange={setMobileView}
+            />
           </div>
 
           <button
@@ -158,16 +137,8 @@ export const HelpEditorTab: React.FC = () => {
         </div>
       </div>
 
-      {notice && (
-        <div className="px-4 py-2.5 rounded-lg border border-[#428675]/30 bg-[#428675]/[0.06] text-xs text-[#428675] font-medium">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="px-4 py-2.5 rounded-lg border border-[#AB372F]/25 bg-[#AB372F]/[0.04] text-xs text-[#AB372F]">
-          {error}
-        </div>
-      )}
+      <AlertBanner tone="success" message={notice} />
+      <AlertBanner tone="error" message={error} />
 
       {loading ? (
         <div className="p-8 text-center text-xs text-[#8E8E93]">加载 help.md 中...</div>

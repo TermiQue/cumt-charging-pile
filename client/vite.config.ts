@@ -15,15 +15,30 @@ export default defineConfig({
           if (
             id.includes('node_modules/marked') ||
             id.includes('node_modules/dompurify') ||
-            id.includes('github-markdown-css')
+            id.includes('github-markdown-css') ||
+            id.includes('utils/markdownRenderer') ||
+            id.includes('styles/markdown.css')
           ) {
             return 'markdown-vendor';
           }
           if (id.includes('node_modules')) {
             return 'vendor';
           }
-          if (id.includes('campusMiniMap.json')) {
-            return 'campus-vector-data';
+          if (id.includes('campusMiniMap.nh.json')) {
+            return 'campus-map-nh';
+          }
+          if (id.includes('campusMiniMap.wc.json')) {
+            return 'campus-map-wc';
+          }
+          if (
+            id.includes('src/admin/components/AlertBanner') ||
+            id.includes('src/admin/components/KpiCard') ||
+            id.includes('src/admin/components/SegmentedControl') ||
+            id.includes('src/admin/components/useTransientNotice') ||
+            id.includes('src/admin/components/AdminModal') ||
+            id.includes('src/admin/components/adminUtils')
+          ) {
+            return 'admin-shared';
           }
           return undefined;
         },

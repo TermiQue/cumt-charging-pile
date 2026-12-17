@@ -1,5 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { createLogger } from '../logger';
+import { extractClientIp } from '../utils/http';
+import { BoundedTtlMap } from '../utils/lruCache';
 
 const log = createLogger('RateLimit');
 
@@ -10,8 +12,8 @@ interface WindowBucket {
 }
 
 /**
- * 零外部依赖的轻量滑动固定窗口 IP 并发限流器：
- * 保护上游查询与认证接口免受洪峰冲击，且同一窗口内对单个超限 IP 仅记录一次告警日志（防止日志放大攻击）。
+ * 零外部依赖的有界固定窗口 IP 并发限流器：
+ * 底层使用 BoundedTtlMap（O(1) 淘汰，杜绝高并发泛洪下的 O(N) 扫描风暴与内存无限增长）。
  */
 export function createIpRateLimiter(options: {
   name?: string;
@@ -19,27 +21,21 @@ export function createIpRateLimiter(options: {
   maxRequests: number;
   message: string;
 }) {
-  const buckets = new Map<string, WindowBucket>();
+  const buckets = new BoundedTtlMap<string, WindowBucket>(4000);
   const limiterName = options.name || 'ip_limiter';
-  let opsSinceSweep = 0;
 
   return (req: Request, res: Response, next: NextFunction): void => {
     const now = Date.now();
-    opsSinceSweep += 1;
-    if (opsSinceSweep >= 500 || buckets.size > 4000) {
-      opsSinceSweep = 0;
-      for (const [key, b] of buckets.entries()) {
-        if (b.resetAt <= now) {
-          buckets.delete(key);
-        }
-      }
-    }
-
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const cur = buckets.get(ip);
+    const ip = extractClientIp(req);
+    const cur = buckets.get(ip, now);
 
     if (!cur || cur.resetAt <= now) {
-      buckets.set(ip, { count: 1, resetAt: now + options.windowMs, warnedInWindow: false });
+      buckets.set(
+        ip,
+        { count: 1, resetAt: now + options.windowMs, warnedInWindow: false },
+        options.windowMs,
+        now
+      );
       next();
       return;
     }

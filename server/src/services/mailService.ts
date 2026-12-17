@@ -4,13 +4,6 @@ import { createLogger } from '../logger';
 
 const log = createLogger('MailService');
 
-function maskEmail(email: string): string {
-  const [local, domain] = email.split('@');
-  if (!local || !domain) return '***';
-  const head = local.slice(0, 2);
-  return `${head}***@${domain}`;
-}
-
 class MailService {
   private transporter: Transporter | null = null;
 
@@ -21,6 +14,9 @@ class MailService {
 
     if (!this.transporter) {
       this.transporter = nodemailer.createTransport({
+        pool: true,
+        maxConnections: 3,
+        maxMessages: 100,
         host: config.smtp.host,
         port: config.smtp.port,
         secure: config.smtp.secure,
@@ -86,12 +82,20 @@ class MailService {
       html: htmlBody,
     });
 
+    // logger 内置 EMAIL_KEY_RE 自动对 to 字段脱敏
     log.info('验证码邮件发送成功', {
       purpose,
-      to: maskEmail(toEmail),
+      to: toEmail,
       messageId: info.messageId,
       durationMs: Date.now() - t0,
     });
+  }
+
+  close(): void {
+    if (this.transporter) {
+      this.transporter.close();
+      this.transporter = null;
+    }
   }
 }
 

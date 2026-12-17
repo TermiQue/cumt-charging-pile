@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS email_verification_codes (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_email_created (email, created_at),
+  KEY idx_email_id (email, id),
   KEY idx_email_purpose_unused (email, purpose, used_at, id),
   KEY idx_ip_created (ip_address, created_at),
   KEY idx_created_at (created_at)
@@ -69,6 +70,7 @@ CREATE TABLE IF NOT EXISTS user_pinned_piles (
   PRIMARY KEY (id),
   UNIQUE KEY uk_user_pile (user_id, pile_suid),
   KEY idx_user_order_suid (user_id, pin_order, pile_suid),
+  KEY idx_pile_suid (pile_suid),
   CONSTRAINT fk_pin_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -81,6 +83,7 @@ CREATE TABLE IF NOT EXISTS user_search_history (
   PRIMARY KEY (id),
   UNIQUE KEY uk_user_campus_kw (user_id, campus_code, keyword),
   KEY idx_user_campus_time_kw (user_id, campus_code, updated_at, keyword),
+  KEY idx_user_updated (user_id, updated_at),
   CONSTRAINT fk_search_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -137,7 +140,8 @@ CREATE TABLE IF NOT EXISTS guest_pinned_piles (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_guest_pile (anon_id, pile_suid),
-  KEY idx_guest_order_suid (anon_id, pin_order, pile_suid)
+  KEY idx_guest_order_suid (anon_id, pin_order, pile_suid),
+  KEY idx_guest_pile_suid (pile_suid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS guest_search_history (
@@ -148,7 +152,8 @@ CREATE TABLE IF NOT EXISTS guest_search_history (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_guest_campus_kw (anon_id, campus_code, keyword),
-  KEY idx_guest_campus_time_kw (anon_id, campus_code, updated_at, keyword)
+  KEY idx_guest_campus_time_kw (anon_id, campus_code, updated_at, keyword),
+  KEY idx_guest_updated (anon_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS guest_pile_stats (
@@ -197,13 +202,14 @@ CREATE TABLE IF NOT EXISTS ml_visit_sessions (
   UNIQUE KEY uk_ml_session_key (session_key),
   KEY idx_ml_sess_anon_time (anon_id, started_at),
   KEY idx_ml_sess_user_time (user_id, started_at),
-  KEY idx_ml_sess_campus_time (campus_code, started_at)
+  KEY idx_ml_sess_campus_time (campus_code, started_at),
+  KEY idx_ml_sess_started (started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. 全量 API 请求详细数据流水表（保留每一次请求的上下文、曝光桩列表、耗时与清洗后参数）
 CREATE TABLE IF NOT EXISTS ml_request_traces (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  req_id VARCHAR(24) NOT NULL,
+  req_id VARCHAR(40) NOT NULL,
   session_key VARCHAR(40) NOT NULL DEFAULT '',
   anon_id VARCHAR(40) NOT NULL DEFAULT '',
   user_id BIGINT UNSIGNED DEFAULT NULL,
@@ -270,6 +276,7 @@ CREATE TABLE IF NOT EXISTS ml_behavior_events (
   PRIMARY KEY (id),
   KEY idx_ml_evt_created (created_at),
   KEY idx_ml_evt_type_time (event_type, created_at),
+  KEY idx_ml_evt_type_suid (event_type, target_suid),
   KEY idx_ml_evt_anon_time (anon_id, created_at),
   KEY idx_ml_evt_user_time (user_id, created_at),
   KEY idx_ml_evt_suid_time (target_suid, created_at),
@@ -294,5 +301,6 @@ CREATE TABLE IF NOT EXISTS ml_pile_supply_snapshots (
   sampled_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
   KEY idx_ml_sup_suid_time (pile_suid, sampled_at),
-  KEY idx_ml_sup_campus_slot (campus_code, day_of_week, hour_of_day)
+  KEY idx_ml_sup_campus_slot (campus_code, day_of_week, hour_of_day),
+  KEY idx_ml_sup_sampled (sampled_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -162,21 +162,3 @@ export function projectWgs84ToCampusMap(
     heading: cleanHeading,
   };
 }
-
-export function mergeCampusHistoryLists(
-  primary: string[],
-  secondary: string[],
-  maxItems = 5
-): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const item of [...primary, ...secondary]) {
-    const clean = item.trim();
-    if (clean && !seen.has(clean)) {
-      seen.add(clean);
-      out.push(clean);
-      if (out.length >= maxItems) break;
-    }
-  }
-  return out;
-}
