@@ -28,6 +28,7 @@ export interface PileCatalogBrief {
 
 export interface AdminPileRecord extends ChargingPileRecord {
   group_key: string;
+  broken_ports: number[];
   is_active: number;
   updated_at?: string;
 }
@@ -41,12 +42,40 @@ export interface AdminPilePatchInput {
   mapX?: number;
   mapY?: number;
   isActive?: boolean;
+  brokenPorts?: number[];
+}
+
+const EMPTY_BROKEN_SET: ReadonlySet<number> = new Set<number>();
+
+function parseBrokenPortsCsv(raw: unknown, maxPort = 24): number[] {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  const nums = new Set<number>();
+  for (const part of raw.split(',')) {
+    const n = Number(part.trim());
+    if (Number.isInteger(n) && n >= 1 && n <= maxPort) {
+      nums.add(n);
+    }
+  }
+  return Array.from(nums).sort((a, b) => a - b);
+}
+
+function sanitizeBrokenPortsArray(raw: unknown, maxPort = 12): number[] {
+  if (!Array.isArray(raw)) return [];
+  const nums = new Set<number>();
+  for (const item of raw) {
+    const n = Number(item);
+    if (Number.isInteger(n) && n >= 1 && n <= maxPort) {
+      nums.add(n);
+    }
+  }
+  return Array.from(nums).sort((a, b) => a - b);
 }
 
 export class PileRepository {
   private validSuidSet = new Set<string>();
   private suidCampusMap = new Map<string, CampusCode>();
   private suidGroupKeyMap = new Map<string, string>();
+  private suidBrokenPortsMap = new Map<string, Set<number>>();
   private suidBriefMap = new Map<string, PileCatalogBrief>();
   private catalogBriefs: PileCatalogBrief[] = [];
   private allAdminRecords: AdminPileRecord[] = [];
@@ -78,16 +107,29 @@ export class PileRepository {
     const memAll: AdminPileRecord[] = seedRecords.map((r) => ({
       ...r,
       group_key: derivePileGroupKey(r),
+      broken_ports: [],
       is_active: 1,
     }));
     this.allAdminRecords = memAll;
+    this.rebuildBrokenPortsIndex(memAll);
     this.buildMemorySnapshots(seedRecords);
     log.info('充电桩种子目录已构建内存索引快照', { totalPiles: seedRecords.length });
+  }
+
+  private rebuildBrokenPortsIndex(records: AdminPileRecord[]): void {
+    const nextMap = new Map<string, Set<number>>();
+    for (const r of records) {
+      if (r.broken_ports.length > 0) {
+        nextMap.set(r.suid, new Set(r.broken_ports));
+      }
+    }
+    this.suidBrokenPortsMap = nextMap;
   }
 
   async reloadFromStorage(): Promise<void> {
     const pool = database.getPool();
     if (!pool || database.getStorageMode() !== 'mysql') {
+      this.rebuildBrokenPortsIndex(this.allAdminRecords);
       const activeOnly = this.allAdminRecords.filter((r) => r.is_active === 1);
       this.buildMemorySnapshots(activeOnly);
       return;
@@ -96,7 +138,7 @@ export class PileRepository {
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT suid, device_id, uid, campus_code, campus_name, region_name, group_key,
               display_name, backend_name, pinyin_sort_key, node_index,
-              station_id, station_device_count, port_count,
+              station_id, station_device_count, port_count, broken_ports,
               longitude, latitude, map_x, map_y, model_code, org_name, is_active,
               DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at_str
        FROM charging_piles
@@ -104,6 +146,7 @@ export class PileRepository {
     );
 
     const allLoaded: AdminPileRecord[] = rows.map((r) => {
+      const portCount = Number(r.port_count) || 12;
       const base: ChargingPileRecord = {
         suid: String(r.suid),
         device_id: Number(r.device_id),
@@ -117,7 +160,7 @@ export class PileRepository {
         node_index: Number(r.node_index),
         station_id: r.station_id != null ? Number(r.station_id) : null,
         station_device_count: Number(r.station_device_count),
-        port_count: Number(r.port_count),
+        port_count: portCount,
         longitude: Number(r.longitude),
         latitude: Number(r.latitude),
         map_x: Number(r.map_x),
@@ -128,12 +171,14 @@ export class PileRepository {
       return {
         ...base,
         group_key: String(r.group_key || derivePileGroupKey(base)),
+        broken_ports: parseBrokenPortsCsv(r.broken_ports, portCount),
         is_active: Number(r.is_active ?? 1) ? 1 : 0,
         updated_at: r.updated_at_str ? String(r.updated_at_str) : undefined,
       };
     });
 
     this.allAdminRecords = allLoaded;
+    this.rebuildBrokenPortsIndex(allLoaded);
     const activeLoaded = allLoaded.filter((r) => r.is_active === 1);
     this.buildMemorySnapshots(activeLoaded);
   }
@@ -282,6 +327,10 @@ export class PileRepository {
     return this.suidGroupKeyMap.get(suid) ?? '';
   }
 
+  getBrokenPortsSet(suid: string): ReadonlySet<number> {
+    return this.suidBrokenPortsMap.get(suid) ?? EMPTY_BROKEN_SET;
+  }
+
   getCatalogBriefs(): PileCatalogBrief[] {
     return this.catalogBriefs;
   }
@@ -336,6 +385,10 @@ export class PileRepository {
         : existing.map_y;
     const nextIsActive =
       typeof patch.isActive === 'boolean' ? (patch.isActive ? 1 : 0) : existing.is_active;
+    const nextBrokenPorts =
+      patch.brokenPorts !== undefined
+        ? sanitizeBrokenPortsArray(patch.brokenPorts, existing.port_count || 12)
+        : existing.broken_ports;
 
     const updatedRecord: AdminPileRecord = {
       ...existing,
@@ -347,17 +400,19 @@ export class PileRepository {
       latitude: nextLatitude,
       map_x: nextMapX,
       map_y: nextMapY,
+      broken_ports: nextBrokenPorts,
       is_active: nextIsActive,
       group_key: '',
     };
     updatedRecord.group_key = derivePileGroupKey(updatedRecord);
+    const brokenCsv = updatedRecord.broken_ports.join(',');
 
     const pool = database.getPool();
     if (pool && database.getStorageMode() === 'mysql') {
       await pool.query(
         `UPDATE charging_piles
          SET campus_code = ?, campus_name = ?, region_name = ?, group_key = ?,
-             display_name = ?, longitude = ?, latitude = ?, map_x = ?, map_y = ?, is_active = ?
+             display_name = ?, broken_ports = ?, longitude = ?, latitude = ?, map_x = ?, map_y = ?, is_active = ?
          WHERE suid = ?`,
         [
           updatedRecord.campus_code,
@@ -365,6 +420,7 @@ export class PileRepository {
           updatedRecord.region_name,
           updatedRecord.group_key,
           updatedRecord.display_name,
+          brokenCsv,
           updatedRecord.longitude,
           updatedRecord.latitude,
           updatedRecord.map_x,

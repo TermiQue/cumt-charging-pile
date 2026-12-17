@@ -93,6 +93,7 @@ export interface AdminPileItem {
   displayName: string;
   backendName: string;
   portCount: number;
+  brokenPorts: number[];
   longitude: number;
   latitude: number;
   mapX: number;

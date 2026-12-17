@@ -388,6 +388,7 @@ adminRouter.get('/piles', async (_req: AdminAuthenticatedRequest, res) => {
       displayName: r.display_name,
       backendName: r.backend_name,
       portCount: r.port_count,
+      brokenPorts: r.broken_ports,
       longitude: r.longitude,
       latitude: r.latitude,
       mapX: r.map_x,
@@ -522,6 +523,11 @@ adminRouter.patch('/piles/:suid', async (req: AdminAuthenticatedRequest, res) =>
     if (typeof body.isActive === 'boolean') {
       patch.isActive = body.isActive;
     }
+    if (Array.isArray(body.brokenPorts)) {
+      patch.brokenPorts = body.brokenPorts
+        .map((n) => Number(n))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 24);
+    }
 
     const updated = await pileRepository.updatePileFromAdmin(suid, patch);
     if (!updated) {
@@ -534,6 +540,7 @@ adminRouter.patch('/piles/:suid', async (req: AdminAuthenticatedRequest, res) =>
       admin: req.adminUser?.username,
       suid,
       displayName: updated.display_name,
+      brokenPorts: updated.broken_ports,
       isActive: updated.is_active === 1,
     });
 
@@ -549,6 +556,7 @@ adminRouter.patch('/piles/:suid', async (req: AdminAuthenticatedRequest, res) =>
         displayName: updated.display_name,
         backendName: updated.backend_name,
         portCount: updated.port_count,
+        brokenPorts: updated.broken_ports,
         longitude: updated.longitude,
         latitude: updated.latitude,
         mapX: updated.map_x,
@@ -556,6 +564,7 @@ adminRouter.patch('/piles/:suid', async (req: AdminAuthenticatedRequest, res) =>
         modelCode: updated.model_code,
         isActive: updated.is_active === 1,
         updatedAt: updated.updated_at || null,
+        liveStatus: powerliberService.getBufferedStatusForPile(updated.suid),
       },
     });
   } catch (err) {

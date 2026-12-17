@@ -1512,7 +1512,7 @@ export const App: React.FC = () => {
                   </div>
                   <div className="flex items-baseline gap-2">
                     <span className="shrink-0 font-medium text-[#AB372F]">占用</span>
-                    <span>充电端口正在正常供电，勿拔</span>
+                    <span>充电端口正常供电或损坏</span>
                   </div>
                 </div>
               </div>

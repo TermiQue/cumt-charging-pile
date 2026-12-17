@@ -74,6 +74,11 @@ class DatabaseManager {
         'ALTER TABLE charging_piles ADD INDEX idx_campus_group (campus_code, is_active, group_key)'
       );
     }
+    if (!(await this.hasColumn(pool, 'charging_piles', 'broken_ports'))) {
+      await pool.query(
+        "ALTER TABLE charging_piles ADD COLUMN broken_ports VARCHAR(64) NOT NULL DEFAULT '' AFTER port_count"
+      );
+    }
 
     // 3. email_verification_codes.purpose 与限流/校验覆盖索引
     if (!(await this.hasColumn(pool, 'email_verification_codes', 'purpose'))) {

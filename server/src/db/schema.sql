@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS charging_piles (
   station_id INT UNSIGNED DEFAULT NULL,
   station_device_count INT UNSIGNED NOT NULL DEFAULT 1,
   port_count INT UNSIGNED NOT NULL DEFAULT 12,
+  broken_ports VARCHAR(64) NOT NULL DEFAULT '',
   longitude DECIMAL(10, 6) NOT NULL,
   latitude DECIMAL(10, 6) NOT NULL,
   map_x DECIMAL(8, 1) NOT NULL DEFAULT 0,

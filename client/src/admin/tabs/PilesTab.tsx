@@ -7,29 +7,63 @@ import {
 } from '../adminApi';
 import { AdminInspectionResult, AdminPileItem } from '../adminTypes';
 
-function renderPortMiniBars(ports: PortLiveDetail[] | undefined): React.ReactNode {
+function renderPortMiniBars(
+  ports: PortLiveDetail[] | undefined,
+  brokenPorts: number[],
+  portCount = 12
+): React.ReactNode {
+  const brokenSet = new Set(brokenPorts);
+
   if (!ports || ports.length === 0) {
-    return <span className="text-[11px] text-[#8E8E93]">未采样</span>;
+    if (brokenSet.size === 0) {
+      return <span className="text-[11px] text-[#8E8E93]">未采样</span>;
+    }
+    return (
+      <div className="inline-flex items-center gap-[3px]">
+        {Array.from({ length: portCount }, (_, idx) => {
+          const portNum = idx + 1;
+          const isBroken = brokenSet.has(portNum);
+          return (
+            <span
+              key={portNum}
+              title={
+                isBroken
+                  ? `${String(portNum).padStart(2, '0')}号口：已标注损坏`
+                  : `${String(portNum).padStart(2, '0')}号口：未采样`
+              }
+              className={`w-[5px] h-4 rounded-full inline-block ${
+                isBroken
+                  ? 'bg-[#AB372F] ring-1 ring-[#161617]/50'
+                  : 'bg-[#E5E5EA]'
+              }`}
+            />
+          );
+        })}
+      </div>
+    );
   }
+
   return (
     <div className="inline-flex items-center gap-[3px]">
       {ports.map((p) => {
-        const bg =
-          p.statusText === '故障'
-            ? 'bg-[#FF3B30] ring-1 ring-[#FF3B30]/40'
-            : p.barState === 'available'
-            ? 'bg-[#428675]'
-            : p.barState === 'almost_full'
-            ? 'bg-[#007AFF]'
-            : p.statusText === '离线'
-            ? 'bg-[#C7C7CC]'
-            : 'bg-[#AB372F]';
+        const isBroken = p.statusText === '损坏' || brokenSet.has(p.port);
+        const bg = isBroken
+          ? 'bg-[#AB372F] ring-1 ring-[#161617]/50'
+          : p.statusText === '故障'
+          ? 'bg-[#FF3B30] ring-1 ring-[#FF3B30]/40'
+          : p.barState === 'available'
+          ? 'bg-[#428675]'
+          : p.barState === 'almost_full'
+          ? 'bg-[#007AFF]'
+          : p.statusText === '离线'
+          ? 'bg-[#C7C7CC]'
+          : 'bg-[#AB372F]';
         return (
           <span
             key={p.port}
-            title={`${String(p.port).padStart(2, '0')}号口：${p.statusText}${
-              p.powerW !== null ? ` (${p.powerW} W)` : ''
-            }`}
+            title={`${String(p.port).padStart(2, '0')}号口：${
+              isBroken ? '损坏（人工标注）' : p.statusText
+            }${!isBroken && p.powerW !== null ? ` (${p.powerW} W)` : ''}`}
             className={`w-[5px] h-4 rounded-full inline-block ${bg}`}
           />
         );
@@ -50,11 +84,16 @@ export const PilesTab: React.FC = () => {
 
   const [campusFilter, setCampusFilter] = useState<'all' | CampusCode>('all');
   const [stateFilter, setStateFilter] = useState<
-    'all' | 'online' | 'offline' | 'fault' | 'inactive'
+    'all' | 'online' | 'offline' | 'fault' | 'broken' | 'inactive'
   >('all');
   const [keyword, setKeyword] = useState('');
 
-  // 编辑弹窗状态
+  // 快捷端口损坏标注弹窗状态
+  const [portTaggingPile, setPortTaggingPile] = useState<AdminPileItem | null>(null);
+  const [taggingPorts, setTaggingPorts] = useState<number[]>([]);
+  const [savingPortTags, setSavingPortTags] = useState(false);
+
+  // 编辑台账弹窗状态
   const [editingPile, setEditingPile] = useState<AdminPileItem | null>(null);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editRegionName, setEditRegionName] = useState('');
@@ -64,6 +103,7 @@ export const PilesTab: React.FC = () => {
   const [editMapX, setEditMapX] = useState('');
   const [editMapY, setEditMapY] = useState('');
   const [editActive, setEditActive] = useState(true);
+  const [editBrokenPorts, setEditBrokenPorts] = useState<number[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const loadPiles = useCallback(async () => {
@@ -81,6 +121,25 @@ export const PilesTab: React.FC = () => {
   useEffect(() => {
     void loadPiles();
   }, [loadPiles]);
+
+  const applyUpdatedPileToState = (
+    suid: string,
+    updatedPile: Omit<AdminPileItem, 'pinCount' | 'hitCount' | 'liveStatus'> & {
+      liveStatus?: AdminPileItem['liveStatus'];
+    }
+  ) => {
+    setPiles((prev) =>
+      prev.map((item) => {
+        if (item.suid !== suid) return item;
+        return {
+          ...item,
+          ...updatedPile,
+          liveStatus:
+            updatedPile.liveStatus !== undefined ? updatedPile.liveStatus : item.liveStatus,
+        };
+      })
+    );
+  };
 
   const handleInspect = async (target: 'all' | CampusCode) => {
     if (inspecting) return;
@@ -105,17 +164,52 @@ export const PilesTab: React.FC = () => {
     setError(null);
     try {
       const res = await updateAdminPileApi(pile.suid, { isActive: !pile.isActive });
-      setPiles((prev) =>
-        prev.map((item) =>
-          item.suid === pile.suid ? { ...item, ...res.pile } : item
-        )
-      );
+      applyUpdatedPileToState(pile.suid, res.pile);
       setNotice(
         `已${res.pile.isActive ? '启用' : '停用'}「${res.pile.displayName}」（前台已即时同步）`
       );
       window.setTimeout(() => setNotice(null), 2600);
     } catch (err) {
       setError(err instanceof Error ? err.message : '切换启用状态失败');
+    }
+  };
+
+  const openPortTagModal = (pile: AdminPileItem) => {
+    setPortTaggingPile(pile);
+    setTaggingPorts((pile.brokenPorts || []).slice().sort((a, b) => a - b));
+  };
+
+  const togglePortInList = (list: number[], portNum: number): number[] => {
+    if (list.includes(portNum)) {
+      return list.filter((p) => p !== portNum);
+    }
+    return [...list, portNum].sort((a, b) => a - b);
+  };
+
+  const handleSavePortTags = async () => {
+    if (!portTaggingPile || savingPortTags) return;
+    setSavingPortTags(true);
+    setError(null);
+
+    try {
+      const res = await updateAdminPileApi(portTaggingPile.suid, {
+        brokenPorts: taggingPorts,
+      });
+      applyUpdatedPileToState(portTaggingPile.suid, res.pile);
+      setPortTaggingPile(null);
+      const formattedPorts = res.pile.brokenPorts
+        .map((n) => `${String(n).padStart(2, '0')}号`)
+        .join('、');
+      setNotice(
+        res.pile.brokenPorts.length > 0
+          ? `已将「${res.pile.displayName}」的 ${formattedPorts} 端口标注为损坏（前台已即时显示为占用/点击显示损坏）`
+          : `已清除「${res.pile.displayName}」的全部损坏端口标注`
+      );
+      window.setTimeout(() => setNotice(null), 3200);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存端口损坏标注失败');
+    } finally {
+      setSavingPortTags(false);
     }
   };
 
@@ -129,6 +223,7 @@ export const PilesTab: React.FC = () => {
     setEditMapX(String(pile.mapX));
     setEditMapY(String(pile.mapY));
     setEditActive(pile.isActive);
+    setEditBrokenPorts((pile.brokenPorts || []).slice().sort((a, b) => a - b));
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -147,14 +242,11 @@ export const PilesTab: React.FC = () => {
         mapX: Number(editMapX),
         mapY: Number(editMapY),
         isActive: editActive,
+        brokenPorts: editBrokenPorts,
       });
-      setPiles((prev) =>
-        prev.map((item) =>
-          item.suid === editingPile.suid ? { ...item, ...res.pile } : item
-        )
-      );
+      applyUpdatedPileToState(editingPile.suid, res.pile);
       setEditingPile(null);
-      setNotice(`已保存「${res.pile.displayName}」台账更新，前台列表与地图已即时生效`);
+      setNotice(`已保存「${res.pile.displayName}」台账与端口状态更新，前台已即时生效`);
       window.setTimeout(() => setNotice(null), 2800);
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存充电桩修改失败');
@@ -162,6 +254,11 @@ export const PilesTab: React.FC = () => {
       setSavingEdit(false);
     }
   };
+
+  const totalBrokenPortCount = useMemo(
+    () => piles.reduce((acc, p) => acc + (p.brokenPorts?.length || 0), 0),
+    [piles]
+  );
 
   const filteredPiles = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -174,6 +271,9 @@ export const PilesTab: React.FC = () => {
         stateFilter === 'fault' &&
         !p.liveStatus?.ports?.some((port) => port.statusText === '故障')
       ) {
+        return false;
+      }
+      if (stateFilter === 'broken' && (!p.brokenPorts || p.brokenPorts.length === 0)) {
         return false;
       }
       if (!q) return true;
@@ -191,11 +291,18 @@ export const PilesTab: React.FC = () => {
       {/* 顶部一键在线巡检操作栏 */}
       <div className="p-4 rounded-xl border border-black/[0.08] bg-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-[#161617]">
-            全校充电桩实时巡检与台账管理（共 {piles.length} 台）
-          </h2>
-          <p className="text-xs text-[#8E8E93]">
-            一键强制穿透 5s 缓冲直连上游核验设备在线、离线与端口过载/过温故障状态；台账修改免重启即时生效
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[15px] font-semibold text-[#161617]">
+              全校充电桩实时巡检与台账管理（共 {piles.length} 台）
+            </h2>
+            {totalBrokenPortCount > 0 && (
+              <span className="px-2 py-0.5 rounded bg-[#AB372F]/12 text-[#AB372F] text-[11px] font-medium tabular-nums">
+                已标注损坏端口 {totalBrokenPortCount} 个
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[#8E8E93] mt-0.5">
+            一键强制穿透 5s 缓冲直连上游核验设备状态；支持对单桩具体端口标注「损坏」（前台显示为占用状态，点击显示损坏）
           </p>
         </div>
 
@@ -310,6 +417,7 @@ export const PilesTab: React.FC = () => {
                 { key: 'online', label: '在线' },
                 { key: 'offline', label: '离线' },
                 { key: 'fault', label: '含故障口' },
+                { key: 'broken', label: '含损坏口' },
                 { key: 'inactive', label: '已停用' },
               ] as const
             ).map((opt) => (
@@ -352,7 +460,7 @@ export const PilesTab: React.FC = () => {
                   <th className="py-2.5 px-3 font-medium">显示名称 / 区域</th>
                   <th className="py-2.5 px-3 font-medium">校区</th>
                   <th className="py-2.5 px-3 font-medium">SUID</th>
-                  <th className="py-2.5 px-3 font-medium">12 路实时状态</th>
+                  <th className="py-2.5 px-3 font-medium">12 路状态 / 损坏标注</th>
                   <th className="py-2.5 px-3 font-medium">坐标 (经纬 / 地图)</th>
                   <th className="py-2.5 px-3 font-medium text-right">置顶/查询</th>
                   <th className="py-2.5 px-3 font-medium text-center">前台展示</th>
@@ -364,6 +472,7 @@ export const PilesTab: React.FC = () => {
                   const st = pile.liveStatus;
                   const faultCount =
                     st?.ports?.filter((p) => p.statusText === '故障').length ?? 0;
+                  const brokenPorts = pile.brokenPorts || [];
                   return (
                     <tr
                       key={pile.suid}
@@ -382,8 +491,8 @@ export const PilesTab: React.FC = () => {
                         {pile.suid}
                       </td>
                       <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-2">
-                          {renderPortMiniBars(st?.ports)}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {renderPortMiniBars(st?.ports, brokenPorts, pile.portCount || 12)}
                           {st && !st.online && (
                             <span className="px-1.5 py-0.5 rounded bg-[#AB372F]/10 text-[#AB372F] text-[10.5px] font-medium">
                               离线
@@ -393,6 +502,17 @@ export const PilesTab: React.FC = () => {
                             <span className="px-1.5 py-0.5 rounded bg-[#AB372F]/10 text-[#AB372F] text-[10.5px] font-medium">
                               故障×{faultCount}
                             </span>
+                          )}
+                          {brokenPorts.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => openPortTagModal(pile)}
+                              className="px-1.5 py-0.5 rounded bg-[#AB372F] text-white text-[10.5px] font-medium hover:bg-[#922E27] transition-colors"
+                              title="点击调整损坏端口标注"
+                            >
+                              损坏:{' '}
+                              {brokenPorts.map((n) => String(n).padStart(2, '0')).join(',')}
+                            </button>
                           )}
                         </div>
                       </td>
@@ -420,14 +540,27 @@ export const PilesTab: React.FC = () => {
                           {pile.isActive ? '启用中' : '已停用'}
                         </button>
                       </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(pile)}
-                          className="px-2.5 py-1 rounded-md border border-black/10 hover:border-black/25 text-[#161617] font-medium transition-colors"
-                        >
-                          编辑
-                        </button>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openPortTagModal(pile)}
+                            className={`px-2.5 py-1 rounded-md border font-medium transition-colors ${
+                              brokenPorts.length > 0
+                                ? 'border-[#AB372F]/35 bg-[#AB372F]/[0.06] text-[#AB372F] hover:bg-[#AB372F]/12'
+                                : 'border-black/10 hover:border-black/25 text-[#161617]'
+                            }`}
+                          >
+                            端口标注
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(pile)}
+                            className="px-2.5 py-1 rounded-md border border-black/10 hover:border-black/25 text-[#161617] font-medium transition-colors"
+                          >
+                            编辑
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -438,6 +571,125 @@ export const PilesTab: React.FC = () => {
         )}
       </div>
 
+      {/* 快捷端口损坏标注弹窗 */}
+      {portTaggingPile && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={() => setPortTaggingPile(null)}
+        >
+          <div
+            className="w-full max-w-[440px] rounded-xl bg-white border border-black/10 shadow-xl p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-black/[0.08]">
+              <div>
+                <h3 className="text-[15px] font-semibold text-[#161617]">
+                  端口损坏标注 · {portTaggingPile.displayName}
+                </h3>
+                <p className="text-[11px] font-mono text-[#8E8E93]">
+                  {portTaggingPile.suid}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPortTaggingPile(null)}
+                className="w-7 h-7 rounded-md text-[#8E8E93] hover:text-[#161617] flex items-center justify-center"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs text-[#6E6E73] leading-relaxed">
+              点击端口号切换<strong className="text-[#AB372F] font-medium">「损坏」</strong>
+              状态。被标注损坏的端口在前台色条中显示为红色占用状态，用户点击该端口或展开详情时显示「损坏」。
+            </p>
+
+            <div className="mt-4 grid grid-cols-4 gap-2.5 tabular-nums">
+              {Array.from(
+                { length: portTaggingPile.portCount || 12 },
+                (_, idx) => idx + 1
+              ).map((portNum) => {
+                const isMarkedBroken = taggingPorts.includes(portNum);
+                const livePort = portTaggingPile.liveStatus?.ports?.find(
+                  (p) => p.port === portNum
+                );
+                const subLabel = isMarkedBroken
+                  ? '损坏'
+                  : livePort && livePort.statusText !== '损坏'
+                  ? livePort.statusText
+                  : '正常';
+
+                return (
+                  <button
+                    key={portNum}
+                    type="button"
+                    onClick={() =>
+                      setTaggingPorts((prev) => togglePortInList(prev, portNum))
+                    }
+                    className={`h-14 rounded-lg border flex flex-col items-center justify-center transition-colors ${
+                      isMarkedBroken
+                        ? 'border-[#AB372F] bg-[#AB372F] text-white shadow-sm'
+                        : 'border-black/10 bg-[#FAFAFC] hover:border-black/25 text-[#161617]'
+                    }`}
+                  >
+                    <span className="text-[13px] font-semibold font-mono">
+                      {String(portNum).padStart(2, '0')}
+                    </span>
+                    <span
+                      className={`text-[10.5px] mt-0.5 ${
+                        isMarkedBroken
+                          ? 'text-white/90 font-medium'
+                          : livePort?.barState === 'available'
+                          ? 'text-[#428675]'
+                          : livePort?.barState === 'almost_full'
+                          ? 'text-[#007AFF]'
+                          : 'text-[#8E8E93]'
+                      }`}
+                    >
+                      {subLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 pt-3 border-t border-black/[0.06] flex items-center justify-between gap-2 text-xs">
+              <div>
+                {taggingPorts.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setTaggingPorts([])}
+                    className="text-[#AB372F] hover:underline font-medium"
+                  >
+                    清空全部损坏标注 ({taggingPorts.length})
+                  </button>
+                ) : (
+                  <span className="text-[#8E8E93]">当前无损坏端口标注</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPortTaggingPile(null)}
+                  className="px-3.5 h-9 rounded-lg border border-black/10 text-[#6E6E73] hover:text-[#161617]"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPortTags}
+                  onClick={() => void handleSavePortTags()}
+                  className="px-4 h-9 rounded-lg bg-[#428675] hover:bg-[#387364] disabled:opacity-55 text-white font-medium"
+                >
+                  {savingPortTags ? '保存中...' : '保存标注'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 编辑充电桩台账弹窗 */}
       {editingPile && (
         <div
@@ -445,7 +697,7 @@ export const PilesTab: React.FC = () => {
           onClick={() => setEditingPile(null)}
         >
           <div
-            className="w-full max-w-[460px] rounded-xl bg-white border border-black/10 shadow-xl p-5"
+            className="w-full max-w-[480px] rounded-xl bg-white border border-black/10 shadow-xl p-5 max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-black/[0.08]">
@@ -560,6 +812,47 @@ export const PilesTab: React.FC = () => {
                     onChange={(e) => setEditMapY(e.target.value)}
                     className="w-full h-9 px-3 rounded-lg border border-black/15 focus:border-[#161617] focus:outline-none tabular-nums"
                   />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[#6E6E73]">
+                    损坏端口标注（点击切换，前台显示占用/点击显示损坏）
+                  </label>
+                  {editBrokenPorts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setEditBrokenPorts([])}
+                      className="text-[11px] text-[#AB372F] hover:underline"
+                    >
+                      清空
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-6 gap-1.5 tabular-nums">
+                  {Array.from(
+                    { length: editingPile.portCount || 12 },
+                    (_, idx) => idx + 1
+                  ).map((portNum) => {
+                    const isBroken = editBrokenPorts.includes(portNum);
+                    return (
+                      <button
+                        key={portNum}
+                        type="button"
+                        onClick={() =>
+                          setEditBrokenPorts((prev) => togglePortInList(prev, portNum))
+                        }
+                        className={`h-8 rounded-md border font-mono text-xs font-medium transition-colors ${
+                          isBroken
+                            ? 'border-[#AB372F] bg-[#AB372F] text-white'
+                            : 'border-black/12 bg-[#FAFAFC] text-[#161617] hover:border-black/25'
+                        }`}
+                      >
+                        {String(portNum).padStart(2, '0')}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

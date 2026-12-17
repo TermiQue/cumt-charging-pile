@@ -154,8 +154,14 @@ export async function updateAdminPileApi(
     mapX?: number;
     mapY?: number;
     isActive?: boolean;
+    brokenPorts?: number[];
   }
-): Promise<{ ok: boolean; pile: Omit<AdminPileItem, 'pinCount' | 'hitCount' | 'liveStatus'> }> {
+): Promise<{
+  ok: boolean;
+  pile: Omit<AdminPileItem, 'pinCount' | 'hitCount' | 'liveStatus'> & {
+    liveStatus?: AdminPileItem['liveStatus'];
+  };
+}> {
   return adminRequest(`/piles/${encodeURIComponent(suid)}`, {
     method: 'PATCH',
     body: JSON.stringify(patch),

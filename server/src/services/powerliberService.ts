@@ -1,4 +1,5 @@
 import { config } from '../config';
+import { pileRepository } from '../db/pileRepository';
 import { createLogger } from '../logger';
 import { PileLiveStatus, PortBarState, PortLiveDetail, PortStatusLabel } from '../types';
 import { mlTelemetryService } from './mlTelemetryService';
@@ -85,6 +86,48 @@ export class PowerliberService {
   }
 
   /**
+   * 叠加管理员人工标注的「损坏」端口覆盖层：
+   * - 前端色条归为 unavailable（红色占用状态），不计入可用/将满数；
+   * - 点击端口或查看详情时 statusText 显示「损坏」，不显示无效功率与时长；
+   * - 内存缓冲始终保留上游原始快照，管理员在后台勾选或取消损坏后 0ms 即时生效。
+   */
+  private applyBrokenPortsOverlay(rawStatus: PileLiveStatus): PileLiveStatus {
+    const brokenSet = pileRepository.getBrokenPortsSet(rawStatus.suid);
+    if (brokenSet.size === 0) {
+      return rawStatus;
+    }
+
+    let availableCount = 0;
+    let almostFullCount = 0;
+
+    const ports: PortLiveDetail[] = rawStatus.ports.map((p) => {
+      if (brokenSet.has(p.port)) {
+        return {
+          ...p,
+          barState: 'unavailable',
+          statusText: '损坏',
+          powerW: null,
+          durationMinutes: null,
+        };
+      }
+      if (p.barState === 'available') {
+        availableCount += 1;
+      } else if (p.barState === 'almost_full') {
+        almostFullCount += 1;
+      }
+      return p;
+    });
+
+    return {
+      ...rawStatus,
+      availableCount,
+      almostFullCount,
+      unavailableCount: ports.length - availableCount - almostFullCount,
+      ports,
+    };
+  }
+
+  /**
    * 零网络开销读取当前内存缓冲中所有已知充电桩状态（供管理员看板与设备台账首屏瞬时渲染）
    */
   getBufferedStatuses(): Record<string, PileLiveStatus> {
@@ -93,10 +136,19 @@ export class PowerliberService {
     const out: Record<string, PileLiveStatus> = {};
     for (const [suid, rec] of this.buffer.entries()) {
       if (now - rec.fetchedAt <= maxAge) {
-        out[suid] = rec.status;
+        out[suid] = this.applyBrokenPortsOverlay(rec.status);
       }
     }
     return out;
+  }
+
+  getBufferedStatusForPile(suid: string): PileLiveStatus | null {
+    const rec = this.buffer.get(suid);
+    if (!rec) return null;
+    if (Date.now() - rec.fetchedAt > config.upstream.staleFallbackMs * 2) {
+      return null;
+    }
+    return this.applyBrokenPortsOverlay(rec.status);
   }
 
   /**
@@ -160,7 +212,7 @@ export class PowerliberService {
     if (record && now < record.expiresAt) {
       this.totalBufferHits += 1;
       log.trace('命中单桩 5s 并发缓冲', { suid, ageMs: now - record.fetchedAt });
-      return record.status;
+      return this.applyBrokenPortsOverlay(record.status);
     }
 
     // 在途请求合并（Singleflight）：并发多用户共享同一次上游查询
@@ -193,8 +245,9 @@ export class PowerliberService {
         isFallbackError: false,
         status: freshStatus,
       });
-      mlTelemetryService.recordPileSupplySnapshot(freshStatus);
-      return freshStatus;
+      const overlaid = this.applyBrokenPortsOverlay(freshStatus);
+      mlTelemetryService.recordPileSupplySnapshot(overlaid);
+      return overlaid;
     } catch (err) {
       this.totalUpstreamErrors += 1;
       const now = Date.now();
@@ -218,7 +271,7 @@ export class PowerliberService {
           isFallbackError: false,
           status: previousRecord.status,
         });
-        return previousRecord.status;
+        return this.applyBrokenPortsOverlay(previousRecord.status);
       }
 
       log.error('请求上游充电桩详情失败，返回短时降级离线态', { suid, error: msg });
@@ -229,7 +282,7 @@ export class PowerliberService {
         isFallbackError: true,
         status: offline,
       });
-      return offline;
+      return this.applyBrokenPortsOverlay(offline);
     }
   }
 
