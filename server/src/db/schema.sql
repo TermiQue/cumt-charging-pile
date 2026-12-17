@@ -112,6 +112,57 @@ CREATE TABLE IF NOT EXISTS site_daily_stats (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
+-- 非注册访客服务端个性化与行为配置库（以浏览器会话标识 anon_id 持久留存，登录后自动合并至云端账户）
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS guest_profiles (
+  anon_id VARCHAR(40) NOT NULL,
+  default_page ENUM('home', 'map') DEFAULT NULL,
+  default_sort ENUM('distance', 'alphabetical', 'frequency') DEFAULT NULL,
+  default_campus ENUM('distance', 'nh', 'wc') DEFAULT NULL,
+  merged_user_id BIGINT UNSIGNED DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_active_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (anon_id),
+  KEY idx_guest_last_active (last_active_at),
+  KEY idx_guest_merged_user (merged_user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS guest_pinned_piles (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  anon_id VARCHAR(40) NOT NULL,
+  pile_suid VARCHAR(32) NOT NULL,
+  pin_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_guest_pile (anon_id, pile_suid),
+  KEY idx_guest_order_suid (anon_id, pin_order, pile_suid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS guest_search_history (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  anon_id VARCHAR(40) NOT NULL,
+  campus_code ENUM('nh', 'wc') NOT NULL,
+  keyword VARCHAR(64) NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_guest_campus_kw (anon_id, campus_code, keyword),
+  KEY idx_guest_campus_time_kw (anon_id, campus_code, updated_at, keyword)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS guest_pile_stats (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  anon_id VARCHAR(40) NOT NULL,
+  pile_suid VARCHAR(32) NOT NULL,
+  hit_count INT UNSIGNED NOT NULL DEFAULT 0,
+  decay_score DOUBLE NOT NULL DEFAULT 0,
+  last_interacted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_guest_pile_stat (anon_id, pile_suid),
+  KEY idx_guest_stats_cover (anon_id, pile_suid, decay_score, last_interacted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
 -- 推荐排序模型训练特征库（替代冷启动/无定位下的按字母序排序）
 -- ============================================================================
 

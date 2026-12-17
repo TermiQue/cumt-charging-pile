@@ -3,13 +3,20 @@ import { Request, Response, Router } from 'express';
 import { config } from '../config';
 import { authRepository } from '../db/authRepository';
 import { AppHttpError } from '../db/errors';
+import { guestActivityRepository } from '../db/guestActivityRepository';
 import {
   LocalActivitySyncInput,
   UsageActionType,
   userActivityRepository,
 } from '../db/userActivityRepository';
 import { createLogger, setLogContextUser } from '../logger';
-import { AuthenticatedRequest, requireAuth } from '../middleware/authMiddleware';
+import {
+  AuthenticatedRequest,
+  extractValidAnonId,
+  requireAuth,
+  requireUserOrGuest,
+  SessionActorRequest,
+} from '../middleware/authMiddleware';
 import { createIpRateLimiter } from '../middleware/rateLimiter';
 import { hashPassword, signAuthToken, verifyPassword } from '../services/authToken';
 import { mailService } from '../services/mailService';
@@ -33,6 +40,13 @@ const authAttemptLimiter = createIpRateLimiter({
   windowMs: 60000,
   maxRequests: 25,
   message: '认证请求过于频繁，请 1 分钟后再试',
+});
+
+const activityWriteLimiter = createIpRateLimiter({
+  name: 'activity_write',
+  windowMs: 60000,
+  maxRequests: 140,
+  message: '个性化配置请求过于频繁，请稍后再试',
 });
 
 function normalizeEmail(raw: unknown): string {
@@ -127,19 +141,29 @@ authRouter.post('/auth/register', authAttemptLimiter, async (req: Request, res: 
     const passwordHash = await hashPassword(password);
     const profile = await authRepository.registerWithVerificationCode(email, code, passwordHash);
     const user = { id: profile.id, email: profile.email };
+
+    // 自动合并当前浏览器会话（anon_id）在服务端积累的非注册访客配置与历史
+    const anonId = extractValidAnonId(req);
+    const mergeRes = await guestActivityRepository.mergeServerGuestDataToUser(anonId, user.id);
+    const state = mergeRes.mergedAny
+      ? await userActivityRepository.getUserStateSnapshot(user.id)
+      : { pinnedSuids: [], searchHistory: { nh: [], wc: [] }, frequencyScores: {} };
+
     const token = signAuthToken(user);
 
     setLogContextUser(user.id);
-    log.info('新用户注册成功', { userId: user.id, email });
+    log.info('新用户注册成功', {
+      userId: user.id,
+      email,
+      mergedGuestAnonId: mergeRes.mergedAny ? anonId : null,
+    });
     res.status(201).json({
       token,
       user,
-      defaultPage: profile.defaultPage,
-      defaultSort: profile.defaultSort,
-      defaultCampus: profile.defaultCampus,
-      pinnedSuids: [],
-      searchHistory: { nh: [], wc: [] },
-      frequencyScores: {},
+      defaultPage: mergeRes.defaultPage ?? profile.defaultPage,
+      defaultSort: mergeRes.defaultSort ?? profile.defaultSort,
+      defaultCampus: mergeRes.defaultCampus ?? profile.defaultCampus,
+      ...state,
     });
   } catch (err) {
     handleRouteError(res, err, '注册失败，请稍后重试');
@@ -209,6 +233,9 @@ authRouter.post('/auth/reset-password', authAttemptLimiter, async (req: Request,
       passwordHash
     );
     const user = { id: profile.id, email: profile.email };
+
+    const anonId = extractValidAnonId(req);
+    const mergeRes = await guestActivityRepository.mergeServerGuestDataToUser(anonId, user.id);
     const state = await userActivityRepository.getUserStateSnapshot(user.id);
     const token = signAuthToken(user);
 
@@ -217,9 +244,9 @@ authRouter.post('/auth/reset-password', authAttemptLimiter, async (req: Request,
     res.json({
       token,
       user,
-      defaultPage: profile.defaultPage,
-      defaultSort: profile.defaultSort,
-      defaultCampus: profile.defaultCampus,
+      defaultPage: mergeRes.defaultPage ?? profile.defaultPage,
+      defaultSort: mergeRes.defaultSort ?? profile.defaultSort,
+      defaultCampus: mergeRes.defaultCampus ?? profile.defaultCampus,
       ...state,
     });
   } catch (err) {
@@ -252,18 +279,28 @@ authRouter.post('/auth/login', authAttemptLimiter, async (req: Request, res: Res
       return;
     }
 
+    const anonId = extractValidAnonId(req);
+    const mergeRes = await guestActivityRepository.mergeServerGuestDataToUser(
+      anonId,
+      userRecord.id
+    );
     const state = await userActivityRepository.getUserStateSnapshot(userRecord.id);
     const user = { id: userRecord.id, email: userRecord.email };
     const token = signAuthToken(user);
 
     setLogContextUser(user.id);
-    log.info('用户登录成功', { userId: user.id, email, pinCount: state.pinnedSuids.length });
+    log.info('用户登录成功', {
+      userId: user.id,
+      email,
+      pinCount: state.pinnedSuids.length,
+      mergedGuestAnonId: mergeRes.mergedAny ? anonId : null,
+    });
     res.json({
       token,
       user,
-      defaultPage: userRecord.defaultPage,
-      defaultSort: userRecord.defaultSort,
-      defaultCampus: userRecord.defaultCampus,
+      defaultPage: mergeRes.defaultPage ?? userRecord.defaultPage,
+      defaultSort: mergeRes.defaultSort ?? userRecord.defaultSort,
+      defaultCampus: mergeRes.defaultCampus ?? userRecord.defaultCampus,
       ...state,
     });
   } catch (err) {
@@ -274,17 +311,62 @@ authRouter.post('/auth/login', authAttemptLimiter, async (req: Request, res: Res
 authRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const profile = req.authUser!;
+    const anonId = extractValidAnonId(req);
+    const mergeRes = await guestActivityRepository.mergeServerGuestDataToUser(anonId, profile.id);
     const state = await userActivityRepository.getUserStateSnapshot(profile.id);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       user: { id: profile.id, email: profile.email },
-      defaultPage: profile.defaultPage,
-      defaultSort: profile.defaultSort,
-      defaultCampus: profile.defaultCampus,
+      defaultPage: mergeRes.defaultPage ?? profile.defaultPage,
+      defaultSort: mergeRes.defaultSort ?? profile.defaultSort,
+      defaultCampus: mergeRes.defaultCampus ?? profile.defaultCampus,
       ...state,
     });
   } catch (err) {
     handleRouteError(res, err, '获取账号信息失败');
+  }
+});
+
+/**
+ * 获取非注册用户（按浏览器会话标识 X-Anon-Id）在服务端保存的完整个性化状态
+ */
+authRouter.get('/guest/me', async (req: Request, res: Response) => {
+  try {
+    const anonId = extractValidAnonId(req);
+    if (!anonId) {
+      res.status(400).json({ error: '缺少有效的浏览器会话标识' });
+      return;
+    }
+
+    const snapshot = await guestActivityRepository.getGuestSessionSnapshot(anonId);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(snapshot);
+  } catch (err) {
+    handleRouteError(res, err, '获取访客个性化配置失败');
+  }
+});
+
+/**
+ * 一次性平滑迁移旧版浏览器遗留的 localStorage 访客数据至服务端，随后浏览器不再缓存任何业务配置
+ */
+authRouter.post('/guest/sync-legacy', activityWriteLimiter, async (req: Request, res: Response) => {
+  try {
+    const anonId = extractValidAnonId(req);
+    if (!anonId) {
+      res.status(400).json({ error: '缺少有效的浏览器会话标识' });
+      return;
+    }
+
+    const body = (req.body || {}) as LocalActivitySyncInput & {
+      defaultPage?: unknown;
+      defaultSort?: unknown;
+      defaultCampus?: unknown;
+    };
+    const snapshot = await guestActivityRepository.syncLegacyLocalToGuest(anonId, body);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(snapshot);
+  } catch (err) {
+    handleRouteError(res, err, '迁移访客配置至服务端失败');
   }
 });
 
@@ -331,42 +413,65 @@ authRouter.patch(
   }
 );
 
-authRouter.get('/pins', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+authRouter.get('/pins', requireUserOrGuest, async (req: SessionActorRequest, res: Response) => {
   try {
-    const pinnedSuids = await userActivityRepository.listPinnedSuids(req.authUser!.id);
+    const actor = req.sessionActor!;
+    const pinnedSuids =
+      actor.kind === 'user'
+        ? await userActivityRepository.listPinnedSuids(actor.user.id)
+        : await guestActivityRepository.listPinnedSuids(actor.anonId);
     res.json({ pinnedSuids });
   } catch (err) {
     handleRouteError(res, err, '获取置顶列表失败');
   }
 });
 
-authRouter.post('/pins', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const suid =
-      typeof (req.body as { suid?: unknown })?.suid === 'string'
-        ? String((req.body as { suid: string }).suid).trim()
-        : '';
-    const pinnedSuids = await userActivityRepository.pinPile(req.authUser!.id, suid);
-    res.json({ pinnedSuids });
-  } catch (err) {
-    handleRouteError(res, err, '置顶充电桩失败');
+authRouter.post(
+  '/pins',
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
+    try {
+      const suid =
+        typeof (req.body as { suid?: unknown })?.suid === 'string'
+          ? String((req.body as { suid: string }).suid).trim()
+          : '';
+      const actor = req.sessionActor!;
+      const pinnedSuids =
+        actor.kind === 'user'
+          ? await userActivityRepository.pinPile(actor.user.id, suid)
+          : await guestActivityRepository.pinPile(actor.anonId, suid);
+      res.json({ pinnedSuids });
+    } catch (err) {
+      handleRouteError(res, err, '置顶充电桩失败');
+    }
   }
-});
+);
 
-authRouter.delete('/pins/:suid', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const suid = String(req.params.suid || '').trim();
-    const pinnedSuids = await userActivityRepository.unpinPile(req.authUser!.id, suid);
-    res.json({ pinnedSuids });
-  } catch (err) {
-    handleRouteError(res, err, '取消置顶失败');
+authRouter.delete(
+  '/pins/:suid',
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
+    try {
+      const suid = String(req.params.suid || '').trim();
+      const actor = req.sessionActor!;
+      const pinnedSuids =
+        actor.kind === 'user'
+          ? await userActivityRepository.unpinPile(actor.user.id, suid)
+          : await guestActivityRepository.unpinPile(actor.anonId, suid);
+      res.json({ pinnedSuids });
+    } catch (err) {
+      handleRouteError(res, err, '取消置顶失败');
+    }
   }
-});
+);
 
 authRouter.patch(
   '/pins/:suid/move',
-  requireAuth,
-  async (req: AuthenticatedRequest, res: Response) => {
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
     try {
       const suid = String(req.params.suid || '').trim();
       const direction = (req.body as { direction?: unknown })?.direction;
@@ -374,11 +479,11 @@ authRouter.patch(
         res.status(400).json({ error: '无效的移动方向' });
         return;
       }
-      const pinnedSuids = await userActivityRepository.movePinnedPile(
-        req.authUser!.id,
-        suid,
-        direction
-      );
+      const actor = req.sessionActor!;
+      const pinnedSuids =
+        actor.kind === 'user'
+          ? await userActivityRepository.movePinnedPile(actor.user.id, suid, direction)
+          : await guestActivityRepository.movePinnedPile(actor.anonId, suid, direction);
       res.json({ pinnedSuids });
     } catch (err) {
       handleRouteError(res, err, '调整置顶顺序失败');
@@ -388,8 +493,9 @@ authRouter.patch(
 
 authRouter.post(
   '/user/search-history',
-  requireAuth,
-  async (req: AuthenticatedRequest, res: Response) => {
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
     try {
       const body = req.body as { campus?: unknown; keyword?: unknown };
       const campus = body?.campus;
@@ -398,16 +504,19 @@ authRouter.post(
         res.status(400).json({ error: '无效的校区标识' });
         return;
       }
+      const actor = req.sessionActor!;
       if (!keyword) {
-        const searchHistory = await userActivityRepository.getSearchHistory(req.authUser!.id);
+        const searchHistory =
+          actor.kind === 'user'
+            ? await userActivityRepository.getSearchHistory(actor.user.id)
+            : await guestActivityRepository.getSearchHistory(actor.anonId);
         res.json({ searchHistory });
         return;
       }
-      const searchHistory = await userActivityRepository.addSearchHistory(
-        req.authUser!.id,
-        campus,
-        keyword
-      );
+      const searchHistory =
+        actor.kind === 'user'
+          ? await userActivityRepository.addSearchHistory(actor.user.id, campus, keyword)
+          : await guestActivityRepository.addSearchHistory(actor.anonId, campus, keyword);
       res.json({ searchHistory });
     } catch (err) {
       handleRouteError(res, err, '保存搜索记录失败');
@@ -417,8 +526,9 @@ authRouter.post(
 
 authRouter.delete(
   '/user/search-history',
-  requireAuth,
-  async (req: AuthenticatedRequest, res: Response) => {
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
     try {
       const body = req.body as { campus?: unknown; keyword?: unknown };
       const campus = body?.campus;
@@ -427,11 +537,19 @@ authRouter.delete(
         res.status(400).json({ error: '无效的校区标识' });
         return;
       }
-      const searchHistory = await userActivityRepository.removeSearchHistoryItem(
-        req.authUser!.id,
-        campus as CampusCode,
-        keyword
-      );
+      const actor = req.sessionActor!;
+      const searchHistory =
+        actor.kind === 'user'
+          ? await userActivityRepository.removeSearchHistoryItem(
+              actor.user.id,
+              campus as CampusCode,
+              keyword
+            )
+          : await guestActivityRepository.removeSearchHistoryItem(
+              actor.anonId,
+              campus as CampusCode,
+              keyword
+            );
       res.json({ searchHistory });
     } catch (err) {
       handleRouteError(res, err, '删除搜索记录失败');
@@ -484,7 +602,7 @@ authRouter.post(
         req.authUser!.id,
         body
       );
-      log.info('已将浏览器本地配置与使用记录同步合并至云端账户', {
+      log.info('已将浏览器遗留配置合并至云端账户', {
         userId: req.authUser!.id,
         defaultPage: effectiveDefaultPage,
         defaultSort: effectiveDefaultSort,
@@ -499,38 +617,49 @@ authRouter.post(
         defaultCampus: effectiveDefaultCampus,
       });
     } catch (err) {
-      handleRouteError(res, err, '同步本地使用数据至云端失败');
+      handleRouteError(res, err, '同步配置数据至云端失败');
     }
   }
 );
 
-authRouter.post('/user/usage', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const body = req.body as { suids?: unknown; action?: unknown };
-    const suids = Array.isArray(body?.suids)
-      ? body.suids.filter((s): s is string => typeof s === 'string')
-      : [];
-    const rawAction =
-      typeof body?.action === 'string' ? (body.action as UsageActionType) : 'expand';
-    const action: UsageActionType = VALID_ACTIONS.has(rawAction) ? rawAction : 'expand';
+authRouter.post(
+  '/user/usage',
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
+    try {
+      const body = req.body as { suids?: unknown; action?: unknown };
+      const suids = Array.isArray(body?.suids)
+        ? body.suids.filter((s): s is string => typeof s === 'string')
+        : [];
+      const rawAction =
+        typeof body?.action === 'string' ? (body.action as UsageActionType) : 'expand';
+      const action: UsageActionType = VALID_ACTIONS.has(rawAction) ? rawAction : 'expand';
 
-    const frequencyScores = await userActivityRepository.recordPileUsage(
-      req.authUser!.id,
-      suids,
-      action
-    );
-    res.json({ frequencyScores });
-  } catch (err) {
-    handleRouteError(res, err, '更新查询频率失败');
+      const actor = req.sessionActor!;
+      const frequencyScores =
+        actor.kind === 'user'
+          ? await userActivityRepository.recordPileUsage(actor.user.id, suids, action)
+          : await guestActivityRepository.recordPileUsage(actor.anonId, suids, action);
+      res.json({ frequencyScores });
+    } catch (err) {
+      handleRouteError(res, err, '更新查询频率失败');
+    }
   }
-});
+);
 
 authRouter.delete(
   '/user/search-history/all',
-  requireAuth,
-  async (req: AuthenticatedRequest, res: Response) => {
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
     try {
-      await userActivityRepository.clearSearchHistoryOnly(req.authUser!.id);
+      const actor = req.sessionActor!;
+      if (actor.kind === 'user') {
+        await userActivityRepository.clearSearchHistoryOnly(actor.user.id);
+      } else {
+        await guestActivityRepository.clearSearchHistoryOnly(actor.anonId);
+      }
       res.json({
         ok: true,
         searchHistory: { nh: [], wc: [] },
@@ -543,10 +672,16 @@ authRouter.delete(
 
 authRouter.delete(
   '/user/frequency',
-  requireAuth,
-  async (req: AuthenticatedRequest, res: Response) => {
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
     try {
-      await userActivityRepository.clearFrequencyStatsOnly(req.authUser!.id);
+      const actor = req.sessionActor!;
+      if (actor.kind === 'user') {
+        await userActivityRepository.clearFrequencyStatsOnly(actor.user.id);
+      } else {
+        await guestActivityRepository.clearFrequencyStatsOnly(actor.anonId);
+      }
       res.json({
         ok: true,
         frequencyScores: {},
@@ -559,8 +694,9 @@ authRouter.delete(
 
 authRouter.patch(
   '/user/preferences',
-  requireAuth,
-  async (req: AuthenticatedRequest, res: Response) => {
+  activityWriteLimiter,
+  requireUserOrGuest,
+  async (req: SessionActorRequest, res: Response) => {
     try {
       const body = (req.body || {}) as {
         defaultPage?: unknown;
@@ -598,7 +734,7 @@ authRouter.patch(
         return;
       }
 
-      const prefs = await authRepository.updateUserPreferences(req.authUser!.id, {
+      const patch = {
         defaultPage: hasPage ? (body.defaultPage as 'home' | 'map') : undefined,
         defaultSort: hasSort
           ? (body.defaultSort as 'distance' | 'alphabetical' | 'frequency')
@@ -606,7 +742,13 @@ authRouter.patch(
         defaultCampus: hasCampus
           ? (body.defaultCampus as 'distance' | 'nh' | 'wc')
           : undefined,
-      });
+      };
+
+      const actor = req.sessionActor!;
+      const prefs =
+        actor.kind === 'user'
+          ? await authRepository.updateUserPreferences(actor.user.id, patch)
+          : await guestActivityRepository.updateGuestPreferences(actor.anonId, patch);
       res.json({ ok: true, ...prefs });
     } catch (err) {
       handleRouteError(res, err, '保存个人偏好失败');

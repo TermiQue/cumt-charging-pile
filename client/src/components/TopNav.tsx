@@ -1413,7 +1413,9 @@ export const TopNav: React.FC<TopNavProps> = ({
 
           <footer className="w-full pb-6 pt-4 text-center text-[12px] text-white/45 tracking-wide shrink-0 space-y-1">
             {!currentUser && authMode === 'manage' && (
-              <p className="text-[11.5px] text-white/40">信息保存在本地，登录后将上传云端</p>
+              <p className="text-[11.5px] text-white/40">
+                个性化配置依赖浏览器缓存，登录后可在云端持久保存
+              </p>
             )}
             <p>由 TermiQue 开发</p>
           </footer>

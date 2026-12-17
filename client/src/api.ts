@@ -11,10 +11,7 @@ import {
   StartPageMode,
   UsageActionType,
 } from './types';
-import {
-  getInitialStartPage,
-  LocalActivitySyncPayload,
-} from './utils/localActivityStorage';
+import { LocalActivitySyncPayload } from './utils/localActivityStorage';
 import { getTelemetryRequestHeaders } from './utils/telemetry';
 
 function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
@@ -29,6 +26,20 @@ function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   });
 }
 
+function buildActorHeaders(
+  token: string | null,
+  withJson = false
+): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (withJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 export interface UserCoordinates {
   latitude: number;
   longitude: number;
@@ -36,10 +47,16 @@ export interface UserCoordinates {
   heading?: number | null;
 }
 
+export interface RemotePersonalizationSnapshot {
+  defaultPage?: StartPageMode;
+  defaultSort?: SortMode;
+  defaultCampus?: DefaultCampusMode;
+  pinnedSuids: string[];
+  searchHistory: CampusSearchHistory;
+  frequencyScores: Record<string, number>;
+}
+
 const AUTH_TOKEN_STORAGE_KEY = 'lameichezhu_auth_token';
-const SEARCH_HISTORY_STORAGE_KEY = 'lameichezhu_search_history_v1';
-const DEFAULT_START_PAGE_STORAGE_KEY = 'lameichezhu_default_page_v1';
-const MAX_HISTORY_PER_CAMPUS = 5;
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -67,63 +84,6 @@ export function setStoredAuthToken(token: string | null): void {
     } else {
       window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
     }
-  } catch {
-    // ignore
-  }
-}
-
-export function getStoredDefaultStartPage(): StartPageMode {
-  return getInitialStartPage();
-}
-
-export function setStoredDefaultStartPage(page: StartPageMode | null): void {
-  try {
-    if (page) {
-      window.localStorage.setItem(DEFAULT_START_PAGE_STORAGE_KEY, page);
-    } else {
-      window.localStorage.removeItem(DEFAULT_START_PAGE_STORAGE_KEY);
-    }
-  } catch {
-    // ignore
-  }
-}
-
-export function clearLegacyLocalSearchHistory(): void {
-  try {
-    window.localStorage.removeItem(SEARCH_HISTORY_STORAGE_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-export function getLocalSearchHistory(): CampusSearchHistory {
-  try {
-    const raw = window.localStorage.getItem(SEARCH_HISTORY_STORAGE_KEY);
-    if (!raw) return { nh: [], wc: [] };
-    const parsed = JSON.parse(raw) as Partial<CampusSearchHistory>;
-    const cleanList = (arr: unknown): string[] =>
-      Array.isArray(arr)
-        ? arr
-            .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-            .map((x) => x.trim().slice(0, 32))
-            .slice(0, MAX_HISTORY_PER_CAMPUS)
-        : [];
-    return {
-      nh: cleanList(parsed.nh),
-      wc: cleanList(parsed.wc),
-    };
-  } catch {
-    return { nh: [], wc: [] };
-  }
-}
-
-export function saveLocalSearchHistory(history: CampusSearchHistory): void {
-  try {
-    const payload: CampusSearchHistory = {
-      nh: history.nh.slice(0, MAX_HISTORY_PER_CAMPUS),
-      wc: history.wc.slice(0, MAX_HISTORY_PER_CAMPUS),
-    };
-    window.localStorage.setItem(SEARCH_HISTORY_STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // ignore
   }
@@ -274,12 +234,10 @@ export function subscribeUserLocation(
         },
         (err) => {
           if (disposed) return;
-          // 权限被拒绝时静默停止，不弹窗不报错
           if (err.code === 1) {
             clearActiveWatch();
             return;
           }
-          // 室内或桌面端高精度 GPS 超时时自动降级至 Wi-Fi/基站定位监听
           if (highAccuracy && !degradedToLowAccuracy) {
             degradedToLowAccuracy = true;
             startWatch(false);
@@ -426,19 +384,31 @@ export async function loginAccount(
   return parseJsonOrThrow<AuthSessionResponse>(res, '登录失败');
 }
 
-export async function fetchCurrentSession(token: string): Promise<{
-  user: AuthUser;
-  defaultPage?: StartPageMode;
-  defaultSort?: SortMode;
-  defaultCampus?: DefaultCampusMode;
-  pinnedSuids: string[];
-  searchHistory: CampusSearchHistory;
-  frequencyScores: Record<string, number>;
-}> {
+export async function fetchCurrentSession(
+  token: string
+): Promise<RemotePersonalizationSnapshot & { user: AuthUser }> {
   const res = await apiFetch('/api/auth/me', {
     headers: { Authorization: `Bearer ${token}` },
   });
   return parseJsonOrThrow(res, '登录状态校验失败');
+}
+
+export async function fetchGuestSession(): Promise<
+  RemotePersonalizationSnapshot & { anonId: string }
+> {
+  const res = await apiFetch('/api/guest/me');
+  return parseJsonOrThrow(res, '获取访客个性化状态失败');
+}
+
+export async function syncLegacyGuestActivityApi(
+  payload: LocalActivitySyncPayload
+): Promise<RemotePersonalizationSnapshot & { anonId: string }> {
+  const res = await apiFetch('/api/guest/sync-legacy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, '迁移访客配置失败');
 }
 
 export async function changeAccountPassword(
@@ -457,39 +427,39 @@ export async function changeAccountPassword(
   await parseJsonOrThrow(res, '修改密码失败');
 }
 
-export async function pinChargingPile(token: string, suid: string): Promise<string[]> {
+export async function pinChargingPile(
+  token: string | null,
+  suid: string
+): Promise<string[]> {
   const res = await apiFetch('/api/pins', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers: buildActorHeaders(token, true),
     body: JSON.stringify({ suid }),
   });
   const data = await parseJsonOrThrow<{ pinnedSuids: string[] }>(res, '置顶失败');
   return data.pinnedSuids;
 }
 
-export async function unpinChargingPile(token: string, suid: string): Promise<string[]> {
+export async function unpinChargingPile(
+  token: string | null,
+  suid: string
+): Promise<string[]> {
   const res = await apiFetch(`/api/pins/${encodeURIComponent(suid)}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: buildActorHeaders(token, false),
   });
   const data = await parseJsonOrThrow<{ pinnedSuids: string[] }>(res, '取消置顶失败');
   return data.pinnedSuids;
 }
 
 export async function movePinnedChargingPile(
-  token: string,
+  token: string | null,
   suid: string,
   direction: 'up' | 'down'
 ): Promise<string[]> {
   const res = await apiFetch(`/api/pins/${encodeURIComponent(suid)}/move`, {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers: buildActorHeaders(token, true),
     body: JSON.stringify({ direction }),
   });
   const data = await parseJsonOrThrow<{ pinnedSuids: string[] }>(res, '调整置顶顺序失败');
@@ -497,16 +467,13 @@ export async function movePinnedChargingPile(
 }
 
 export async function addRemoteSearchHistory(
-  token: string,
+  token: string | null,
   campus: CampusCode,
   keyword: string
 ): Promise<CampusSearchHistory> {
   const res = await apiFetch('/api/user/search-history', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers: buildActorHeaders(token, true),
     body: JSON.stringify({ campus, keyword }),
   });
   const data = await parseJsonOrThrow<{ searchHistory: CampusSearchHistory }>(
@@ -517,16 +484,13 @@ export async function addRemoteSearchHistory(
 }
 
 export async function removeRemoteSearchHistory(
-  token: string,
+  token: string | null,
   campus: CampusCode,
   keyword: string
 ): Promise<CampusSearchHistory> {
   const res = await apiFetch('/api/user/search-history', {
     method: 'DELETE',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers: buildActorHeaders(token, true),
     body: JSON.stringify({ campus, keyword }),
   });
   const data = await parseJsonOrThrow<{ searchHistory: CampusSearchHistory }>(
@@ -555,21 +519,18 @@ export async function syncLocalActivityToCloudApi(
     },
     body: JSON.stringify(payload),
   });
-  return parseJsonOrThrow(res, '同步本地配置与使用记录失败');
+  return parseJsonOrThrow(res, '同步配置与使用记录失败');
 }
 
 export async function reportPileUsage(
-  token: string,
+  token: string | null,
   suids: string[],
   action: UsageActionType,
   options?: { keepalive?: boolean }
 ): Promise<Record<string, number>> {
   const res = await apiFetch('/api/user/usage', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers: buildActorHeaders(token, true),
     body: JSON.stringify({ suids, action }),
     keepalive: Boolean(options?.keepalive || action === 'launch_miniprogram'),
   });
@@ -581,27 +542,27 @@ export async function reportPileUsage(
 }
 
 export async function clearSearchHistoryOnlyApi(
-  token: string
+  token: string | null
 ): Promise<{ searchHistory: CampusSearchHistory }> {
   const res = await apiFetch('/api/user/search-history/all', {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: buildActorHeaders(token, false),
   });
   return parseJsonOrThrow(res, '清空搜索记录失败');
 }
 
 export async function clearFrequencyRecordsOnlyApi(
-  token: string
+  token: string | null
 ): Promise<{ frequencyScores: Record<string, number> }> {
   const res = await apiFetch('/api/user/frequency', {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: buildActorHeaders(token, false),
   });
   return parseJsonOrThrow(res, '清空频率记录失败');
 }
 
 export async function updateUserPreferencesApi(
-  token: string,
+  token: string | null,
   patch: {
     defaultPage?: StartPageMode;
     defaultSort?: SortMode;
@@ -614,10 +575,7 @@ export async function updateUserPreferencesApi(
 }> {
   const res = await apiFetch('/api/user/preferences', {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers: buildActorHeaders(token, true),
     body: JSON.stringify(patch),
   });
   const data = await parseJsonOrThrow<{

@@ -10,7 +10,6 @@ import {
   fetchLazyPileStatuses,
   fetchPileCatalog,
   fetchPileNodes,
-  getStoredDefaultStartPage,
   reportSiteVisit,
   requestUserLocationOnce,
   subscribeUserLocation,
@@ -29,10 +28,6 @@ import {
   SortMode,
   StartPageMode,
 } from './types';
-import {
-  getInitialCampusPreference,
-  getInitialSortPreference,
-} from './utils/localActivityStorage';
 import { formatUpdateClock, solveSmoothBezier } from './utils/pileUtils';
 import {
   emitTelemetryBehavior,
@@ -79,21 +74,13 @@ export const App: React.FC = () => {
   const isDesktopRef = useRef<boolean>(isDesktop);
   isDesktopRef.current = isDesktop;
 
-  const [activePage, setActivePage] = useState<'home' | 'map' | 'help'>(() =>
-    getStoredDefaultStartPage()
-  );
-  const [lastMainPage, setLastMainPage] = useState<'home' | 'map'>(() =>
-    getStoredDefaultStartPage()
-  );
+  const [activePage, setActivePage] = useState<'home' | 'map' | 'help'>('home');
+  const [lastMainPage, setLastMainPage] = useState<'home' | 'map'>('home');
   const [menuExpanded, setMenuExpanded] = useState(false);
   const [legendExpanded, setLegendExpanded] = useState(false);
 
-  const [campus, setCampus] = useState<CampusCode>(() =>
-    getInitialCampusPreference() === 'wc' ? 'wc' : 'nh'
-  );
-  const [sortBy, setSortBy] = useState<SortMode>(() =>
-    getInitialSortPreference() === 'frequency' ? 'frequency' : 'alphabetical'
-  );
+  const [campus, setCampus] = useState<CampusCode>('nh');
+  const [sortBy, setSortBy] = useState<SortMode>('alphabetical');
   const [piles, setPiles] = useState<ChargingPileItem[]>([]);
   const [catalogBriefs, setCatalogBriefs] = useState<PileCatalogBrief[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -113,14 +100,14 @@ export const App: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const coordsRef = useRef<UserCoordinates | null>(null);
-  const campusRef = useRef<CampusCode>(getInitialCampusPreference() === 'wc' ? 'wc' : 'nh');
+  const campusRef = useRef<CampusCode>('nh');
   const hasBootedCampusRef = useRef(false);
   const loadedStatusesCampusRef = useRef<CampusCode | null>(null);
   const hasManualCampusChoiceRef = useRef(false);
   const hasManualNavChoiceRef = useRef(false);
   const manualSortChoiceRef = useRef<SortMode | null>(null);
-  const preferredSortRef = useRef<SortMode>(getInitialSortPreference());
-  const preferredCampusRef = useRef<DefaultCampusMode>(getInitialCampusPreference());
+  const preferredSortRef = useRef<SortMode>('distance');
+  const preferredCampusRef = useRef<DefaultCampusMode>('distance');
   const sortNoticeTimerRef = useRef<number | null>(null);
   const searchCommitTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);

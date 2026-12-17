@@ -264,12 +264,20 @@ adminRouter.get('/overview', async (_req: AdminAuthenticatedRequest, res) => {
            FROM charging_piles cp
            LEFT JOIN (
              SELECT pile_suid, COUNT(*) AS pin_cnt
-             FROM user_pinned_piles
+             FROM (
+               SELECT pile_suid FROM user_pinned_piles
+               UNION ALL
+               SELECT pile_suid FROM guest_pinned_piles
+             ) all_pins
              GROUP BY pile_suid
            ) pin_agg ON pin_agg.pile_suid = cp.suid
            LEFT JOIN (
              SELECT pile_suid, SUM(hit_count) AS hit_cnt, COUNT(*) AS user_cnt
-             FROM user_pile_stats
+             FROM (
+               SELECT pile_suid, hit_count FROM user_pile_stats
+               UNION ALL
+               SELECT pile_suid, hit_count FROM guest_pile_stats
+             ) all_stats
              GROUP BY pile_suid
            ) stat_agg ON stat_agg.pile_suid = cp.suid
            LEFT JOIN (
@@ -348,10 +356,22 @@ adminRouter.get('/piles', async (_req: AdminAuthenticatedRequest, res) => {
     if (pool) {
       const [[pinRows], [hitRows]] = await Promise.all([
         pool.query<RowDataPacket[]>(
-          'SELECT pile_suid, COUNT(*) AS cnt FROM user_pinned_piles GROUP BY pile_suid'
+          `SELECT pile_suid, COUNT(*) AS cnt
+           FROM (
+             SELECT pile_suid FROM user_pinned_piles
+             UNION ALL
+             SELECT pile_suid FROM guest_pinned_piles
+           ) all_pins
+           GROUP BY pile_suid`
         ),
         pool.query<RowDataPacket[]>(
-          'SELECT pile_suid, SUM(hit_count) AS cnt FROM user_pile_stats GROUP BY pile_suid'
+          `SELECT pile_suid, SUM(hit_count) AS cnt
+           FROM (
+             SELECT pile_suid, hit_count FROM user_pile_stats
+             UNION ALL
+             SELECT pile_suid, hit_count FROM guest_pile_stats
+           ) all_stats
+           GROUP BY pile_suid`
         ),
       ]);
       for (const r of pinRows) pinMap.set(String(r.pile_suid), Number(r.cnt ?? 0));
